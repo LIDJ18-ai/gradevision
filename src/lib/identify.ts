@@ -244,7 +244,7 @@ function numberTotalMatches(parse: OcrParse, candidate: IdentifiedCard): boolean
 export async function identifyCardFromReading(
   reading: OcrReading,
   crop: HTMLCanvasElement,
-  options: { language?: LanguageCode | null; finishHint?: FinishHint | null } = {}
+  options: { language?: LanguageCode | null; finishHint?: FinishHint | null; preferArtwork?: boolean } = {}
 ): Promise<IdentifyResult> {
   const parse = parseOcr(reading);
   const warnings: string[] = [];
@@ -443,11 +443,24 @@ export async function identifyCardFromReading(
     }
   }
 
+  // Multi-pass mode: when the title OCR is noisy/weak, artwork is the strongest
+  // independent evidence. Give it real weight so a wrong-name candidate with
+  // the same collector number cannot hide the visually matching printing.
+  const scoreFor = (candidate: IdentifiedCard, visualScore?: number) => {
+    const scored = scoreCandidate(scoringParse, candidate, visualScore, preferredLanguage);
+    // When the collector number could not be read, name-only matches are
+    // ambiguous between many printings. Artwork becomes the deciding evidence.
+    if (options.preferArtwork && visualScore != null && (scored.nameScore < 0.55 || !scoringParse.number)) {
+      return { ...scored, score: Math.min(1, scored.score + 0.28 * visualScore) };
+    }
+    return scored;
+  };
+
   // Pre-score without artwork, then compare artwork for the strongest candidates.
   const preScored = candidates
     .map((candidate) => ({
       candidate,
-      scored: scoreCandidate(scoringParse, candidate, undefined, preferredLanguage),
+      scored: scoreFor(candidate, undefined),
     }))
     .sort((a, b) => b.scored.score - a.scored.score)
     .slice(0, 20);
@@ -464,17 +477,36 @@ export async function identifyCardFromReading(
   const visualByKey = new Map<string, number | null>();
   preScored.forEach(({ candidate }, index) => visualByKey.set(candidate.key, visualScores[index]));
 
-  const finalScored = candidates
+  let finalScored = candidates
     .map((candidate) => ({
       candidate,
-      scored: scoreCandidate(
-        scoringParse,
-        candidate,
-        visualByKey.get(candidate.key) ?? undefined,
-        preferredLanguage
-      ),
+      scored: scoreFor(candidate, visualByKey.get(candidate.key) ?? undefined),
     }))
     .sort((a, b) => b.scored.score - a.scored.score);
+
+  // Pass 4 completeness: make sure every card shown in the top 8 has an
+  // artwork score, even if it entered the shortlist by collector number.
+  const missingVisual = finalScored.slice(0, 8).filter(({ candidate }) => !visualByKey.has(candidate.key));
+  if (missingVisual.length > 0) {
+    const extraScores = await Promise.all(
+      missingVisual.map(async ({ candidate }) => {
+        try {
+          return await imageSimilarity(crop, candidate.imageBase);
+        } catch {
+          return null;
+        }
+      })
+    );
+    missingVisual.forEach(({ candidate }, index) => visualByKey.set(candidate.key, extraScores[index]));
+    if (extraScores.some((score) => score != null)) {
+      finalScored = candidates
+        .map((candidate) => ({
+          candidate,
+          scored: scoreFor(candidate, visualByKey.get(candidate.key) ?? undefined),
+        }))
+        .sort((a, b) => b.scored.score - a.scored.score);
+    }
+  }
 
   const top = finalScored[0];
   const second = finalScored[1];
@@ -492,6 +524,10 @@ export async function identifyCardFromReading(
   const ranked = finalScored.slice(0, 8).map(({ candidate, scored }, index) => {
     candidate.matchScore = scored.score;
     candidate.matchReasons = scored.reasons;
+    candidate.matchNameScore = scored.nameScore;
+    candidate.matchNumberScore = scored.numberScore;
+    candidate.artworkScore = visualByKey.get(candidate.key) ?? null;
+    candidate.matchTotalMatched = parse.number != null && numberTotalMatches(parse, candidate);
     candidate.confidence =
       index === 0
         ? topConfidence
@@ -630,6 +666,9 @@ export async function searchCatalogueManual(
     const scored = scoreCandidate(fakeParse, candidate, undefined, languages[0]);
     candidate.matchScore = scored.score;
     candidate.matchReasons = scored.reasons;
+    candidate.matchNameScore = scored.nameScore;
+    candidate.matchNumberScore = scored.numberScore;
+    candidate.matchTotalMatched = false;
     candidate.confidence =
       scored.score >= 0.86 && scored.nameScore >= 0.8 && scored.numberScore >= 0.9
         ? 'high'

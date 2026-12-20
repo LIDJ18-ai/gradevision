@@ -309,6 +309,31 @@ function enhanceNumberZone(canvas: HTMLCanvasElement): HTMLCanvasElement {
   return canvas;
 }
 
+/**
+ * Binarise a small zone around its dark text. Vintage bottom-right numbers sit
+ * on coloured (red/blue) backgrounds where grayscale contrast is weak; a dark
+ * cut-off keeps the digits while removing the background tint.
+ */
+function enhanceDarkNumberZone(canvas: HTMLCanvasElement): HTMLCanvasElement {
+  const ctx = get2d(canvas);
+  const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const data = image.data;
+  let sum = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+  }
+  const threshold = (sum / (data.length / 4)) * 0.68;
+  for (let i = 0; i < data.length; i += 4) {
+    const luma = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+    const value = luma < threshold ? 0 : 255;
+    data[i] = value;
+    data[i + 1] = value;
+    data[i + 2] = value;
+  }
+  ctx.putImageData(image, 0, 0);
+  return canvas;
+}
+
 /** Stretch contrast on a small zone. Invert when the card uses light text on a dark or busy background. */
 function enhanceContrastZone(canvas: HTMLCanvasElement, invert: boolean): HTMLCanvasElement {
   const ctx = get2d(canvas);
@@ -429,16 +454,38 @@ export async function preparePhoto(dataUrl: string): Promise<PreparedPhoto> {
   const cropHeight = Math.round((cropWidth * box.height) / box.width);
   const crop = makeCanvas(cropWidth, cropHeight);
   get2d(crop).drawImage(source, box.x, box.y, box.width, box.height, 0, 0, cropWidth, cropHeight);
+  return prepareCardCanvas(crop, source, [
+    `CROP=${box.detected ? 'detected' : 'fallback'}`,
+    `CROP_BOX=${box.x},${box.y},${box.width}x${box.height}`,
+  ]);
+}
 
+/**
+ * Pass 2: build every OCR zone and enhancement from one already-cropped,
+ * upright card. Used by the single-photo multi-card engine after perspective
+ * correction, and by the existing single-card scanner.
+ */
+export function prepareCardCanvas(
+  crop: HTMLCanvasElement,
+  source: HTMLCanvasElement = crop,
+  debugExtra: string[] = []
+): PreparedPhoto {
   const top = cropRegion(crop, 0.02, 0.012, 0.74, 0.155, 1000);
-  const japaneseTitle = cropRegion(crop, 0.15, 0.025, 0.64, 0.104, 1600);
+  // Japanese titles sit in the left-centre of the top band. A tight crop around
+  // the name reads far better than the full top band (which includes the HP and
+  // empty border) and is rendered at a size Tesseract's Japanese model handles.
+  const japaneseTitle = cropRegion(crop, 0.115, 0.023, 0.4, 0.068, 1000);
   const bottom = cropRegion(crop, 0.01, 0.755, 0.99, 0.995, 1200);
   // The narrow primary zone isolates the tiny fraction from illustrator text,
   // set icons and foil. It sits just above the copyright line.
   // Wider fallback zones are only built and read when this primary read fails.
   const NUMBER_ZONE_WIDTH = 1600;
   const numberZones = [
-    enhanceNumberZone(cropRegion(crop, 0.16, 0.945, 0.38, 0.988, NUMBER_ZONE_WIDTH)),
+    enhanceNumberZone(cropRegion(crop, 0.07, 0.942, 0.4, 0.992, NUMBER_ZONE_WIDTH)),
+    // Vintage cards print the collector number in the bottom-right corner on a
+    // coloured background. Binarising around the dark text and using a
+    // moderate size gives Tesseract the cleanest read for red and blue cards.
+    enhanceDarkNumberZone(cropRegion(crop, 0.8, 0.93, 0.997, 0.995, 600)),
   ];
 
   let titleZonesCache: HTMLCanvasElement[] | null = null;
@@ -482,8 +529,9 @@ export async function preparePhoto(dataUrl: string): Promise<PreparedPhoto> {
     prepareFallbackNumberZones,
     finishHint: analyseFinishHint(crop),
     debug: [
-      `CROP=${box.detected ? 'detected' : 'fallback'}`,
-      `CROP_BOX=${box.x},${box.y},${box.width}x${box.height}`,
+      ...debugExtra,
+      `PREPARED=${crop.width}x${crop.height}`,
+      `ZONES=top:${top.width}x${top.height},bottom:${bottom.width}x${bottom.height},number:${numberZones[0]?.width ?? 0}x${numberZones[0]?.height ?? 0}`,
     ],
   };
 }
@@ -491,16 +539,25 @@ export async function preparePhoto(dataUrl: string): Promise<PreparedPhoto> {
 interface ImageFeatures {
   rgb: number[];
   gradient: number[];
+  /** Artwork-only region: less sensitive to border colour and set layout. */
+  artRgb: number[];
+  artGradient: number[];
 }
 
-function gridFeatures(source: CanvasImageSource, width: number, height: number): ImageFeatures {
-  const cols = 16;
-  const rows = 22;
+function gridFromRegion(
+  source: CanvasImageSource,
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number,
+  cols: number,
+  rows: number
+): { rgb: number[]; gradient: number[] } {
   const canvas = makeCanvas(cols, rows);
   const ctx = get2d(canvas);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(source, 0, 0, width, height, 0, 0, cols, rows);
+  ctx.drawImage(source, sx, sy, sw, sh, 0, 0, cols, rows);
   const data = ctx.getImageData(0, 0, cols, rows).data;
   const rgb: number[] = [];
   const lum: number[] = [];
@@ -521,6 +578,18 @@ function gridFeatures(source: CanvasImageSource, width: number, height: number):
     }
   }
   return { rgb, gradient };
+}
+
+function gridFeatures(source: CanvasImageSource, width: number, height: number): ImageFeatures {
+  const full = gridFromRegion(source, 0, 0, width, height, 16, 22);
+  // Compare the illustration window as well as the whole card. Two cards with
+  // similar names, or full-art reprints, differ mostly in this region.
+  const artX = Math.round(width * 0.11);
+  const artY = Math.round(height * 0.145);
+  const artW = Math.max(1, Math.round(width * (0.89 - 0.11)));
+  const artH = Math.max(1, Math.round(height * (0.585 - 0.145)));
+  const art = gridFromRegion(source, artX, artY, artW, artH, 12, 12);
+  return { ...full, artRgb: art.rgb, artGradient: art.gradient };
 }
 
 function pearson(a: number[], b: number[]): number {
@@ -596,7 +665,13 @@ export async function imageSimilarity(crop: HTMLCanvasElement, imageBase: string
     if (!b) return null;
     const color = pearson(a.rgb, b.rgb);
     const edges = pearson(a.gradient, b.gradient);
-    return Math.max(0, Math.min(1, 0.65 * color + 0.35 * edges));
+    const fullScore = 0.65 * color + 0.35 * edges;
+    const artColor = pearson(a.artRgb, b.artRgb);
+    const artEdges = pearson(a.artGradient, b.artGradient);
+    const artScore = 0.7 * artColor + 0.3 * artEdges;
+    // Artwork region carries most of the visual identity; the full-card layout
+    // resolves full-art / border variants that reuse the same illustration.
+    return Math.max(0, Math.min(1, 0.45 * fullScore + 0.55 * artScore));
   } catch {
     return null;
   }

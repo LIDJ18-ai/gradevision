@@ -123,6 +123,9 @@ export function cleanTitleLine(line: string): string {
   // Leading OCR symbols must not hide the cut below: "= Charizard(s" should
   // still cut at "(" and become "Charizard".
   s = s.replace(/^[\p{P}\p{S}\s]+/u, '');
+  // Drop one or two lowercase OCR noise letters before a capitalised title,
+  // for example "ll Pikachu" -> "Pikachu" (and the existing "ie Charizard ex").
+  s = s.replace(/^[a-z]{1,2}\s+(?=[A-Z])/, '');
 
   // OCR often puts the stage badge in front of the name with a closing bracket:
   // "srce1) Arcanine". Drop that leading noise instead of cutting the name away.
@@ -152,6 +155,9 @@ export function cleanTitleLine(line: string): string {
   s = s
     .replace(/\b(?:HP|PS|KP|PK)\b[\s\d]*$/i, ' ')
     .replace(/\s+\d{1,4}[\s.:]*$/u, ' ')
+    // Drop a short lowercase OCR tail after the name ("Pikachu ai"), but keep
+    // real form suffixes such as "ex" and "VSTAR".
+    .replace(/\s+(?!(?:ex|gx|v|vmax|vstar|break|star)$)[a-z]{1,2}$/u, '')
     .replace(/\s+/g, ' ')
     .replace(/^[\p{P}\p{S}\s]+|[\p{P}\p{S}\s]+$/gu, '')
     .trim();
@@ -198,7 +204,14 @@ export function extractNameQueries(cleanedLines: string[]): string[] {
     queries.push(q);
   };
 
-  for (const line of cleanedLines.slice(0, 5)) {
+  // Recovery title zones can put a clean single-word card name (for example
+  // "Pikachu") after several noisy OCR lines. Try clean single-word lines
+  // first, then the remaining lines in their original order, so the reliable
+  // name is not cut off by the query cap.
+  const lines = cleanedLines.slice(0, 8);
+  const singleWordLines = lines.filter((line) => line.split(/\s+/).filter(Boolean).length === 1);
+  const multiWordLines = lines.filter((line) => line.split(/\s+/).filter(Boolean).length > 1);
+  for (const line of [...singleWordLines, ...multiWordLines]) {
     const japaneseLine = /[\u3040-\u30ff\u3400-\u9fff]/u.test(line);
     const rawWords = line.split(/\s+/).filter(Boolean);
     // Start at the longest word. This drops leading OCR noise such as the
@@ -237,7 +250,7 @@ export function extractNameQueries(cleanedLines: string[]): string[] {
       }
     }
 
-    if (queries.length >= (japaneseLine ? 10 : 7)) break;
+    if (queries.length >= 10) break;
   }
   return queries.slice(0, 10);
 }
@@ -262,6 +275,13 @@ export function extractCardNumber(text: string): ParsedNumber | null {
     /\b([A-Za-z]{0,4})-?([0-9OoIl|]{1,4})\s*[,;]?\s*[/|%]\s*[,;]?\s*([A-Za-z]{0,4})-?([0-9OoIl|]{1,4})(?![0-9OoIl|])/g;
   const fractions: ParsedNumber[] = [];
   for (const match of text.matchAll(slashPattern)) {
+    // Copyright lines ("© 1995, 96, 98, 99") can look like "9%, 98" when OCR
+    // turns a comma into a percent sign. A real collector number never sits
+    // inside a copyright/year run.
+    const context = text.slice(Math.max(0, (match.index ?? 0) - 24), (match.index ?? 0) + match[0].length);
+    if (match[0].includes('%') && (/©|\(c\)|copyright/i.test(context) || /\b(?:19|20)\d{2}\b/.test(context))) {
+      continue;
+    }
     const prefix = (match[1] ?? '').toUpperCase();
     if (prefix && ['HP', 'PS', 'KP', 'PK', 'NO'].includes(prefix)) continue;
     let digits = digitsFromToken(match[2]);
@@ -599,7 +619,7 @@ export function parseOcr(reading: OcrReading): OcrParse {
     if (letters.length >= minimumLetters && hasLetters(cleaned) && !cleanedLines.includes(cleaned)) {
       cleanedLines.push(cleaned);
     }
-    if (cleanedLines.length >= 5) break;
+    if (cleanedLines.length >= 8) break;
   }
 
   const nameQueries = extractNameQueries(cleanedLines);

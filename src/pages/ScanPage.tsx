@@ -384,8 +384,8 @@ export default function ScanPage({
         <div className="mb-5 flex items-end justify-between gap-4">
           <div>
             <p className="eyebrow">Camera</p>
-            <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-white sm:text-3xl">Place the card in the frame</h1>
-            <p className="mt-2 text-sm text-ink-300">Fill the guide with the card. Keep it flat, sharp and evenly lit.</p>
+            <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-white sm:text-3xl">Place the cards in the frame</h1>
+            <p className="mt-2 text-sm text-ink-300">One photo can contain 1–10 cards. Keep them flat, sharp and as evenly lit as you can; PokeScan finds each card.</p>
           </div>
           <button type="button" className="btn-ghost shrink-0" onClick={cancelCamera} data-testid="camera-cancel">
             <X size={16} />
@@ -404,11 +404,14 @@ export default function ScanPage({
               data-testid="camera-video"
             />
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <div className="relative aspect-[63/88] h-[78%] max-w-[76%] rounded-xl border-2 border-white/65 shadow-[0_0_0_9999px_rgba(0,0,0,0.28)]">
+              <div className="relative h-[82%] w-[88%] rounded-xl border-2 border-dashed border-white/55 shadow-[0_0_0_9999px_rgba(0,0,0,0.22)]">
                 <span className="absolute -left-0.5 -top-0.5 h-7 w-7 rounded-tl-xl border-l-4 border-t-4 border-accent-400" />
                 <span className="absolute -right-0.5 -top-0.5 h-7 w-7 rounded-tr-xl border-r-4 border-t-4 border-accent-400" />
                 <span className="absolute -bottom-0.5 -left-0.5 h-7 w-7 rounded-bl-xl border-b-4 border-l-4 border-accent-400" />
                 <span className="absolute -bottom-0.5 -right-0.5 h-7 w-7 rounded-br-xl border-b-4 border-r-4 border-accent-400" />
+                <span className="absolute inset-x-0 bottom-3 mx-auto w-fit rounded-full border border-ink-600 bg-ink-950/80 px-3 py-1 text-[11px] font-semibold text-ink-100">
+                  Fit 1–10 cards inside this frame
+                </span>
               </div>
             </div>
             {needsTap && mode === 'camera' ? (
@@ -434,7 +437,7 @@ export default function ScanPage({
           <div className="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
             <p className="text-xs text-ink-400">
               {keepCameraAlive
-                ? 'The camera stays ready between cards. Nothing leaves this device.'
+                ? 'The camera stays ready for the next photo. Nothing leaves this device.'
                 : 'The photo stays on this device. Nothing is uploaded to a server.'}
             </p>
             <div className="flex w-full gap-2 sm:w-auto">
@@ -534,12 +537,12 @@ export default function ScanPage({
         <div>
           <p className="eyebrow">Private Pokémon card scanner</p>
           <h1 className="mt-4 max-w-2xl text-balance text-4xl font-extrabold leading-[1.05] tracking-[-0.035em] text-white sm:text-5xl lg:text-[64px]">
-            Scan the card.
-            <span className="block text-accent-400">Know what to pay.</span>
+            One photo.
+            <span className="block text-accent-400">Every card. Know what to pay.</span>
           </h1>
           <p className="mt-6 max-w-xl text-base leading-relaxed text-ink-300 sm:text-lg">
-            Photograph the front of a Pokémon card. PokeScan reads it, lets you confirm the exact printing, and
-            turns the Cardmarket reference into your maximum buying price.
+            Photograph one or up to ten Pokémon cards in a single photo. PokeScan finds every card, runs six
+            analysis passes on that same photo, and turns verified Cardmarket prices into your maximum buying price.
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -566,11 +569,11 @@ export default function ScanPage({
           <div className="mt-7 flex flex-wrap gap-x-6 gap-y-2.5 text-sm text-ink-300">
             <span className="inline-flex items-center gap-2">
               <Check size={15} className="text-accent-400" />
-              One front photo
+              One front photo · 1–10 cards
             </span>
             <span className="inline-flex items-center gap-2">
               <Cpu size={15} className="text-accent-400" />
-              Text read on your device
+              Six passes read on your device
             </span>
             <span className="inline-flex items-center gap-2">
               <ShieldCheck size={15} className="text-accent-400" />

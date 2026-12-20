@@ -99,6 +99,11 @@ export interface IdentifiedCard {
   matchScore: number;
   matchReasons: string[];
   confidence: 'high' | 'medium' | 'low';
+  /** Match evidence exposed for the multi-pass verifier and result screen. */
+  matchNameScore?: number;
+  matchNumberScore?: number;
+  artworkScore?: number | null;
+  matchTotalMatched?: boolean;
 }
 
 export type ScriptGroup = 'latin' | 'japanese' | 'korean' | 'cyrillic' | 'han' | 'unknown';
@@ -119,6 +124,8 @@ export interface OcrReading {
   numberOverride?: ParsedNumber | null;
   /** Compact OCR text from the focused number zones, for the debug panel. */
   zoneDebug?: string;
+  /** True when the quick wide-strip number read was used without focused zones. */
+  fastNumberUsed?: boolean;
 }
 
 export interface OcrParse {
@@ -243,6 +250,83 @@ export interface BulkScanEntry {
   /** Null uses the Cardmarket guide low; otherwise a manually verified listing. */
   manual: ManualReference | null;
   quantity: number;
+}
+
+export interface MultiScanPoint {
+  x: number;
+  y: number;
+}
+
+export type MultiScanStatus =
+  | 'pending'
+  | 'analyzing'
+  | 'verified'
+  | 'needs-review'
+  | 'confirmed'
+  | 'unidentified'
+  | 'error';
+
+export interface MultiScanPassLog {
+  detection: string[];
+  enhancement: string[];
+  ocr: string[];
+  artwork: string[];
+  catalogue: string[];
+  verification: string[];
+}
+
+/** One card found in a single photo, with every analysis pass attached. */
+export interface MultiScanCard {
+  id: string;
+  index: number;
+  corners: MultiScanPoint[];
+  box: { x: number; y: number; width: number; height: number };
+  center: MultiScanPoint;
+  angleDeg: number;
+  widthPx: number;
+  heightPx: number;
+  areaFraction: number;
+  detectionScore: number;
+  detectionSource: 'foreground' | 'hough-split' | 'fallback';
+  /** Perspective-corrected, upright crop used for display, OCR and Bulk Scan. */
+  cropDataUrl: string;
+  passLog: MultiScanPassLog;
+  status: MultiScanStatus;
+  reading: OcrReading | null;
+  parse: OcrParse | null;
+  candidates: IdentifiedCard[];
+  /** Verified automatic match, or the candidate the user confirmed. */
+  selectedKey: string | null;
+  autoKey: string | null;
+  confidence: 'high' | 'medium' | 'low' | null;
+  warnings: string[];
+  conflicts: string[];
+  ocrError: string | null;
+  finishHint: { finish: Finish; note: string } | null;
+  processingMs: number;
+  passTimingsMs: Partial<Record<'detect' | 'enhance' | 'ocr' | 'catalogue' | 'verify', number>>;
+}
+
+export interface MultiScanResult {
+  id: string;
+  createdAt: string;
+  photo: PhotoInput;
+  overlayDataUrl: string;
+  cards: MultiScanCard[];
+  totalFound: number;
+  method: string;
+  totalMs: number;
+  warnings: string[];
+  debug: string[];
+}
+
+export interface MultiScanProgress {
+  stage: 'detect' | 'enhance' | 'ocr' | 'artwork' | 'catalogue' | 'verify' | 'complete';
+  /** 0-based card index, or -1 for whole-photo stages. */
+  cardIndex: number;
+  cardCount: number;
+  message: string;
+  percent: number;
 }
 
 export interface BulkScanSession {
