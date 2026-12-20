@@ -1,0 +1,87 @@
+name: Update Cardmarket prices and deploy PokeScan
+
+on:
+  schedule:
+    # Daily at 09:30 UTC. The official game 6 product file arrives around 08:50 UTC
+    # and the price guide around 01:40 UTC (observed on 20 Dec 2026).
+    - cron: '30 9 * * *'
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+# Read-only by default. Each job gets only the scope it needs.
+permissions:
+  contents: read
+
+concurrency:
+  group: cardmarket-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download official Cardmarket files, validate them, and rebuild the mirror
+        run: node scripts/update-cardmarket-mirror.mjs
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build app for GitHub Pages
+        env:
+          VITE_BASE_PATH: /gradevision/
+        run: npm run build
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Commit changed mirror files
+        run: |
+          if git diff --quiet -- public/cardmarket; then
+            echo "Cardmarket mirror is already current. Nothing to commit."
+            exit 0
+          fi
+          git config user.name "PokeScan price mirror"
+          git config user.email "pokescan-price-mirror@users.noreply.github.com"
+          git add -A -- public/cardmarket
+          git commit -m "Update Cardmarket price mirror"
+          git push origin HEAD:main
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Cormorant+Garamond:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -11,94 +11,97 @@
   }
 
   html {
-    scroll-behavior: smooth;
+    color-scheme: dark;
   }
 
   body {
-    @apply bg-ink-950 text-ink-100 font-sans antialiased;
+    @apply bg-ink-950 font-sans text-ink-100 antialiased;
     background-image:
-      radial-gradient(ellipse 80% 50% at 50% -20%, rgba(212, 175, 112, 0.06), transparent),
-      radial-gradient(ellipse 60% 40% at 100% 100%, rgba(212, 175, 112, 0.03), transparent);
+      radial-gradient(ellipse 70% 45% at 50% -10%, rgba(52, 212, 107, 0.07), transparent),
+      radial-gradient(ellipse 40% 30% at 100% 100%, rgba(52, 212, 107, 0.03), transparent);
     background-attachment: fixed;
+    min-height: 100vh;
   }
 
   ::selection {
-    @apply bg-gold-400/30 text-white;
+    @apply bg-accent-500/30 text-white;
   }
 
-  h1, h2, h3, h4, h5, h6 {
-    @apply font-display;
-    line-height: 1.2;
+  button,
+  a,
+  input,
+  select {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  summary:focus-visible {
+    @apply outline-none ring-2 ring-accent-400/70 ring-offset-2 ring-offset-ink-950;
   }
 }
 
 @layer components {
-  .btn-gold {
-    @apply inline-flex items-center justify-center gap-2 px-6 py-3 bg-gold-gradient text-ink-950 font-semibold text-sm tracking-wide rounded-md transition-all duration-200 hover:shadow-gold-glow-lg hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed;
+  .panel {
+    @apply rounded-2xl border border-ink-700 bg-ink-850/90 shadow-panel;
+  }
+
+  .panel-soft {
+    @apply rounded-xl border border-ink-700/80 bg-ink-900/70;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-accent-400 px-5 py-3 text-sm font-bold text-ink-950 transition-colors hover:bg-accent-300 active:bg-accent-500 disabled:cursor-not-allowed disabled:bg-ink-700 disabled:text-ink-400;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-ink-600 bg-ink-800/70 px-4 py-2.5 text-sm font-semibold text-ink-100 transition-colors hover:border-ink-400 hover:bg-ink-700 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 px-6 py-3 border border-ink-600 text-ink-100 font-medium text-sm tracking-wide rounded-md transition-all duration-200 hover:border-gold-400/50 hover:text-gold-300 active:scale-[0.98];
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink-200 transition-colors hover:bg-ink-700/70 hover:text-white disabled:cursor-not-allowed disabled:opacity-50;
   }
 
-  .btn-outline-gold {
-    @apply inline-flex items-center justify-center gap-2 px-6 py-3 border border-gold-400/40 text-gold-300 font-medium text-sm tracking-wide rounded-md transition-all duration-200 hover:bg-gold-400/10 hover:border-gold-400 active:scale-[0.98];
+  .field {
+    @apply w-full rounded-xl border border-ink-600 bg-ink-950/70 px-3.5 py-2.5 text-sm text-ink-50 placeholder:text-ink-400 transition-colors focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/20;
   }
 
-  .card-surface {
-    @apply bg-ink-800/80 border border-ink-700 rounded-xl backdrop-blur-sm;
+  .label {
+    @apply mb-1.5 block text-xs font-semibold uppercase tracking-[0.12em] text-ink-300;
   }
 
-  .card-surface-elevated {
-    @apply bg-ink-800/90 border border-ink-600 rounded-xl shadow-2xl backdrop-blur-md;
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.2em] text-accent-400;
   }
 
-  .input-field {
-    @apply w-full bg-ink-900/60 border border-ink-600 rounded-lg px-4 py-3 text-ink-100 placeholder-ink-400 transition-all duration-200 focus:outline-none focus:border-gold-400/60 focus:ring-1 focus:ring-gold-400/30;
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-ink-600 bg-ink-800/70 px-2.5 py-1 text-[11px] font-semibold text-ink-200;
   }
 
-  .label-field {
-    @apply block text-sm font-medium text-ink-200 mb-2;
-  }
-
-  .section-padding {
-    @apply px-6 md:px-10 lg:px-16;
-  }
-
-  .text-gradient-gold {
-    @apply bg-clip-text text-transparent bg-gradient-to-r from-gold-300 via-gold-400 to-gold-500;
-  }
-
-  .divider-gold {
-    @apply h-px bg-gradient-to-r from-transparent via-gold-400/40 to-transparent;
-  }
-
-  .grade-badge {
-    @apply inline-flex items-center justify-center font-display font-semibold rounded-full;
+  .num {
+    @apply font-mono tabular-nums;
   }
 }
 
 @layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
   .scrollbar-thin {
     scrollbar-width: thin;
-    scrollbar-color: #333333 transparent;
+    scrollbar-color: #343c35 transparent;
   }
+
   .scrollbar-thin::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
-  .scrollbar-thin::-webkit-scrollbar-thumb {
-    background-color: #333333;
-    border-radius: 3px;
-  }
-  .scrollbar-thin::-webkit-scrollbar-track {
-    background: transparent;
-  }
 
-  .bg-grid {
-    background-image:
-      linear-gradient(rgba(212, 175, 112, 0.03) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(212, 175, 112, 0.03) 1px, transparent 1px);
-    background-size: 40px 40px;
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background-color: #343c35;
+    border-radius: 3px;
   }
 }

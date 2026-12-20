@@ -1,0 +1,22 @@
+{
+  "mirrorVersion": 2,
+  "gameId": 6,
+  "sourceKey": "0818a225139f195b2cb2c168-d39b1ae0862f5c9317752332",
+  "generatedAt": "2026-12-20T21:16:17.364Z",
+  "priceGuide": {
+    "file": "price_guide_6.0818a225139f195b.json.gz",
+    "bytes": 1549640,
+    "sha256": "0818a225139f195b2cb2c168e31feb5ac9cc6b36ad7c358861fe97e6838cd58c",
+    "createdAt": "2026-12-20T02:41:23+0100",
+    "lastModified": "Sun, 20 Dec 2026 01:41:26 GMT",
+    "entries": 81816
+  },
+  "products": {
+    "file": "products_singles_6.d39b1ae0862f5c93.json.gz",
+    "bytes": 1805678,
+    "sha256": "d39b1ae0862f5c9317752332e1de04fff3626694fecaaa27acbb7f173db3ba88",
+    "createdAt": "2026-12-20T09:48:13+0100",
+    "lastModified": "Sun, 20 Dec 2026 08:48:15 GMT",
+    "entries": 76525
+  }
+}
