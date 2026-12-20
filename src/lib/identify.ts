@@ -98,7 +98,10 @@ function dedupeBriefs(briefs: TcgCardBrief[]): TcgCardBrief[] {
 async function searchLanguage(language: LanguageCode, parse: OcrParse): Promise<LanguageMatches> {
   const def = LANGUAGE_BY_CODE[language];
   const searchLanguage: TcgdexLanguage = def?.tcgdex ?? 'en';
-  const queries = parse.nameQueries.slice(0, parse.script === 'japanese' ? 8 : 6);
+  // Try every cleaned title candidate, not just the first few: noisy recovery
+  // lines can precede the real name, and the exact name+number lookup must not
+  // miss it (otherwise only the limited number-only pool remains).
+  const queries = parse.nameQueries.slice(0, 10);
   const numberVariants = parse.number ? localIdSearchVariants(parse.number.localId) : [];
 
   const exact: TcgCardBrief[] = [];
