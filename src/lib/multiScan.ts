@@ -216,7 +216,8 @@ async function analyzeDetectedCard(
   cardIndex: number,
   cardCount: number,
   ocrCache: Map<string, OcrReading>,
-  emit: CardProgress
+  emit: CardProgress,
+  skipCardmarket = false
 ): Promise<MultiScanCard> {
   const startedAt = performance.now();
   const passLog: MultiScanPassLog = {
@@ -646,16 +647,21 @@ async function analyzeDetectedCard(
   // candidate; review cards get their strongest candidates so a manual choice
   // can show a verified Cardmarket product immediately.
   const enrichTargets = outcome.status === 'verified' ? candidates.slice(0, 1) : candidates.slice(0, 5);
-  const enriched = await enrichCardsWithCardmarket(enrichTargets).catch(() => enrichTargets);
+  const enriched = skipCardmarket ? enrichTargets : await enrichCardsWithCardmarket(enrichTargets).catch(() => enrichTargets);
   const byKey = new Map(enriched.map((candidate) => [candidate.key, candidate]));
   const pricedCandidates = candidates.map((candidate) => byKey.get(candidate.key) ?? candidate);
   const verifyMs = performance.now() - verifyStart;
+  if (skipCardmarket) {
+    passLog.verification.push(logLine(cardIndex, 'Benchmark mode: Cardmarket pricing and mapping skipped.'));
+  }
 
   passLog.verification.push(
     logLine(
       cardIndex,
       status === 'verified'
-        ? 'Status: verified. Cardmarket price mapping is now checked for the selected printing.'
+        ? skipCardmarket
+          ? 'Status: verified (scanner only; no Cardmarket price was looked up in benchmark mode).'
+          : 'Status: verified. Cardmarket price mapping is now checked for the selected printing.'
         : status === 'needs-review'
           ? 'Status: needs review. Candidate list shown; user confirmation required.'
           : 'Status: unidentified. Manual choice required.'
@@ -728,6 +734,11 @@ export async function analyzeSinglePhoto(
   options: {
     maxCards?: number;
     onProgress?: (progress: MultiScanProgress) => void;
+    /**
+     * Benchmark/testing mode: run the same detection, OCR and identification
+     * passes but do not read or store Cardmarket mappings or prices.
+     */
+    skipCardmarket?: boolean;
   } = {}
 ): Promise<MultiScanResult> {
   const startedAt = performance.now();
@@ -797,7 +808,8 @@ export async function analyzeSinglePhoto(
         current,
         cardCount,
         ocrCache,
-        (fraction, stage, message) => emitProgress(current, fraction, stage, message)
+        (fraction, stage, message) => emitProgress(current, fraction, stage, message),
+        options.skipCardmarket === true
       );
       completed++;
     }

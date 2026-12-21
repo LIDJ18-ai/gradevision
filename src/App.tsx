@@ -4,6 +4,7 @@ import ScanPage from '@/pages/ScanPage';
 import MultiScanPage from '@/pages/MultiScanPage';
 import HistoryPage from '@/pages/HistoryPage';
 import LimitsPage from '@/pages/LimitsPage';
+import RealBenchmarkPage from '@/pages/RealBenchmarkPage';
 import BuyingListPage from '@/pages/BuyingListPage';
 import BulkScanPage from '@/pages/BulkScanPage';
 import type { PhotoInput } from '@/types';
@@ -12,7 +13,9 @@ import { openCameraStream, stopCameraStream } from '@/lib/camera';
 
 function viewFromHash(): AppView {
   const hash = window.location.hash.replace(/^#\/?/, '');
-  return hash === 'bulk-scan' || hash === 'buying-list' || hash === 'history' || hash === 'limits' ? hash : 'scan';
+  return hash === 'bulk-scan' || hash === 'buying-list' || hash === 'history' || hash === 'limits' || hash === 'benchmark'
+    ? hash
+    : 'scan';
 }
 
 export default function App() {
@@ -123,6 +126,7 @@ export default function App() {
         {view === 'buying-list' && <BuyingListPage onScan={scanNext} />}
         {view === 'history' && <HistoryPage onScan={scanNext} />}
         {view === 'limits' && <LimitsPage onScan={scanNext} />}
+        {view === 'benchmark' && <RealBenchmarkPage />}
       </main>
 
       <footer className="mt-10 border-t border-ink-800/70">

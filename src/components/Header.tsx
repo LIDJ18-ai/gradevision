@@ -1,6 +1,6 @@
-import { History, Layers, ScanLine, ShieldCheck, ShoppingCart } from 'lucide-react';
+import { FlaskConical, History, Layers, ScanLine, ShieldCheck, ShoppingCart } from 'lucide-react';
 
-export type AppView = 'scan' | 'bulk-scan' | 'buying-list' | 'history' | 'limits';
+export type AppView = 'scan' | 'bulk-scan' | 'buying-list' | 'history' | 'limits' | 'benchmark';
 
 interface HeaderProps {
   view: AppView;
@@ -74,6 +74,16 @@ export default function Header({ view, onNavigate }: HeaderProps) {
           >
             <ShieldCheck size={16} />
             <span className="hidden md:inline">Data &amp; limits</span>
+          </button>
+          <button
+            type="button"
+            className={navClass(view === 'benchmark')}
+            onClick={() => onNavigate('benchmark')}
+            aria-label="Real-photo benchmark"
+            data-testid="nav-benchmark"
+          >
+            <FlaskConical size={16} />
+            <span className="hidden lg:inline">Real tests</span>
           </button>
         </nav>
       </div>
