@@ -1050,16 +1050,17 @@ function orderQuadCorners(points: Point[]): [Point, Point, Point, Point] | null 
  * touches a hand, a sleeve or a textured table and a colour flood cannot
  * separate it. Every side must be well supported by an actual edge line.
  */
-function detectCardQuads(lines: HoughLine[], width: number, height: number): QuadCandidate[] {
+function detectCardQuads(lines: HoughLine[], width: number, height: number, debug?: string[]): QuadCandidate[] {
   const total = width * height;
   const verticals = lines
     .filter((line) => Math.abs(line.cos) >= Math.abs(line.sin))
     .sort((a, b) => b.votes - a.votes)
-    .slice(0, 22);
+    .slice(0, 34);
   const horizontals = lines
     .filter((line) => Math.abs(line.sin) > Math.abs(line.cos))
     .sort((a, b) => b.votes - a.votes)
-    .slice(0, 22);
+    .slice(0, 34);
+  debug?.push(`QUAD_LINES=v${verticals.length},h${horizontals.length}`);
   if (verticals.length < 2 || horizontals.length < 2) return [];
 
   const midY = height / 2;
@@ -1075,7 +1076,7 @@ function detectCardQuads(lines: HoughLine[], width: number, height: number): Qua
       // Opposite sides of one card are nearly parallel.
       if (Math.abs(a.cos * b.cos + a.sin * b.sin) < 0.9) continue;
       const dx = Math.abs(verticalX(a) - verticalX(b));
-      if (dx < width * 0.14 || dx > width * 0.85) continue;
+      if (dx < width * 0.08 || dx > width * 0.85) continue;
       verticalPairs.push([a, b]);
     }
   }
@@ -1086,7 +1087,7 @@ function detectCardQuads(lines: HoughLine[], width: number, height: number): Qua
       const b = horizontals[j];
       if (Math.abs(a.cos * b.cos + a.sin * b.sin) < 0.9) continue;
       const dy = Math.abs(horizontalY(a) - horizontalY(b));
-      if (dy < height * 0.14 || dy > height * 0.9) continue;
+      if (dy < height * 0.08 || dy > height * 0.9) continue;
       horizontalPairs.push([a, b]);
     }
   }
@@ -1152,6 +1153,10 @@ function detectCardQuads(lines: HoughLine[], width: number, height: number): Qua
       const sizeScore = clamp(areaFraction / 0.05, 0, 1);
       const score = Math.round((0.55 * edgeScore + 0.25 * aspectScore + 0.2 * sizeScore) * 1000) / 1000;
       if (score < 0.45) continue;
+      // Small edge quads in a busy photo are often shelf objects, glass
+      // reflections or card fragments. Require a strong edge/aspect score for
+      // small shapes; large cards keep the lower threshold.
+      if (areaFraction < 0.05 && score < 0.85) continue;
       candidates.push({
         corners: ordered,
         aspect,
@@ -1164,6 +1169,8 @@ function detectCardQuads(lines: HoughLine[], width: number, height: number): Qua
   }
 
   candidates.sort((a, b) => b.score - a.score);
+  debug?.push(`QUAD_CANDIDATES=${candidates.length}`);
+  debug?.push(...candidates.slice(0, 8).map((c, i) => `Q_${i}=score:${c.score},aspect:${c.aspect.toFixed(2)},area:${(c.areaFraction * 100).toFixed(1)}%,box:${Math.round(boxForCorners(c.corners).x)},${Math.round(boxForCorners(c.corners).y)}-${Math.round(boxForCorners(c.corners).x + boxForCorners(c.corners).width)},${Math.round(boxForCorners(c.corners).y + boxForCorners(c.corners).height)}`));
   const kept: QuadCandidate[] = [];
   for (const candidate of candidates) {
     const box = boxForCorners(candidate.corners);
@@ -1223,7 +1230,7 @@ function drawLineBarrier(
 function dedupeDetected(cards: DetectedCard[]): DetectedCard[] {
   // A clean foreground component has precise corners; prefer it over a slightly
   // inset edge-line quad when both describe the same card.
-  const rank = (card: DetectedCard) => card.detectionScore + (card.source === 'foreground' ? 0.15 : 0);
+  const rank = (card: DetectedCard) => card.detectionScore + (card.source === 'foreground' ? 0.35 : 0);
   const sorted = [...cards].sort((a, b) => rank(b) - rank(a));
   const kept: DetectedCard[] = [];
   for (const card of sorted) {
@@ -1237,7 +1244,10 @@ function dedupeDetected(cards: DetectedCard[]): DetectedCard[] {
       // A Hough split fragment inside a solid foreground card (internal edges of
       // the same card split it in half) is the same card, not a second one.
       if (card.source === 'hough-split' && other.source !== 'hough-split') {
-        if (cardArea <= otherArea * 1.25 && inter > 0 && inter / cardArea > 0.48) return true;
+        if (cardArea <= otherArea * 1.25 && inter > 0 && inter / cardArea > 0.3) return true;
+        // A noticeably weaker edge quad that touches a clear foreground card is
+        // a fragment of the hand/case around that card, not a second card.
+        if (card.detectionScore < other.detectionScore - 0.15 && inter > 0 && inter / cardArea > 0.05) return true;
       }
       // A weak split fragment that mostly overlaps a clearer card is part of
       // that card's surroundings, not a separate card.
@@ -1348,7 +1358,7 @@ export function detectCardsInCanvas(
   // touch or overlap form a valid-proportion blob with a much lower fill ratio
   // (the notch between them), so treat those as compound blobs too.
   const isCompound = (comp: Component) =>
-    comp.area > total * 0.02 && comp.area < total * 0.96 && (!comp.shape.valid || comp.shape.fillRatio < 0.9);
+    comp.area > total * 0.02 && comp.area < total * 0.96 && (!comp.shape.valid || comp.shape.fillRatio < 0.72);
   const compoundBlobs = foregroundComponents.filter(isCompound);
   const plainForeground = validForeground.filter((comp) => !isCompound(comp));
   debug.push(`WORK=${w}x${h}`);
@@ -1383,7 +1393,7 @@ export function detectCardsInCanvas(
   // Edge-based quads: real photos often have the card touching a hand, sleeve,
   // case or textured table, so the colour flood merges them and fails the
   // shape gate. The card's four straight borders still form a card-shaped quad.
-  const quadCandidates = detectCardQuads(ensureLines(), w, h);
+  const quadCandidates = detectCardQuads(ensureLines(), w, h, debug);
   debug.push(`QUADS=${quadCandidates.length}`);
   for (const quad of quadCandidates) {
     const clamped = quad.corners.map((point) => ({
@@ -1420,17 +1430,97 @@ export function detectCardsInCanvas(
   if (edgeList) {
     for (let i = 0; i < edgeList.xs.length; i++) edgeMask[edgeList.ys[i] * w + edgeList.xs[i]] = 1;
   }
+  // Colour-family pass: a card face is a compact, vivid region even when it
+  // touches a hand, sleeve or shadow that defeats the border-connected
+  // foreground mask. Yellow/colourful cards (for example a small yellow card
+  // held over grey asphalt) form a clean component in a saturation mask. Each
+  // candidate must still be card-proportioned AND have real straight edges on
+  // all four sides, so a random bright object is rejected.
+  const hasStrongExisting = detected.some((card) => card.detectionScore >= 0.78);
+  if (edgeList && !hasStrongExisting) {
+    const tryColorFamily = (family: 'yellow' | 'vivid') => {
+      const colorMask = new Uint8Array(total);
+      for (let i = 0, p = 0; i < total; i++, p += 4) {
+        const r = data[p];
+        const g = data[p + 1];
+        const b = data[p + 2];
+        if (family === 'yellow') {
+          const mn = Math.min(r, g);
+          if (r > 115 && g > 85 && b < mn * 0.72) colorMask[i] = 1;
+        } else {
+          const mx = Math.max(r, g, b);
+          const mn = Math.min(r, g, b);
+          if (mx - mn > 75 && mx > 110 && mn < 160) colorMask[i] = 1;
+        }
+      }
+      // Grow the mask by two pixels so text lines and artwork inside a card
+      // join the card's yellow border/patch into one object instead of many
+      // small colour fragments.
+      for (let pass = 0; pass < 2; pass++) {
+        const copy = colorMask.slice();
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const idx = y * w + x;
+            if (copy[idx]) continue;
+            if (
+              (x > 0 && copy[idx - 1]) ||
+              (x < w - 1 && copy[idx + 1]) ||
+              (y > 0 && copy[idx - w]) ||
+              (y < h - 1 && copy[idx + w])
+            ) {
+              colorMask[idx] = 1;
+            }
+          }
+        }
+      }
+      const comps = findComponents(colorMask, w, h);
+      let logged = 0;
+      for (const comp of comps) {
+        if (comp.area < total * 0.008) continue;
+        const shape = comp.shape;
+        const support = rectangleEdgeSupport([comp.tl, comp.tr, comp.br, comp.bl], edgeMask, w, h);
+        if (logged < 6) {
+          debug.push(`COLOR_${family}=area:${(shape.areaFraction * 100).toFixed(1)}%,aspect:${shape.aspect.toFixed(2)},fill:${shape.fillRatio.toFixed(2)},edges:${support.toFixed(2)},valid:${shape.valid},box:${comp.minX},${comp.minY}-${comp.maxX},${comp.maxY}`);
+          logged++;
+        }
+        if (support < 0.4 || shape.areaFraction < 0.012) continue;
+        if (shape.aspect < 0.45 || shape.aspect > 0.95) continue;
+        // Do not add a colour-only candidate that sits inside or on top of a
+        // card already found by foreground/edge geometry: on a colourful card
+        // the mask only covers part of the face and would replace the better
+        // full-card box later in dedupe.
+        const colorBox = boxForCorners([comp.tl, comp.tr, comp.br, comp.bl].map((point) => ({ x: point.x / scale, y: point.y / scale })));
+        const overlapsExisting = detected.some((existing) => {
+          const ix = Math.max(0, Math.min(colorBox.x + colorBox.width, existing.box.x + existing.box.width) - Math.max(colorBox.x, existing.box.x));
+          const iy = Math.max(0, Math.min(colorBox.y + colorBox.height, existing.box.y + existing.box.height) - Math.max(colorBox.y, existing.box.y));
+          const inter = ix * iy;
+          const minArea = Math.min(colorBox.width * colorBox.height, existing.box.width * existing.box.height);
+          return minArea > 0 && inter / minArea > 0.25;
+        });
+        if (overlapsExisting) continue;
+        const card = toDetectedCard(comp, 0, 1 / scale, sourceWidth, sourceHeight, 'foreground');
+        const aspectScore = clamp(1 - Math.abs(shape.aspect - CARD_ASPECT) / 0.2, 0, 1);
+        card.detectionScore = Math.round((0.45 * aspectScore + 0.55 * support) * 1000) / 1000;
+        detected.push(card);
+      }
+    };
+    tryColorFamily('yellow');
+    tryColorFamily('vivid');
+  }
+
   for (const comp of foregroundComponents) {
     if (comp.area < total * 0.05) continue;
     const compMask = componentMaskFromSeed(foregroundMask, w, h, Math.round(comp.meanX), Math.round(comp.meanY));
     if (!compMask.some(Boolean)) continue;
     const rect = findLargestCardRectangle(compMask, w, h, edgeMask);
     if (!rect) continue;
-    debug.push(`COMP_RECT=area:${(comp.area / total * 100).toFixed(1)}%→card ${(rect.areaFraction * 100).toFixed(1)}%,aspect:${rect.aspect.toFixed(2)},edges:${rect.edgeSupport.toFixed(2)},score:${rect.score}`);
+    const rectXs = rect.corners.map((point) => Math.round((point.x / w) * sourceWidth));
+    const rectYs = rect.corners.map((point) => Math.round((point.y / h) * sourceHeight));
+    debug.push(`COMP_RECT=area:${(comp.area / total * 100).toFixed(1)}%→card ${(rect.areaFraction * 100).toFixed(1)}%,aspect:${rect.aspect.toFixed(2)},edges:${rect.edgeSupport.toFixed(2)},score:${rect.score},box:${Math.min(...rectXs)},${Math.min(...rectYs)}-${Math.max(...rectXs)},${Math.max(...rectYs)}`);
     // A card boundary is made of straight edges. Soft cloth, sleeves and skin
     // do not give a rectangular edge outline even when they are solid shapes.
-    // Very small rectangles are usually a logo or a card fragment in the scene.
-    if (rect.edgeSupport < 0.32 || rect.areaFraction < 0.035) continue;
+    // Small cards held in a hand can be as little as 2% of the photo.
+    if (rect.edgeSupport < 0.3 || rect.areaFraction < 0.025) continue;
     const clamped = rect.corners.map((point) => ({
       x: clamp(point.x / scale, 0, sourceWidth),
       y: clamp(point.y / scale, 0, sourceHeight),

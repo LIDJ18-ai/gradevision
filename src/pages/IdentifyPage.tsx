@@ -131,7 +131,7 @@ export default function IdentifyPage({
                 prepared.numberZones,
                 prepared.japaneseTitle,
                 prepared.prepareFallbackNumberZones,
-                { fullCard: prepared.crop }
+                { fullCard: prepared.crop, digitNumberZones: prepared.digitNumberZones }
               )
             : await recognizeCardPhoto(
                 prepared.top,
@@ -142,7 +142,7 @@ export default function IdentifyPage({
                 prepared.numberZones,
                 prepared.prepareTitleZones,
                 prepared.prepareFallbackNumberZones,
-                { fullCard: prepared.crop }
+                { fullCard: prepared.crop, digitNumberZones: prepared.digitNumberZones }
               );
         } catch (recognitionError) {
           ocrError =

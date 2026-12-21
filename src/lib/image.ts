@@ -20,6 +20,8 @@ export interface PreparedPhoto {
   bottom: HTMLCanvasElement;
   /** Enlarged primary collector-number zone (bottom-left, modern cards). */
   numberZones: HTMLCanvasElement[];
+  /** Tight digit-only crops read with a digits+slash whitelist when normal number reads fail. */
+  digitNumberZones: HTMLCanvasElement[];
   /** Tighter enhanced title crops, created only when the wide title read is weak. */
   prepareTitleZones: () => HTMLCanvasElement[];
   /** Wider fallback number zones, created only when the primary number read fails. */
@@ -464,6 +466,48 @@ export async function preparePhoto(dataUrl: string): Promise<PreparedPhoto> {
 }
 
 /**
+ * Dark or strongly tinted photos (a card in a dim display, blue shelf light)
+ * lose text contrast in OCR. Stretch luma to the full range on a copy used
+ * only for OCR when the crop is dark or flat; the artwork/similarity pass and
+ * the finish hint still use the original pixels.
+ */
+function normaliseOcrLighting(crop: HTMLCanvasElement): HTMLCanvasElement {
+  const ctx = get2d(crop);
+  const image = ctx.getImageData(0, 0, crop.width, crop.height);
+  const data = image.data;
+  const pixelCount = data.length / 4;
+  const histogram = new Uint32Array(256);
+  let sum = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const luma = Math.round(0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]);
+    histogram[luma]++;
+    sum += luma;
+  }
+  const mean = sum / pixelCount;
+  const percentile = (fraction: number) => {
+    const target = pixelCount * fraction;
+    let acc = 0;
+    for (let value = 0; value < 256; value++) {
+      acc += histogram[value];
+      if (acc >= target) return value;
+    }
+    return 255;
+  };
+  const low = percentile(0.02);
+  const high = percentile(0.98);
+  // Normal lighting or strong contrast: nothing to correct.
+  if (mean >= 105 && high - low >= 140) return crop;
+  const range = Math.max(24, high - low);
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = Math.max(0, Math.min(255, ((data[i] - low) / range) * 255));
+    data[i + 1] = Math.max(0, Math.min(255, ((data[i + 1] - low) / range) * 255));
+    data[i + 2] = Math.max(0, Math.min(255, ((data[i + 2] - low) / range) * 255));
+  }
+  ctx.putImageData(image, 0, 0);
+  return crop;
+}
+
+/**
  * Pass 2: build every OCR zone and enhancement from one already-cropped,
  * upright card. Used by the single-photo multi-card engine after perspective
  * correction, and by the existing single-card scanner.
@@ -473,15 +517,18 @@ export function prepareCardCanvas(
   source: HTMLCanvasElement = crop,
   debugExtra: string[] = []
 ): PreparedPhoto {
+  // OCR strips read a contrast-normalised copy of the crop. Artwork and finish
+  // still use the original crop pixels.
+  const ocrCrop = normaliseOcrLighting(crop);
   // Real photos of cards in a hand or a plastic case often include a margin
   // around the card face. The title can sit anywhere in the top quarter, so the
   // band is wide instead of a thin strip that cuts the letters in half.
-  const top = cropRegion(crop, 0.02, 0.012, 0.98, 0.235, 1200);
+  const top = cropRegion(ocrCrop, 0.02, 0.012, 0.98, 0.235, 1200);
   // Japanese titles sit in the left-centre of the top band. A tighter crop around
   // the name reads far better than the full top band, and is rendered at a size
   // Tesseract's Japanese model handles. It still leaves room for a photo margin.
-  const japaneseTitle = cropRegion(crop, 0.06, 0.03, 0.88, 0.2, 1000);
-  const bottom = cropRegion(crop, 0.01, 0.75, 0.99, 0.995, 1400);
+  const japaneseTitle = cropRegion(ocrCrop, 0.06, 0.03, 0.88, 0.2, 1000);
+  const bottom = cropRegion(ocrCrop, 0.01, 0.75, 0.99, 0.995, 1400);
   // Collector numbers appear bottom-left on modern cards and bottom-right on
   // vintage cards. On a photographed card the number line can sit anywhere from
   // about 82% to 99% of the crop height, depending on the case or photo margin.
@@ -489,11 +536,13 @@ export function prepareCardCanvas(
   const NUMBER_ZONE_WIDTH = 1600;
   const numberZones = [
     // Modern bottom-left zone, including a possible bottom margin.
-    enhanceNumberZone(cropRegion(crop, 0.0, 0.88, 0.55, 0.995, NUMBER_ZONE_WIDTH)),
-    // Vintage bottom-right zone on a coloured background.
-    enhanceNumberZone(cropRegion(crop, 0.5, 0.82, 0.995, 0.94, NUMBER_ZONE_WIDTH)),
-    // Bottom-right with a margin below the card face (cases, raised photos).
-    enhanceNumberZone(cropRegion(crop, 0.5, 0.9, 0.995, 0.995, NUMBER_ZONE_WIDTH)),
+    enhanceNumberZone(cropRegion(ocrCrop, 0.0, 0.88, 0.55, 0.995, NUMBER_ZONE_WIDTH)),
+    // Bottom-right zone (vintage or margin-shifted cards).
+    enhanceNumberZone(cropRegion(ocrCrop, 0.5, 0.8, 0.995, 0.995, NUMBER_ZONE_WIDTH)),
+  ];
+  const digitNumberZones = [
+    enhanceNumberZone(cropRegion(ocrCrop, 0.0, 0.86, 0.55, 0.995, 1600)),
+    enhanceNumberZone(cropRegion(ocrCrop, 0.5, 0.8, 0.995, 0.995, 1600)),
   ];
 
   let titleZonesCache: HTMLCanvasElement[] | null = null;
@@ -503,9 +552,8 @@ export function prepareCardCanvas(
     // crop reads best; grayscale and inverted copies give OCR a second chance
     // when glare or a dark photo hides the title.
     titleZonesCache = [
-      cropRegion(crop, 0.05, 0.03, 0.9, 0.095, 1600),
-      enhanceContrastZone(cropRegion(crop, 0.05, 0.03, 0.9, 0.095, 1600), false),
-      enhanceContrastZone(cropRegion(crop, 0.05, 0.03, 0.9, 0.095, 1600), true),
+      cropRegion(ocrCrop, 0.04, 0.025, 0.92, 0.11, 1500),
+      enhanceContrastZone(cropRegion(ocrCrop, 0.04, 0.025, 0.92, 0.11, 1500), false),
     ];
     return titleZonesCache;
   };
@@ -516,15 +564,14 @@ export function prepareCardCanvas(
     // Collector numbers live in the bottom-left (modern) or bottom-right (vintage) corner.
     fallbackNumberZonesCache = [
       // Tightened left zone inside the lower band.
-      enhanceNumberZone(cropRegion(crop, 0.04, 0.92, 0.45, 0.995, NUMBER_ZONE_WIDTH)),
+      enhanceNumberZone(cropRegion(ocrCrop, 0.04, 0.92, 0.45, 0.995, NUMBER_ZONE_WIDTH)),
       // Binarised dark text for vintage numbers on strong colours.
-      enhanceDarkNumberZone(cropRegion(crop, 0.55, 0.835, 0.995, 0.93, 1200)),
-      enhanceNumberZone(cropRegion(crop, 0.55, 0.9, 0.995, 0.995, NUMBER_ZONE_WIDTH)),
+      enhanceDarkNumberZone(cropRegion(ocrCrop, 0.55, 0.835, 0.995, 0.93, 1200)),
+      enhanceNumberZone(cropRegion(ocrCrop, 0.55, 0.9, 0.995, 0.995, NUMBER_ZONE_WIDTH)),
       // Last resort: read the bottom of the original photo. For a flat upload
       // whose detected crop ends a few pixels above the border, this still
       // contains the full collector number line.
       enhanceNumberZone(cropRegion(source, 0.08, 0.9, 0.45, 1, NUMBER_ZONE_WIDTH)),
-      enhanceNumberZone(cropRegion(source, 0.55, 0.9, 0.995, 1, NUMBER_ZONE_WIDTH)),
     ];
     return fallbackNumberZonesCache;
   };
@@ -535,6 +582,7 @@ export function prepareCardCanvas(
     japaneseTitle,
     bottom,
     numberZones,
+    digitNumberZones,
     prepareTitleZones,
     prepareFallbackNumberZones,
     finishHint: analyseFinishHint(crop),

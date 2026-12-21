@@ -154,7 +154,23 @@ async function searchLanguage(language: LanguageCode, parse: OcrParse): Promise<
         if (merged.size >= 160) break;
       }
       const ranked = [...merged.values()].sort((a, b) => b.nameScore - a.nameScore);
-      names.push(...ranked.slice(0, 120).map((item) => item.brief));
+      // One card per set first, then the remaining printings. A popular name
+      // such as Pikachu has more printings than the pool cap; without this the
+      // oldest sets (for example Base Set 58/102) could be cut off before the
+      // artwork pass ever sees them.
+      const diverse: TcgCardBrief[] = [];
+      const rest: TcgCardBrief[] = [];
+      const seenSets = new Set<string>();
+      for (const item of ranked) {
+        const setKey = item.brief.id.split('-')[0] ?? item.brief.id;
+        if (!seenSets.has(setKey)) {
+          seenSets.add(setKey);
+          diverse.push(item.brief);
+        } else {
+          rest.push(item.brief);
+        }
+      }
+      names.push(...[...diverse, ...rest].slice(0, 160));
     }
     return { language, searchLanguage, exact, names, numberOnly };
   }
@@ -259,17 +275,26 @@ async function shortlistByArtwork(
   crop: HTMLCanvasElement,
   items: PoolItem[],
   parse: OcrParse,
-  limit = 10
+  limit = 12
 ): Promise<PoolItem[]> {
+  const hypothesesForOrder = [...parse.cleanedLines, ...parse.nameQueries];
   const unique = new Map<string, PoolItem>();
   for (const item of items) {
     if (!item.brief.image) continue;
     const key = `${item.language}:${item.brief.id}`;
     if (!unique.has(key)) unique.set(key, item);
   }
-  const queue = [...unique.values()].slice(0, 150);
+  // Score the strongest name matches first and cap the network work. A
+  // misspelled OCR title usually leaves the real card in the top group, so
+  // comparing 48 catalogue images is enough and avoids downloading 100+.
+  const queue = [...unique.values()]
+    .sort((a, b) => {
+      if (a.exactNumber !== b.exactNumber) return a.exactNumber ? -1 : 1;
+      return nameSimilarity(hypothesesForOrder, b.brief.name) - nameSimilarity(hypothesesForOrder, a.brief.name) || a.order - b.order;
+    })
+    .slice(0, 170);
   const scored: Array<{ item: PoolItem; sim: number }> = [];
-  const workers = Array.from({ length: 10 }, async () => {
+  const workers = Array.from({ length: 16 }, async () => {
     while (queue.length > 0) {
       const item = queue.shift();
       if (!item) break;
@@ -354,7 +379,20 @@ export async function identifyCardFromReading(
   // read number has a similar name, the number is unreliable: rank by name and
   // artwork instead of letting a weak-matched number-only card hide the real
   // card. The read number stays in the parse so the review screen can flag it.
-  let numberTrusted = parse.number != null;
+  // A bare number with no set total (for example "28" misread from attack
+  // text) is weak evidence for an English card: many sets share card 28. Only
+  // trust a number without a fraction when the name is missing, when the card
+  // is Japanese ("No.009" style) or when the id has a letter prefix (promos).
+  const bareNumericNumber =
+    parse.number != null && !parse.number.total && !/[A-Za-z]/.test(parse.number.localId);
+  const weakBareNumber =
+    bareNumericNumber && parse.nameQueries.length > 0 && parse.script !== 'japanese' && parse.suggestedLanguage !== 'ja';
+  let numberTrusted = parse.number != null && !weakBareNumber;
+  if (weakBareNumber && parse.number) {
+    warnings.push(
+      `Collector number was read only as ${parse.number.localId} without a set total. The match below uses the card name and artwork — check the collector number and printing.`
+    );
+  }
   if (parse.number && parse.nameQueries.length > 0 && fulfilled.length > 0) {
     let bestNameScore = 0;
     let bestNumberedNameScore = 0;
@@ -471,7 +509,7 @@ export async function identifyCardFromReading(
   // and fetch the strongest details. This separates cards with similar names
   // and artworks without relying on one noisy OCR pass.
   if (!numberReliable) {
-    const shortlist = await shortlistByArtwork(crop, [...pool.values(), ...numberOnlyItems], parse, 10);
+    const shortlist = await shortlistByArtwork(crop, [...pool.values(), ...numberOnlyItems], parse, 12);
     const missing = shortlist.filter((item) => !candidateMap.has(`${item.language}:${item.brief.id}`));
     if (missing.length > 0) {
       for (const candidate of await fetchDetails(missing)) {
@@ -550,7 +588,7 @@ export async function identifyCardFromReading(
       scored: scoreFor(candidate, undefined),
     }))
     .sort((a, b) => b.scored.score - a.scored.score)
-    .slice(0, 20);
+    .slice(0, 12);
 
   const visualScores = await Promise.all(
     preScored.map(async ({ candidate }) => {

@@ -258,7 +258,11 @@ async function analyzeDetectedCard(
     try {
       let reading = ocrCache.get(cacheKey);
       if (!reading) {
-        const options: OcrReadOptions = { fastNumberRead, fullCard: attemptPrepared.crop };
+        const options: OcrReadOptions = {
+          fastNumberRead,
+          fullCard: attemptPrepared.crop,
+          digitNumberZones: attemptPrepared.digitNumberZones,
+        };
         const onProgress = (message: string, percent: number | null) => {
           const base = 0.2 + ((percent ?? 0) / 100) * 0.3;
           emit(base, 'ocr', `Card ${cardIndex + 1}: ${message}`);
@@ -362,31 +366,28 @@ async function analyzeDetectedCard(
     chosen = betterAttempt(japanese0, chosen);
   }
 
-  if (chosen && !isHigh(chosen) && !(isClearlyUpright(chosen) && attemptConfidence(chosen) === 'medium')) {
-    // Orientation recovery: PCA cannot tell the card top from bottom. Retry
-    // the same photo crop rotated 180° before giving up on identification.
+  // Orientation recovery: PCA cannot tell the card top from bottom. Retry the
+  // same photo crop rotated 180° only when an upright pass found some usable
+  // text or number evidence. A completely unreadable crop (no candidate and no
+  // number) is not worth two more full OCR passes.
+  const hasUprightEvidence = attempts.some(
+    (item) => item.ok === true && ((item.result?.candidates[0]?.matchScore ?? 0) >= 0.45 || item.result?.parse?.number != null)
+  );
+  if (
+    chosen &&
+    !isHigh(chosen) &&
+    !(isClearlyUpright(chosen) && attemptConfidence(chosen) === 'medium') &&
+    hasUprightEvidence
+  ) {
     emit(0.66, 'ocr', `Card ${cardIndex + 1}: checking the rotated orientation on the same photo…`);
     const rotated = rotateCanvas180(cropCanvas);
     const rotatedPrepared = prepareCardCanvas(rotated);
     const latin180 = await attemptWithNumberRecovery('latin', 180, rotated, rotatedPrepared);
     chosen = betterAttempt(latin180, chosen);
-    if (
-      chosen &&
-      !isHigh(chosen) &&
-      !isClearlyUpright(chosen) &&
-      attempts.some((item) => item.profile === 'japanese')
-    ) {
-      const japanese180 = await attemptWithNumberRecovery('japanese', 180, rotated, rotatedPrepared);
-      chosen = betterAttempt(japanese180, chosen);
-    }
   }
 
-  // If every first-pass attempt failed outright, still try the rotated crop.
-  if (!chosen && !attempts.some((attempt) => attempt.ok)) {
-    const rotated = rotateCanvas180(cropCanvas);
-    const rotatedPrepared = prepareCardCanvas(rotated);
-    chosen = await attemptWithNumberRecovery('latin', 180, rotated, rotatedPrepared);
-  }
+  // If every attempt failed outright and OCR produced no evidence, stop here
+  // instead of spending more time on the same unreadable crop.
 
   for (const item of attempts) {
     if (item.ok && item.reading && item.result) {

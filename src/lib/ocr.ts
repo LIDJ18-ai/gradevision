@@ -30,6 +30,8 @@ export interface OcrReadOptions {
    * any fixed strip; the full crop still contains the readable name.
    */
   fullCard?: HTMLCanvasElement;
+  /** Tight bottom-corner crops for a digits-and-slash only pass when normal number reads fail. */
+  digitNumberZones?: HTMLCanvasElement[];
 }
 
 const PROFILE_LANGUAGES: Record<OcrProfile, string> = {
@@ -39,7 +41,7 @@ const PROFILE_LANGUAGES: Record<OcrProfile, string> = {
 
 // A small warm pool. One photo with 10 cards reuses these workers for every
 // crop instead of starting a worker per card; independent crops run in parallel.
-const MAX_WORKERS: Record<OcrProfile, number> = { latin: 3, japanese: 1 };
+const MAX_WORKERS: Record<OcrProfile, number> = { latin: 4, japanese: 2 };
 
 interface WorkerSlot {
   profile: OcrProfile;
@@ -145,21 +147,6 @@ function releaseSlot(slot: WorkerSlot) {
   if (next) next();
 }
 
-function resetSlot(slot: WorkerSlot) {
-  const pool = pools[slot.profile];
-  const index = pool.indexOf(slot);
-  if (index >= 0) pool.splice(index, 1);
-  slot.busy = false;
-  slot.listener = null;
-  slot.worker
-    .then((worker) => worker.terminate())
-    .catch(() => {
-      // The worker may already be gone.
-    });
-  const wake = waiters.splice(0);
-  for (const next of wake) next();
-}
-
 /**
  * Start loading OCR language data in the background while the camera opens.
  * The same warm worker is reused for every crop in this visit.
@@ -183,6 +170,33 @@ function resetWorker(profile: OcrProfile) {
   }
 }
 
+async function runOcr(
+  profile: OcrProfile,
+  canvas: HTMLCanvasElement,
+  psm: PSM,
+  whitelist: string | null,
+  onProgress: OcrProgress | null,
+  stage: 'top' | 'bottom'
+): Promise<{ text: string; confidence: number }> {
+  const slot = await acquireSlot(profile);
+  try {
+    slot.listener = onProgress;
+    slot.basePercent = profile === 'japanese' ? 66 : 60;
+    slot.stage = stage;
+    const worker = await slot.worker;
+    await worker.setParameters({
+      tessedit_pageseg_mode: psm,
+      preserve_interword_spaces: '1',
+      tessedit_char_whitelist: whitelist ?? '',
+    });
+    const result = await worker.recognize(canvas);
+    return { text: result.data.text ?? '', confidence: result.data.confidence ?? 0 };
+  } finally {
+    slot.listener = null;
+    releaseSlot(slot);
+  }
+}
+
 async function recognizeWithProfile(
   profile: OcrProfile,
   topCanvas: HTMLCanvasElement,
@@ -200,73 +214,72 @@ async function recognizeWithProfile(
     profile === 'japanese' ? basePercent : 2
   );
 
-  let slot: WorkerSlot | null = null;
   try {
-    slot = await acquireSlot(profile);
-    slot.listener = onProgress;
-    slot.basePercent = basePercent;
-    slot.stage = 'loading';
-    const worker = await slot.worker;
-
-    slot.stage = 'top';
-    await worker.setParameters({
-      tessedit_pageseg_mode: profile === 'japanese' ? PSM.SINGLE_LINE : PSM.SINGLE_BLOCK,
-      preserve_interword_spaces: '1',
-    });
+    // The wide title strip and the wide bottom strip are independent. Running
+    // them on two warm workers at the same time cuts OCR wall time on a single
+    // card; the pool queue keeps multi-card scans fair.
     onProgress(profile === 'japanese' ? 'Reading the Japanese title…' : 'Reading the card name…', basePercent);
-    const topResult = await worker.recognize(titleCanvas ?? topCanvas);
-    let topText = topResult.data.text ?? '';
-    let topConfidence = topResult.data.confidence ?? 0;
+    const topPromise = runOcr(
+      profile,
+      titleCanvas ?? topCanvas,
+      profile === 'japanese' ? PSM.SINGLE_LINE : PSM.SINGLE_BLOCK,
+      null,
+      onProgress,
+      'top'
+    );
+    onProgress(profile === 'japanese' ? 'Reading the Japanese number line…' : 'Reading the card number…', basePercent + 20);
+    const bottomPromise = runOcr(profile, bottomCanvas, PSM.SPARSE_TEXT, null, onProgress, 'bottom');
+    const [topRes, bottomRes] = await Promise.all([topPromise, bottomPromise]);
+
+    let topText = topRes.text;
+    let topConfidence = topRes.confidence;
+    let bottomText = bottomRes.text;
+    const bottomConfidence = bottomRes.confidence;
+    const confidences = [topConfidence, bottomConfidence];
 
     // Full-art titles are white text on busy artwork and can read as low-confidence
-    // noise in the wide top strip. Retry with tight enhanced title crops only when
-    // the first read is weak, then prepend the recovered text so the title parser
-    // sees the card name before any noisy lines. The crops are built lazily.
-    if (!titleCanvas && (topConfidence < 55 || !/\p{L}{3}/u.test(topText))) {
-      const titleZones = resolveZones(titleZonesSource);
-      if (titleZones.length > 0) {
-        await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
-        const recovered: string[] = [];
-        let recoveredConfidence = topConfidence;
-        for (const zone of titleZones) {
-          onProgress('Reading the card title again…', basePercent + 8);
-          const titleResult = await worker.recognize(zone);
-          const zoneText = (titleResult.data.text ?? '').trim();
-          if (zoneText) recovered.push(zoneText);
-          recoveredConfidence = Math.max(recoveredConfidence, titleResult.data.confidence ?? 0);
-        }
-        // Keep the wide read first so a good wide title is never buried under
-        // noisy tight-zone lines; append recovered lines as extra candidates.
-        if (recovered.length > 0) {
-          topText = `${topText}\n${recovered.join('\n')}`;
-          if (topConfidence < 55) topConfidence = Math.max(topConfidence, recoveredConfidence);
-        }
-      }
-    }
-
-    // Whole-card recovery: the title can be outside the strip on a photographed
-    // card (case margin, hand, stage line). Read the whole upright crop once and
-    // append its lines as extra title candidates when the first read was weak.
+    // noise in the wide top strip. Retry with tight title crops and a whole-card
+    // read in parallel only when the first read is weak, then append the
+    // recovered lines as extra title candidates.
     let fullCardText = '';
-    const titleStillWeak = topConfidence < 55 || !/\p{L}{3}/u.test(topText);
-    if (titleStillWeak && options.fullCard) {
-      await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
-      onProgress('Reading the whole card…', basePercent + 12);
-      const fullResult = await worker.recognize(options.fullCard);
-      fullCardText = fullResult.data.text ?? '';
-      if (fullCardText.trim()) {
-        topText = `${topText}\n${fullCardText}`;
-        topConfidence = Math.max(topConfidence, fullResult.data.confidence ?? 0);
+    const titleNeedsRecovery = !titleCanvas && (topConfidence < 55 || !/\p{L}{3}/u.test(topText));
+    if (titleNeedsRecovery) {
+      const titleZones = resolveZones(titleZonesSource);
+      const tasks: Array<Promise<{ text: string; confidence: number; isFull?: boolean }>> = [];
+      if (titleZones.length > 0) {
+        onProgress('Reading the card title again…', basePercent + 8);
+        for (const zone of titleZones) {
+          tasks.push(runOcr(profile, zone, PSM.SINGLE_BLOCK, null, null, 'top'));
+        }
+      }
+      if (options.fullCard && (!/\p{L}{3}/u.test(topText) || topConfidence < 45)) {
+        onProgress('Reading the whole card…', basePercent + 12);
+        tasks.push(
+          runOcr(profile, options.fullCard, PSM.SINGLE_BLOCK, null, null, 'top').then((result) => ({
+            ...result,
+            isFull: true,
+          }))
+        );
+      }
+      if (tasks.length > 0) {
+        const recovered = await Promise.all(tasks);
+        const lines: string[] = [];
+        let recoveredConfidence = topConfidence;
+        for (const item of recovered) {
+          const text = item.text.trim();
+          if (item.isFull) {
+            if (text) fullCardText = item.text;
+          } else if (text) {
+            lines.push(text);
+          }
+          recoveredConfidence = Math.max(recoveredConfidence, item.confidence);
+        }
+        if (lines.length > 0) topText = `${topText}\n${lines.join('\n')}`;
+        if (fullCardText.trim()) topText = `${topText}\n${fullCardText}`;
+        if (topConfidence < 55) topConfidence = Math.max(topConfidence, recoveredConfidence);
       }
     }
 
-    slot.stage = 'bottom';
-    await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
-    onProgress(profile === 'japanese' ? 'Reading the Japanese number line…' : 'Reading the card number…', basePercent + 20);
-    const bottomResult = await worker.recognize(bottomCanvas);
-    let bottomText = bottomResult.data.text ?? '';
-    const bottomConfidence = bottomResult.data.confidence ?? 0;
-    const confidences = [topConfidence, bottomConfidence];
     let numberOverride: ParsedNumber | null | undefined;
     const zoneTexts: string[] = [];
     const zoneNumbers: ParsedNumber[] = [];
@@ -277,10 +290,8 @@ async function recognizeWithProfile(
       if (fullCardNumber) zoneNumbers.push(fullCardNumber);
     }
 
-    // Fast path for one-photo multi-card scans: the wide bottom strip is already
-    // enlarged and contrast-rich. If it yields a clear number with good OCR
-    // confidence, skip the extra collector-number zone reads. If not, the full
-    // primary + fallback recovery path below still runs.
+    // Fast path: the wide bottom strip already yields a clear number with good
+    // OCR confidence, so skip the extra collector-number zone reads.
     const wideNumberStrong =
       options.fastNumberRead === true &&
       wideNumber != null &&
@@ -292,15 +303,17 @@ async function recognizeWithProfile(
 
     if (!wideNumberStrong) {
       if (primaryZones.length > 0) {
-        await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
-        for (let index = 0; index < primaryZones.length; index++) {
-          onProgress(
-            profile === 'japanese' ? 'Looking for the small Japanese number…' : 'Looking for the small card number…',
-            Math.min(97, basePercent + 38 + index * 3)
-          );
-          const zoneResult = await worker.recognize(primaryZones[index]);
-          const zoneText = zoneResult.data.text ?? '';
-          const confidence = zoneResult.data.confidence ?? 0;
+        onProgress(
+          profile === 'japanese' ? 'Looking for the small Japanese number…' : 'Looking for the small card number…',
+          Math.min(97, basePercent + 38)
+        );
+        const primaryResults = await Promise.all(
+          primaryZones.map((zone) => runOcr(profile, zone, PSM.SINGLE_BLOCK, null, null, 'bottom'))
+        );
+        for (let index = 0; index < primaryResults.length; index++) {
+          const zoneResult = primaryResults[index];
+          const zoneText = zoneResult.text;
+          const confidence = zoneResult.confidence;
           zoneTexts.push(`z${index + 1}: ${zoneText.replace(/\s+/g, ' ').trim().slice(0, 120)}`);
           bottomText = `${bottomText}\n${zoneText}`;
           confidences.push(confidence);
@@ -317,17 +330,19 @@ async function recognizeWithProfile(
       if (needFallbackZones) {
         const fallbackZones = resolveZones(fallbackNumberZonesSource);
         if (fallbackZones.length > 0) {
-          await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
-          for (let index = 0; index < fallbackZones.length; index++) {
-            onProgress(
-              profile === 'japanese' ? 'Looking for the small Japanese number…' : 'Looking for the small card number…',
-              Math.min(97, basePercent + 44 + index * 3)
-            );
-            const zoneResult = await worker.recognize(fallbackZones[index]);
-            const zoneText = zoneResult.data.text ?? '';
+          onProgress(
+            profile === 'japanese' ? 'Looking for the small Japanese number…' : 'Looking for the small card number…',
+            Math.min(97, basePercent + 44)
+          );
+          const fallbackResults = await Promise.all(
+            fallbackZones.map((zone) => runOcr(profile, zone, PSM.SINGLE_BLOCK, null, null, 'bottom'))
+          );
+          for (let index = 0; index < fallbackResults.length; index++) {
+            const zoneResult = fallbackResults[index];
+            const zoneText = zoneResult.text;
             zoneTexts.push(`z${primaryZones.length + index + 1}: ${zoneText.replace(/\s+/g, ' ').trim().slice(0, 120)}`);
             bottomText = `${bottomText}\n${zoneText}`;
-            confidences.push(zoneResult.data.confidence ?? 0);
+            confidences.push(zoneResult.confidence);
             const parsed = extractCardNumber(zoneText);
             if (parsed) zoneNumbers.push(parsed);
           }
@@ -335,12 +350,42 @@ async function recognizeWithProfile(
       }
     }
     if (zoneNumbers.length > 0) numberOverride = pickBestNumber(zoneNumbers);
+
+    // Dedicated collector-number fallback: tight corner crops read with only
+    // digits and a slash allowed. This turns "W130" or "4|130" noise into a
+    // readable fraction without letters from the frame or attack text. It runs
+    // only when the general passes did not yield a complete fraction.
+    const bestSoFar = numberOverride ?? (zoneNumbers.length > 0 ? pickBestNumber(zoneNumbers) : null);
+    const needsDigitPass = !bestSoFar || (!bestSoFar.total && !/[A-Za-z]/.test(bestSoFar.localId));
+    if (needsDigitPass && options.digitNumberZones && options.digitNumberZones.length > 0) {
+      onProgress(
+        profile === 'japanese' ? 'Reading the Japanese collector number digits…' : 'Reading the collector number digits…',
+        Math.min(97, basePercent + 48)
+      );
+      const digitResults = await Promise.all(
+        options.digitNumberZones.map((zone) => runOcr(profile, zone, PSM.SINGLE_BLOCK, '0123456789/', null, 'bottom'))
+      );
+      const digitNumbers: ParsedNumber[] = [];
+      for (let index = 0; index < digitResults.length; index++) {
+        const digitText = digitResults[index].text;
+        zoneTexts.push(`d${index + 1}: ${digitText.replace(/\s+/g, ' ').trim().slice(0, 80)}`);
+        bottomText = `${bottomText}\n${digitText}`;
+        const parsed = extractCardNumber(digitText);
+        if (parsed) digitNumbers.push(parsed);
+      }
+      const digitBest = digitNumbers.length > 0 ? pickBestNumber(digitNumbers) : null;
+      const currentHasLetters = bestSoFar ? /[A-Za-z]/.test(bestSoFar.localId) : false;
+      if (digitBest && !currentHasLetters) {
+        const currentComplete = bestSoFar && bestSoFar.total;
+        if (!currentComplete || (digitBest.total && digitBest.total.length >= (bestSoFar?.total?.length ?? 0))) {
+          numberOverride = digitBest;
+        }
+      }
+    }
+
     if (options.fastNumberRead === true && wideNumberStrong) {
       zoneTexts.push(`fast-wide: ${bottomText.replace(/\s+/g, ' ').trim().slice(0, 120)}`);
     }
-
-    // Restore the title setting for the next scan that reuses this worker.
-    await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
 
     return {
       topText,
@@ -352,8 +397,7 @@ async function recognizeWithProfile(
     };
   } catch (error) {
     console.error('[PokéScan OCR]', error);
-    if (slot) resetSlot(slot);
-    else resetWorker(profile);
+    resetWorker(profile);
     const detail = error instanceof Error ? error.message : String(error);
     if (isOcrLoadFailure(detail)) {
       throw new Error(
@@ -363,8 +407,6 @@ async function recognizeWithProfile(
     throw new Error(
       `${profile === 'japanese' ? 'Japanese text recognition' : 'On-device text recognition'} failed (${detail}). You can still search the catalogue manually below.`
     );
-  } finally {
-    if (slot) releaseSlot(slot);
   }
 }
 
