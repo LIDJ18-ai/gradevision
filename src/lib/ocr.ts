@@ -24,6 +24,12 @@ export interface OcrReadOptions {
    * run when the wide read is weak or missing.
    */
   fastNumberRead?: boolean;
+  /**
+   * Upright card crop used for a whole-card recovery pass when the title strip
+   * is unclear. Real photos with a case or hand margin can push the title out of
+   * any fixed strip; the full crop still contains the readable name.
+   */
+  fullCard?: HTMLCanvasElement;
 }
 
 const PROFILE_LANGUAGES: Record<OcrProfile, string> = {
@@ -238,6 +244,22 @@ async function recognizeWithProfile(
       }
     }
 
+    // Whole-card recovery: the title can be outside the strip on a photographed
+    // card (case margin, hand, stage line). Read the whole upright crop once and
+    // append its lines as extra title candidates when the first read was weak.
+    let fullCardText = '';
+    const titleStillWeak = topConfidence < 55 || !/\p{L}{3}/u.test(topText);
+    if (titleStillWeak && options.fullCard) {
+      await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
+      onProgress('Reading the whole card…', basePercent + 12);
+      const fullResult = await worker.recognize(options.fullCard);
+      fullCardText = fullResult.data.text ?? '';
+      if (fullCardText.trim()) {
+        topText = `${topText}\n${fullCardText}`;
+        topConfidence = Math.max(topConfidence, fullResult.data.confidence ?? 0);
+      }
+    }
+
     slot.stage = 'bottom';
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
     onProgress(profile === 'japanese' ? 'Reading the Japanese number line…' : 'Reading the card number…', basePercent + 20);
@@ -250,6 +272,10 @@ async function recognizeWithProfile(
     const zoneNumbers: ParsedNumber[] = [];
     const wideNumber = extractCardNumber(bottomText);
     if (wideNumber) zoneNumbers.push(wideNumber);
+    if (!wideNumber && fullCardText) {
+      const fullCardNumber = extractCardNumber(fullCardText);
+      if (fullCardNumber) zoneNumbers.push(fullCardNumber);
+    }
 
     // Fast path for one-photo multi-card scans: the wide bottom strip is already
     // enlarged and contrast-rich. If it yields a clear number with good OCR

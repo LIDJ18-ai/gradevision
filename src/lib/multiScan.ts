@@ -217,7 +217,7 @@ async function analyzeDetectedCard(
 
   emit(0.08, 'enhance', `Card ${cardIndex + 1}: correcting perspective and rotation…`);
   const enhanceStart = performance.now();
-  const warp = warpCardToCanvas(source, detection.corners, 630);
+  const warp = warpCardToCanvas(source, detection.corners, 900);
   // Save the upright crop once and run OCR/artwork on that exact rendered crop.
   // The light JPEG smoothing also removes bilinear-resampling artefacts that
   // otherwise lower Tesseract accuracy on small upscaled card crops.
@@ -258,7 +258,7 @@ async function analyzeDetectedCard(
     try {
       let reading = ocrCache.get(cacheKey);
       if (!reading) {
-        const options: OcrReadOptions = { fastNumberRead };
+        const options: OcrReadOptions = { fastNumberRead, fullCard: attemptPrepared.crop };
         const onProgress = (message: string, percent: number | null) => {
           const base = 0.2 + ((percent ?? 0) / 100) * 0.3;
           emit(base, 'ocr', `Card ${cardIndex + 1}: ${message}`);
@@ -345,9 +345,18 @@ async function analyzeDetectedCard(
 
   let chosen = await attemptWithNumberRecovery('latin', 0, cropCanvas, prepared);
 
+  // If the Latin OCR pass already read clear English card wording (for example
+  // "Evolves from" or "weakness"), this is an English card. Do not let the
+  // Japanese pass turn a hard-to-read English title into a Japanese match.
+  const latinLooksEnglish =
+    chosen?.ok === true &&
+    chosen.result?.parse?.suggestedLanguage === 'en' &&
+    (chosen.result.parse.languageScores.en ?? 0) >= 2;
+
   if (
-    !chosen ||
-    (!isHigh(chosen) && !(isClearlyUpright(chosen) && attemptConfidence(chosen) === 'medium'))
+    !latinLooksEnglish &&
+    (!chosen ||
+      (!isHigh(chosen) && !(isClearlyUpright(chosen) && attemptConfidence(chosen) === 'medium')))
   ) {
     const japanese0 = await attemptWithNumberRecovery('japanese', 0, cropCanvas, prepared);
     chosen = betterAttempt(japanese0, chosen);
@@ -696,7 +705,7 @@ export async function analyzeSinglePhoto(
         areaFraction: fallbackDetection.areaFraction,
         detectionScore: fallbackDetection.detectionScore,
         detectionSource: fallbackDetection.source,
-        cropDataUrl: warpCardToCanvas(source, fallbackDetection.corners, 630).toDataURL('image/jpeg', 0.9),
+        cropDataUrl: warpCardToCanvas(source, fallbackDetection.corners, 900).toDataURL('image/jpeg', 0.9),
         passLog: { detection: [], enhancement: [], ocr: [], artwork: [], catalogue: [], verification: [] },
         status: 'error',
         reading: null,

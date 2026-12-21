@@ -320,7 +320,24 @@ function findComponents(mask: Uint8Array, width: number, height: number): Compon
     const rectArea = comp.major * comp.minor;
     if (rectArea > 0 && quadArea > 0) {
       const quadFill = quadArea / rectArea;
-      if (quadFill > 0.2 && quadFill < 1.4) comp.shape.fillRatio = quadFill;
+      if (quadFill > 0.2 && quadFill < 1.4) {
+        comp.shape.fillRatio = quadFill;
+        // Re-check validity with the polygon-based fill ratio. Previously the
+        // component stayed "valid" from the PCA fill even when the real
+        // silhouette was an L-shape (a card merged with a hand or case).
+        const shape = comp.shape;
+        let reason = '';
+        if (shape.areaFraction < 0.015) reason = 'too small';
+        else if (shape.areaFraction > 0.94) reason = 'covers whole frame';
+        else if (shape.aspect < 0.5 || shape.aspect > 0.87) reason = 'not card proportions';
+        else if (shape.fillRatio < 0.62) reason = 'not rectangular enough';
+        shape.valid = reason === '';
+        shape.reason = reason;
+        const fillScore = clamp((shape.fillRatio - 0.62) / 0.33, 0, 1);
+        const aspectScore = clamp(1 - Math.abs(shape.aspect - CARD_ASPECT) / 0.18, 0, 1);
+        const sizeScore = clamp(shape.areaFraction / 0.035, 0, 1);
+        shape.score = Math.round((0.5 * fillScore + 0.3 * aspectScore + 0.2 * sizeScore) * 1000) / 1000;
+      }
     }
   }
   return components;
@@ -526,6 +543,9 @@ interface HoughLine {
   tMax: number;
   votes: number;
   span: number;
+  /** Edge pixels found along the line; coverage = support / span. */
+  support: number;
+  coverage: number;
 }
 
 interface EdgeField {
@@ -720,9 +740,455 @@ function findHoughLines(edges: EdgeField, maxDim: number): HoughLine[] {
         Math.abs(line.tMax - tMax) < 15
     );
     if (duplicate) continue;
-    lines.push({ theta, rho, cos, sin, tMin, tMax, votes: bestVotes, span });
+    lines.push({ theta, rho, cos, sin, tMin, tMax, votes: bestVotes, span, support, coverage: support / Math.max(1, span) });
   }
   return lines;
+}
+
+interface RectCandidate {
+  corners: [Point, Point, Point, Point];
+  aspect: number;
+  areaFraction: number;
+  fillRatio: number;
+  score: number;
+  angleDeg: number;
+  edgeSupport: number;
+}
+
+/** Fraction of sampled points along the four sides that sit on a strong edge. */
+function rectangleEdgeSupport(
+  corners: [Point, Point, Point, Point],
+  edgeMask: Uint8Array,
+  width: number,
+  height: number
+): number {
+  let hits = 0;
+  let samples = 0;
+  for (let side = 0; side < 4; side++) {
+    const a = corners[side];
+    const b = corners[(side + 1) % 4];
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    const steps = Math.max(8, Math.round(length / 4));
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const x = Math.round(a.x + (b.x - a.x) * t);
+      const y = Math.round(a.y + (b.y - a.y) * t);
+      samples++;
+      let hit = false;
+      for (let dy = -2; dy <= 2 && !hit; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= height) continue;
+        for (let dx = -2; dx <= 2; dx++) {
+          const xx = x + dx;
+          if (xx < 0 || xx >= width) continue;
+          if (edgeMask[yy * width + xx]) {
+            hit = true;
+            break;
+          }
+        }
+      }
+      if (hit) hits++;
+    }
+  }
+  return samples > 0 ? hits / samples : 0;
+}
+
+/** Flood one connected foreground component into its own mask. */
+function componentMaskFromSeed(
+  foregroundMask: Uint8Array,
+  width: number,
+  height: number,
+  seedX: number,
+  seedY: number
+): Uint8Array {
+  const total = width * height;
+  const mask = new Uint8Array(total);
+  const seed = clamp(seedY, 0, height - 1) * width + clamp(seedX, 0, width - 1);
+  if (!foregroundMask[seed]) return mask;
+  const stack = new Int32Array(total);
+  let sp = 0;
+  stack[sp++] = seed;
+  mask[seed] = 1;
+  while (sp > 0) {
+    const idx = stack[--sp];
+    const x = idx % width;
+    const y = (idx / width) | 0;
+    if (x > 0 && foregroundMask[idx - 1] && !mask[idx - 1]) {
+      mask[idx - 1] = 1;
+      stack[sp++] = idx - 1;
+    }
+    if (x < width - 1 && foregroundMask[idx + 1] && !mask[idx + 1]) {
+      mask[idx + 1] = 1;
+      stack[sp++] = idx + 1;
+    }
+    if (y > 0 && foregroundMask[idx - width] && !mask[idx - width]) {
+      mask[idx - width] = 1;
+      stack[sp++] = idx - width;
+    }
+    if (y < height - 1 && foregroundMask[idx + width] && !mask[idx + width]) {
+      mask[idx + width] = 1;
+      stack[sp++] = idx + width;
+    }
+  }
+  return mask;
+}
+
+/**
+ * Find the largest card-proportioned solid rectangle inside one foreground
+ * component, trying several rotations. A card held in a hand or resting in a
+ * case merges with that object in the colour mask, but the card face is still
+ * a solid 63:88 rectangle inside the merged silhouette.
+ */
+function findLargestCardRectangle(
+  mask: Uint8Array,
+  width: number,
+  height: number,
+  edgeMask: Uint8Array
+): RectCandidate | null {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      if (mask[row + x]) {
+        xs.push(x);
+        ys.push(y);
+      }
+    }
+  }
+  if (xs.length < 400) return null;
+  const cell = 4;
+  const total = width * height;
+  let best: {
+    area: number;
+    aspect: number;
+    score: number;
+    left: number;
+    cellsWide: number;
+    cellsHigh: number;
+    bottom: number;
+    uMin: number;
+    vMin: number;
+    cos: number;
+    sin: number;
+  } | null = null;
+
+  for (let deg = -45; deg <= 45; deg += 3) {
+    const angle = (deg * Math.PI) / 180;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const corners = [
+      [0, 0],
+      [width, 0],
+      [0, height],
+      [width, height],
+    ];
+    let uMin = Infinity;
+    let uMax = -Infinity;
+    let vMin = Infinity;
+    let vMax = -Infinity;
+    for (const [x, y] of corners) {
+      const u = x * cos + y * sin;
+      const v = -x * sin + y * cos;
+      if (u < uMin) uMin = u;
+      if (u > uMax) uMax = u;
+      if (v < vMin) vMin = v;
+      if (v > vMax) vMax = v;
+    }
+    const gridW = Math.ceil((uMax - uMin) / cell) + 2;
+    const gridH = Math.ceil((vMax - vMin) / cell) + 2;
+    const grid = new Uint8Array(gridW * gridH);
+    for (let i = 0; i < xs.length; i++) {
+      const x = xs[i];
+      const y = ys[i];
+      const u = x * cos + y * sin - uMin;
+      const v = -x * sin + y * cos - vMin;
+      const ix = Math.floor(u / cell);
+      const iy = Math.floor(v / cell);
+      if (ix >= 0 && iy >= 0 && ix < gridW && iy < gridH) grid[iy * gridW + ix] = 1;
+    }
+    const heights = new Int32Array(gridW);
+    const stack = new Int32Array(gridW + 1);
+    for (let iy = 0; iy < gridH; iy++) {
+      const rowBase = iy * gridW;
+      for (let ix = 0; ix < gridW; ix++) {
+        heights[ix] = grid[rowBase + ix] ? heights[ix] + 1 : 0;
+      }
+      let top = 0;
+      for (let ix = 0; ix <= gridW; ix++) {
+        const current = ix === gridW ? 0 : heights[ix];
+        while (top > 0 && heights[stack[top - 1]] >= current) {
+          const hCells = heights[stack[top - 1]];
+          top--;
+          const left = top > 0 ? stack[top - 1] + 1 : 0;
+          const wCells = ix - left;
+          if (wCells < 8 || hCells < 10) continue;
+          const wPx = wCells * cell;
+          const hPx = hCells * cell;
+          const aspect = wPx / hPx;
+          if (aspect < 0.58 || aspect > 0.86) continue;
+          const aspectScore = 1 - Math.abs(aspect - CARD_ASPECT) / 0.16;
+          if (aspectScore <= 0) continue;
+          const area = wPx * hPx;
+          const score = area * aspectScore;
+          if (!best || score > best.score) {
+            best = {
+              area,
+              aspect,
+              score,
+              left,
+              cellsWide: wCells,
+              cellsHigh: hCells,
+              bottom: iy,
+              uMin,
+              vMin,
+              cos,
+              sin,
+            };
+          }
+        }
+        stack[top++] = ix;
+      }
+    }
+  }
+  if (!best) return null;
+  const u0 = best.uMin + best.left * cell;
+  const u1 = best.uMin + (best.left + best.cellsWide) * cell;
+  const vBottom = best.vMin + (best.bottom + 1) * cell;
+  const vTop = best.vMin + (best.bottom + 1 - best.cellsHigh) * cell;
+  const toPoint = (u: number, v: number): Point => ({
+    x: u * best!.cos - v * best!.sin,
+    y: u * best!.sin + v * best!.cos,
+  });
+  const corners = orderQuadCorners([toPoint(u0, vTop), toPoint(u1, vTop), toPoint(u1, vBottom), toPoint(u0, vBottom)]);
+  if (!corners) return null;
+  const [tl, tr, br, bl] = corners;
+  const avgW = (Math.hypot(tr.x - tl.x, tr.y - tl.y) + Math.hypot(br.x - bl.x, br.y - bl.y)) / 2;
+  const avgH = (Math.hypot(bl.x - tl.x, bl.y - tl.y) + Math.hypot(br.x - tr.x, br.y - tr.y)) / 2;
+  const areaFraction = best.area / total;
+  const edgeSupport = rectangleEdgeSupport(corners, edgeMask, width, height);
+  return {
+    corners,
+    aspect: avgW / avgH,
+    areaFraction,
+    fillRatio: 1,
+    edgeSupport,
+    score: Math.round(
+      clamp(0.15 + 0.5 * edgeSupport + 0.25 * aspectScoreOf(avgW / avgH) + 0.1 * clamp(areaFraction / 0.08, 0, 1), 0, 1) * 1000
+    ) / 1000,
+    angleDeg: Math.atan2(bl.x - tl.x, bl.y - tl.y) * (180 / Math.PI),
+  };
+}
+
+function aspectScoreOf(aspect: number): number {
+  return clamp(1 - Math.abs(aspect - CARD_ASPECT) / 0.16, 0, 1);
+}
+
+interface QuadCandidate {
+  corners: [Point, Point, Point, Point];
+  aspect: number;
+  areaFraction: number;
+  fillRatio: number;
+  score: number;
+  angleDeg: number;
+}
+
+function lineIntersection(a: HoughLine, b: HoughLine): Point | null {
+  const det = a.cos * b.sin - a.sin * b.cos;
+  if (Math.abs(det) < 0.32) return null;
+  return {
+    x: (a.rho * b.sin - a.sin * b.rho) / det,
+    y: (a.cos * b.rho - a.rho * b.cos) / det,
+  };
+}
+
+function segmentCoverageOnLine(line: HoughLine, p: Point, q: Point): number {
+  const length = Math.hypot(q.x - p.x, q.y - p.y);
+  if (length < 1) return 0;
+  const tp = -p.x * line.sin + p.y * line.cos;
+  const tq = -q.x * line.sin + q.y * line.cos;
+  const lo = Math.max(line.tMin, Math.min(tp, tq));
+  const hi = Math.min(line.tMax, Math.max(tp, tq));
+  return Math.max(0, hi - lo) / length;
+}
+
+/** Order four quad points clockwise as top-left, top-right, bottom-right, bottom-left. */
+function orderQuadCorners(points: Point[]): [Point, Point, Point, Point] | null {
+  if (points.length !== 4) return null;
+  const cx = (points[0].x + points[1].x + points[2].x + points[3].x) / 4;
+  const cy = (points[0].y + points[1].y + points[2].y + points[3].y) / 4;
+  const sorted = [...points].sort(
+    (a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx)
+  );
+  // A 63:88 portrait card has short top/bottom edges and long left/right edges.
+  // Pick the cyclic start where the first edge is the short top edge.
+  let bestStart = -1;
+  let bestTop = Infinity;
+  for (let i = 0; i < 4; i++) {
+    const p0 = sorted[i];
+    const p1 = sorted[(i + 1) % 4];
+    const p2 = sorted[(i + 2) % 4];
+    const side0 = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+    const side1 = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    if (side0 >= side1) continue;
+    const topY = (p0.y + p1.y) / 2;
+    if (topY < bestTop) {
+      bestTop = topY;
+      bestStart = i;
+    }
+  }
+  if (bestStart < 0) return null;
+  let ordered = [0, 1, 2, 3].map((offset) => sorted[(bestStart + offset) % 4]);
+  // Ensure left-to-right along the top edge.
+  if (ordered[0].x > ordered[1].x) ordered = [ordered[1], ordered[0], ordered[3], ordered[2]];
+  return ordered as [Point, Point, Point, Point];
+}
+
+/**
+ * Edge-based card finder: combine pairs of long side lines and short side
+ * lines into card-proportioned quads. Works on real photos where the card
+ * touches a hand, a sleeve or a textured table and a colour flood cannot
+ * separate it. Every side must be well supported by an actual edge line.
+ */
+function detectCardQuads(lines: HoughLine[], width: number, height: number): QuadCandidate[] {
+  const total = width * height;
+  const verticals = lines
+    .filter((line) => Math.abs(line.cos) >= Math.abs(line.sin))
+    .sort((a, b) => b.votes - a.votes)
+    .slice(0, 22);
+  const horizontals = lines
+    .filter((line) => Math.abs(line.sin) > Math.abs(line.cos))
+    .sort((a, b) => b.votes - a.votes)
+    .slice(0, 22);
+  if (verticals.length < 2 || horizontals.length < 2) return [];
+
+  const midY = height / 2;
+  const midX = width / 2;
+  const verticalX = (line: HoughLine) => (line.rho - midY * line.sin) / line.cos;
+  const horizontalY = (line: HoughLine) => (line.rho - midX * line.cos) / line.sin;
+
+  const verticalPairs: Array<[HoughLine, HoughLine]> = [];
+  for (let i = 0; i < verticals.length; i++) {
+    for (let j = i + 1; j < verticals.length; j++) {
+      const a = verticals[i];
+      const b = verticals[j];
+      // Opposite sides of one card are nearly parallel.
+      if (Math.abs(a.cos * b.cos + a.sin * b.sin) < 0.9) continue;
+      const dx = Math.abs(verticalX(a) - verticalX(b));
+      if (dx < width * 0.14 || dx > width * 0.85) continue;
+      verticalPairs.push([a, b]);
+    }
+  }
+  const horizontalPairs: Array<[HoughLine, HoughLine]> = [];
+  for (let i = 0; i < horizontals.length; i++) {
+    for (let j = i + 1; j < horizontals.length; j++) {
+      const a = horizontals[i];
+      const b = horizontals[j];
+      if (Math.abs(a.cos * b.cos + a.sin * b.sin) < 0.9) continue;
+      const dy = Math.abs(horizontalY(a) - horizontalY(b));
+      if (dy < height * 0.14 || dy > height * 0.9) continue;
+      horizontalPairs.push([a, b]);
+    }
+  }
+  if (verticalPairs.length === 0 || horizontalPairs.length === 0) return [];
+
+  const candidates: QuadCandidate[] = [];
+  for (const [v1, v2] of verticalPairs) {
+    for (const [h1, h2] of horizontalPairs) {
+      // Sides of the same quad must meet at roughly right angles.
+      const perpendicular =
+        Math.abs(v1.cos * h1.cos + v1.sin * h1.sin) <= 0.5 &&
+        Math.abs(v1.cos * h2.cos + v1.sin * h2.sin) <= 0.5 &&
+        Math.abs(v2.cos * h1.cos + v2.sin * h1.sin) <= 0.5 &&
+        Math.abs(v2.cos * h2.cos + v2.sin * h2.sin) <= 0.5;
+      if (!perpendicular) continue;
+      const corners = [
+        lineIntersection(v1, h1),
+        lineIntersection(v1, h2),
+        lineIntersection(v2, h1),
+        lineIntersection(v2, h2),
+      ];
+      if (corners.some((point) => point == null)) continue;
+      const pts = corners as Point[];
+      const marginX = width * 0.03;
+      const marginY = height * 0.03;
+      if (pts.some((p) => p.x < -marginX || p.x > width + marginX || p.y < -marginY || p.y > height + marginY)) {
+        continue;
+      }
+      const ordered = orderQuadCorners(pts);
+      if (!ordered) continue;
+      const [tl, tr, br, bl] = ordered;
+      const top = Math.hypot(tr.x - tl.x, tr.y - tl.y);
+      const bottom = Math.hypot(br.x - bl.x, br.y - bl.y);
+      const left = Math.hypot(bl.x - tl.x, bl.y - tl.y);
+      const right = Math.hypot(br.x - tr.x, br.y - tr.y);
+      const avgW = (top + bottom) / 2;
+      const avgH = (left + right) / 2;
+      if (avgW < 24 || avgH < 34) continue;
+      // Perspective can shorten one side, but not dramatically.
+      if (Math.max(top, bottom) / Math.max(1, Math.min(top, bottom)) > 1.55) continue;
+      if (Math.max(left, right) / Math.max(1, Math.min(left, right)) > 1.55) continue;
+      const aspect = avgW / avgH;
+      if (aspect < 0.53 || aspect > 0.85) continue;
+      const areaFraction = polygonArea(ordered) / total;
+      if (areaFraction < 0.015 || areaFraction > 0.92) continue;
+      const coverages = [
+        segmentCoverageOnLine(h1, tl, tr),
+        segmentCoverageOnLine(h2, bl, br),
+        segmentCoverageOnLine(v1, tl, bl),
+        segmentCoverageOnLine(v2, tr, br),
+      ];
+      if (coverages.some((coverage) => coverage < 0.55)) continue;
+      // Weight coverage by how dense real edge pixels are along each side.
+      const densities = [h1, h2, v1, v2].map((line) => Math.min(1, line.coverage / 0.55));
+      const edgeScore =
+        (coverages[0] * densities[0] +
+          coverages[1] * densities[1] +
+          coverages[2] * densities[2] +
+          coverages[3] * densities[3]) /
+        4;
+      if (edgeScore < 0.42) continue;
+      const aspectScore = clamp(1 - Math.abs(aspect - CARD_ASPECT) / 0.17, 0, 1);
+      const sizeScore = clamp(areaFraction / 0.05, 0, 1);
+      const score = Math.round((0.55 * edgeScore + 0.25 * aspectScore + 0.2 * sizeScore) * 1000) / 1000;
+      if (score < 0.45) continue;
+      candidates.push({
+        corners: ordered,
+        aspect,
+        areaFraction,
+        fillRatio: areaFraction / Math.max(1e-6, (avgW * avgH) / total),
+        score,
+        angleDeg: Math.atan2(bl.x - tl.x, bl.y - tl.y) * (180 / Math.PI),
+      });
+    }
+  }
+
+  candidates.sort((a, b) => b.score - a.score);
+  const kept: QuadCandidate[] = [];
+  for (const candidate of candidates) {
+    const box = boxForCorners(candidate.corners);
+    const center = {
+      x: (candidate.corners[0].x + candidate.corners[1].x + candidate.corners[2].x + candidate.corners[3].x) / 4,
+      y: (candidate.corners[0].y + candidate.corners[1].y + candidate.corners[2].y + candidate.corners[3].y) / 4,
+    };
+    const duplicate = kept.some((other) => {
+      const otherBox = boxForCorners(other.corners);
+      const otherCenter = {
+        x: (other.corners[0].x + other.corners[1].x + other.corners[2].x + other.corners[3].x) / 4,
+        y: (other.corners[0].y + other.corners[1].y + other.corners[2].y + other.corners[3].y) / 4,
+      };
+      const ix = Math.max(0, Math.min(box.x + box.width, otherBox.x + otherBox.width) - Math.max(box.x, otherBox.x));
+      const iy = Math.max(0, Math.min(box.y + box.height, otherBox.y + otherBox.height) - Math.max(box.y, otherBox.y));
+      const inter = ix * iy;
+      const union = box.width * box.height + otherBox.width * otherBox.height - inter;
+      if (union > 0 && inter / union > 0.35) return true;
+      const minSize = Math.min(box.width, box.height, otherBox.width, otherBox.height);
+      return Math.hypot(center.x - otherCenter.x, center.y - otherCenter.y) < minSize * 0.35;
+    });
+    if (!duplicate) kept.push(candidate);
+    if (kept.length >= 12) break;
+  }
+  return kept;
 }
 
 function drawLineBarrier(
@@ -755,20 +1221,38 @@ function drawLineBarrier(
 }
 
 function dedupeDetected(cards: DetectedCard[]): DetectedCard[] {
-  const sorted = [...cards].sort((a, b) => b.detectionScore - a.detectionScore);
+  // A clean foreground component has precise corners; prefer it over a slightly
+  // inset edge-line quad when both describe the same card.
+  const rank = (card: DetectedCard) => card.detectionScore + (card.source === 'foreground' ? 0.15 : 0);
+  const sorted = [...cards].sort((a, b) => rank(b) - rank(a));
   const kept: DetectedCard[] = [];
   for (const card of sorted) {
     const duplicate = kept.some((other) => {
+      const ix = Math.max(0, Math.min(card.box.x + card.box.width, other.box.x + other.box.width) - Math.max(card.box.x, other.box.x));
+      const iy = Math.max(0, Math.min(card.box.y + card.box.height, other.box.y + other.box.height) - Math.max(card.box.y, other.box.y));
+      const inter = ix * iy;
+      const cardArea = card.box.width * card.box.height;
+      const otherArea = other.box.width * other.box.height;
+      const union = cardArea + otherArea - inter;
+      // A Hough split fragment inside a solid foreground card (internal edges of
+      // the same card split it in half) is the same card, not a second one.
+      if (card.source === 'hough-split' && other.source !== 'hough-split') {
+        if (cardArea <= otherArea * 1.25 && inter > 0 && inter / cardArea > 0.48) return true;
+      }
+      // A weak split fragment that mostly overlaps a clearer card is part of
+      // that card's surroundings, not a separate card.
+      if (card.source === 'hough-split' && card.detectionScore < 0.55 && union > 0 && inter / union > 0.15) {
+        return true;
+      }
       const dx = card.center.x - other.center.x;
       const dy = card.center.y - other.center.y;
       const distance = Math.hypot(dx, dy);
       const minSize = Math.min(card.widthPx, card.heightPx, other.widthPx, other.heightPx);
       if (distance > minSize * 0.6) return false;
-      const ix = Math.max(0, Math.min(card.box.x + card.box.width, other.box.x + other.box.width) - Math.max(card.box.x, other.box.x));
-      const iy = Math.max(0, Math.min(card.box.y + card.box.height, other.box.y + other.box.height) - Math.max(card.box.y, other.box.y));
-      const inter = ix * iy;
-      const union = card.box.width * card.box.height + other.box.width * other.box.height - inter;
-      return union > 0 && inter / union > 0.45;
+      if (union > 0 && inter / union > 0.45) return true;
+      // A sub-rectangle inside a larger card candidate is the same card.
+      const smaller = Math.min(cardArea, otherArea);
+      return smaller > 0 && inter / smaller > 0.6;
     });
     if (!duplicate) kept.push(card);
   }
@@ -895,6 +1379,83 @@ export function detectCardsInCanvas(
     debug.push(`HOUGH_LINES=${lines.length}`);
     return lines;
   };
+
+  // Edge-based quads: real photos often have the card touching a hand, sleeve,
+  // case or textured table, so the colour flood merges them and fails the
+  // shape gate. The card's four straight borders still form a card-shaped quad.
+  const quadCandidates = detectCardQuads(ensureLines(), w, h);
+  debug.push(`QUADS=${quadCandidates.length}`);
+  for (const quad of quadCandidates) {
+    const clamped = quad.corners.map((point) => ({
+      x: clamp(point.x / scale, 0, sourceWidth),
+      y: clamp(point.y / scale, 0, sourceHeight),
+    })) as [Point, Point, Point, Point];
+    const widthPx = (Math.hypot(clamped[1].x - clamped[0].x, clamped[1].y - clamped[0].y) + Math.hypot(clamped[2].x - clamped[3].x, clamped[2].y - clamped[3].y)) / 2;
+    const heightPx = (Math.hypot(clamped[3].x - clamped[0].x, clamped[3].y - clamped[0].y) + Math.hypot(clamped[2].x - clamped[1].x, clamped[2].y - clamped[1].y)) / 2;
+    detected.push({
+      id: `card-${detected.length + 1}`,
+      index: detected.length,
+      corners: clamped,
+      box: boxForCorners(clamped),
+      center: {
+        x: (clamped[0].x + clamped[1].x + clamped[2].x + clamped[3].x) / 4,
+        y: (clamped[0].y + clamped[1].y + clamped[2].y + clamped[3].y) / 4,
+      },
+      angleDeg: Math.round(quad.angleDeg * 10) / 10,
+      widthPx,
+      heightPx,
+      aspect: quad.aspect,
+      fillRatio: quad.fillRatio,
+      areaFraction: quad.areaFraction,
+      detectionScore: quad.score,
+      source: 'hough-split',
+    });
+  }
+
+  // Merged foreground objects (card held in a hand, card in a plastic case, card
+  // on a busy table) are not card-shaped as a whole. Look for the largest solid
+  // card-proportioned rectangle inside each sizable component instead.
+  const edgeMask = new Uint8Array(total);
+  const edgeList = edges as EdgeField | null;
+  if (edgeList) {
+    for (let i = 0; i < edgeList.xs.length; i++) edgeMask[edgeList.ys[i] * w + edgeList.xs[i]] = 1;
+  }
+  for (const comp of foregroundComponents) {
+    if (comp.area < total * 0.05) continue;
+    const compMask = componentMaskFromSeed(foregroundMask, w, h, Math.round(comp.meanX), Math.round(comp.meanY));
+    if (!compMask.some(Boolean)) continue;
+    const rect = findLargestCardRectangle(compMask, w, h, edgeMask);
+    if (!rect) continue;
+    debug.push(`COMP_RECT=area:${(comp.area / total * 100).toFixed(1)}%→card ${(rect.areaFraction * 100).toFixed(1)}%,aspect:${rect.aspect.toFixed(2)},edges:${rect.edgeSupport.toFixed(2)},score:${rect.score}`);
+    // A card boundary is made of straight edges. Soft cloth, sleeves and skin
+    // do not give a rectangular edge outline even when they are solid shapes.
+    // Very small rectangles are usually a logo or a card fragment in the scene.
+    if (rect.edgeSupport < 0.32 || rect.areaFraction < 0.035) continue;
+    const clamped = rect.corners.map((point) => ({
+      x: clamp(point.x / scale, 0, sourceWidth),
+      y: clamp(point.y / scale, 0, sourceHeight),
+    })) as [Point, Point, Point, Point];
+    const widthPx = (Math.hypot(clamped[1].x - clamped[0].x, clamped[1].y - clamped[0].y) + Math.hypot(clamped[2].x - clamped[3].x, clamped[2].y - clamped[3].y)) / 2;
+    const heightPx = (Math.hypot(clamped[3].x - clamped[0].x, clamped[3].y - clamped[0].y) + Math.hypot(clamped[2].x - clamped[1].x, clamped[2].y - clamped[1].y)) / 2;
+    detected.push({
+      id: `card-${detected.length + 1}`,
+      index: detected.length,
+      corners: clamped,
+      box: boxForCorners(clamped),
+      center: {
+        x: (clamped[0].x + clamped[1].x + clamped[2].x + clamped[3].x) / 4,
+        y: (clamped[0].y + clamped[1].y + clamped[2].y + clamped[3].y) / 4,
+      },
+      angleDeg: Math.round(rect.angleDeg * 10) / 10,
+      widthPx,
+      heightPx,
+      aspect: rect.aspect,
+      fillRatio: rect.fillRatio,
+      areaFraction: rect.areaFraction,
+      detectionScore: rect.score,
+      source: 'hough-split',
+    });
+  }
 
   // Touching / overlapping cards arrive as one compound blob. Try each Hough
   // line on its own (never all at once, which would cut through card artwork)

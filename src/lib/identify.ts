@@ -30,6 +30,14 @@ import {
 } from '@/lib/tcgdex';
 import { buildIdentifiedCard } from '@/lib/variants';
 import { imageSimilarity, type FinishHint } from '@/lib/image';
+import {
+  filterCardsByNumber,
+  getAllCards,
+  nameQueryScore,
+  rankCardsByName,
+  searchLocalCatalogue,
+  type ScoredBrief,
+} from '@/lib/catalogueIndex';
 
 interface PoolItem {
   language: LanguageCode;
@@ -103,13 +111,56 @@ async function searchLanguage(language: LanguageCode, parse: OcrParse): Promise<
   // miss it (otherwise only the limited number-only pool remains).
   const queries = parse.nameQueries.slice(0, 10);
   const numberVariants = parse.number ? localIdSearchVariants(parse.number.localId) : [];
+  const hypotheses = [...parse.cleanedLines, ...parse.nameQueries.slice(0, 2)];
 
   const exact: TcgCardBrief[] = [];
   const names: TcgCardBrief[] = [];
   let numberOnly: TcgCardBrief[] = [];
 
+  // Preferred path: rank the full local card list. It finds partial names,
+  // misspellings and every same-name printing, instead of trusting the
+  // server's substring filter and its arbitrary order.
+  let localCards: TcgCardBrief[] | null = null;
+  try {
+    localCards = await getAllCards(searchLanguage);
+  } catch {
+    localCards = null;
+  }
+  if (localCards) {
+    const numbered = parse.number ? filterCardsByNumber(localCards, parse.number.localId) : [];
+    if (numbered.length > 0 && queries.length > 0) {
+      const scored: ScoredBrief[] = [];
+      for (const brief of numbered) {
+        let best = nameSimilarity(hypotheses, brief.name);
+        for (const query of queries) best = Math.max(best, nameQueryScore(query, brief.name));
+        if (best >= 0.45) scored.push({ brief, nameScore: best });
+      }
+      scored.sort((a, b) => b.nameScore - a.nameScore);
+      exact.push(...scored.slice(0, 24).map((item) => item.brief));
+    }
+    if (exact.length === 0 && numbered.length > 0) {
+      numberOnly = numbered.slice(0, 80);
+    }
+
+    // Name-only pool: every cleaned title candidate (up to 10) is matched
+    // against the whole catalogue, so a misspelled OCR title still recovers.
+    if (queries.length > 0) {
+      const merged = new Map<string, ScoredBrief>();
+      for (const query of queries) {
+        for (const item of rankCardsByName(localCards, query, { minScore: 0.4, limit: 60 })) {
+          const existing = merged.get(item.brief.id);
+          if (!existing || item.nameScore > existing.nameScore) merged.set(item.brief.id, item);
+        }
+        if (merged.size >= 160) break;
+      }
+      const ranked = [...merged.values()].sort((a, b) => b.nameScore - a.nameScore);
+      names.push(...ranked.slice(0, 120).map((item) => item.brief));
+    }
+    return { language, searchLanguage, exact, names, numberOnly };
+  }
+
+  // Fallback when the full list cannot be loaded: the regular search endpoint.
   // Number-first queries: exact card number plus the name read from the title.
-  // The localId spelling variants (58, 058, 0058) are requested in parallel.
   if (numberVariants.length > 0) {
     if (queries.length > 0) {
       for (const query of queries) {
@@ -118,9 +169,9 @@ async function searchLanguage(language: LanguageCode, parse: OcrParse): Promise<
         );
         // TCGdex can ignore a name filter when no card matches and return every
         // card with that localId. Keep only briefs whose name fits the query.
-        const hypotheses = [query, ...parse.cleanedLines, ...parse.nameQueries.slice(0, 2)];
+        const relaxed = [query, ...parse.cleanedLines, ...parse.nameQueries.slice(0, 2)];
         const found = dedupeBriefs(batches.flat()).filter(
-          (brief) => nameSimilarity(hypotheses, brief.name) >= 0.5
+          (brief) => nameSimilarity(relaxed, brief.name) >= 0.5
         );
         if (found.length > 0) {
           exact.push(...found);
@@ -128,8 +179,6 @@ async function searchLanguage(language: LanguageCode, parse: OcrParse): Promise<
         }
       }
     }
-    // When the title was too noisy and name+number found nothing, look up the
-    // collector number alone. Total/set filters and artwork then narrow it.
     if (exact.length === 0) {
       const batches = await Promise.all(
         numberVariants.map((localId) => searchCards(searchLanguage, { localId, limit: 250 }))
@@ -138,8 +187,6 @@ async function searchLanguage(language: LanguageCode, parse: OcrParse): Promise<
     }
   }
 
-  // Name-only queries: show alternatives and recover when the number was
-  // missing or misread. Keep all same-name printings so artwork can rank them.
   if (queries.length > 0) {
     for (const query of queries) {
       const results = await searchCards(searchLanguage, { name: query, limit: 250 });
@@ -188,11 +235,15 @@ function selectPoolForDetails(pool: PoolItem[], parse: OcrParse): PoolItem[] {
       perLanguage.set(item.language, (perLanguage.get(item.language) ?? 0) + 1);
     }
   }
+  // Without a usable collector number, several same-name printings must be
+  // shown so the user can pick the expansion; with a number, two per language
+  // is enough and artwork fills the rest.
+  const nonNumberCap = parse.number ? 2 : 8;
   for (const item of sorted) {
     if (selected.length >= 14) break;
     if (item.exactNumber) continue;
     const count = perLanguage.get(item.language) ?? 0;
-    if (count >= 2) continue;
+    if (count >= nonNumberCap) continue;
     selected.push(item);
     perLanguage.set(item.language, count + 1);
   }
@@ -293,6 +344,38 @@ export async function identifyCardFromReading(
 
   const settled = await Promise.allSettled(searchLanguages.map((language) => searchLanguage(language, parse)));
 
+  const scoreHypotheses = [...parse.cleanedLines, ...parse.nameQueries.slice(0, 2)];
+  const fulfilled = settled.filter(
+    (result): result is PromiseFulfilledResult<Awaited<ReturnType<typeof searchLanguage>>> => result.status === 'fulfilled'
+  );
+
+  // OCR can misread one tiny collector-number digit (for example 2/130 read as
+  // 4/130). If the printed name clearly matches a card but no card with the
+  // read number has a similar name, the number is unreliable: rank by name and
+  // artwork instead of letting a weak-matched number-only card hide the real
+  // card. The read number stays in the parse so the review screen can flag it.
+  let numberTrusted = parse.number != null;
+  if (parse.number && parse.nameQueries.length > 0 && fulfilled.length > 0) {
+    let bestNameScore = 0;
+    let bestNumberedNameScore = 0;
+    for (const result of fulfilled) {
+      for (const brief of [...result.value.names.slice(0, 40), ...result.value.exact.slice(0, 24)]) {
+        bestNameScore = Math.max(bestNameScore, nameSimilarity(scoreHypotheses, brief.name));
+      }
+      for (const brief of result.value.exact.slice(0, 24)) {
+        let score = nameSimilarity(scoreHypotheses, brief.name);
+        for (const query of parse.nameQueries) score = Math.max(score, nameQueryScore(query, brief.name));
+        bestNumberedNameScore = Math.max(bestNumberedNameScore, score);
+      }
+    }
+    if (bestNameScore >= 0.7 && bestNumberedNameScore < 0.6) {
+      numberTrusted = false;
+      warnings.push(
+        `Collector number was read as ${parse.number.localId}${parse.number.total ? `/${parse.number.total}` : ''}, but it does not match the card name. The match below uses the name and artwork — check the collector number and printing.`
+      );
+    }
+  }
+
   const pool = new Map<string, PoolItem>();
   const numberOnlyItems: PoolItem[] = [];
   const errors: string[] = [];
@@ -304,17 +387,19 @@ export async function identifyCardFromReading(
       continue;
     }
     const { language, searchLanguage: searchLang, exact, names, numberOnly } = result.value;
-    addPoolItem(pool, language, searchLang, exact, true);
-    addPoolItem(pool, language, searchLang, names, false);
-    for (const brief of numberOnly) {
-      numberOnlyItems.push({
-        language,
-        searchLanguage: searchLang,
-        brief,
-        exactNumber: true,
-        order: numberOnlyOrder++,
-      });
+    if (numberTrusted) {
+      addPoolItem(pool, language, searchLang, exact, true);
+      for (const brief of numberOnly) {
+        numberOnlyItems.push({
+          language,
+          searchLanguage: searchLang,
+          brief,
+          exactNumber: true,
+          order: numberOnlyOrder++,
+        });
+      }
     }
+    addPoolItem(pool, language, searchLang, names, false);
   }
 
   if (errors.length === settled.length) {
@@ -322,7 +407,8 @@ export async function identifyCardFromReading(
   }
   if (errors.length > 0) warnings.push('Some catalogue languages could not be checked. Results may be incomplete.');
 
-  const selected = selectPoolForDetails([...pool.values()], parse);
+  const scoreParse = numberTrusted ? parse : { ...parse, number: null };
+  const selected = selectPoolForDetails([...pool.values()], scoreParse);
   if (selected.length === 0 && numberOnlyItems.length === 0) {
     warnings.push(noMatchMessage());
     return { reading, parse, candidates: [], warnings, ocrError: null, finishHint };
@@ -346,8 +432,6 @@ export async function identifyCardFromReading(
   if (selected.length > 0) {
     for (const candidate of await fetchDetails(selected)) candidateMap.set(candidate.key, candidate);
   }
-
-  const scoreHypotheses = [...parse.cleanedLines, ...parse.nameQueries.slice(0, 2)];
 
   // Number-only lookup: filter by the printed set total before scoring. This
   // resolves full-art and noisy-title cards from the collector number alone.
@@ -373,12 +457,12 @@ export async function identifyCardFromReading(
   // Is the number read reliable? It must match a candidate's collector number,
   // name, and (when a total was read) the set total.
   const numberReliable =
-    parse.number != null &&
+    scoreParse.number != null &&
     [...candidateMap.values()].some((candidate) => {
-      if (!localIdMatches(parse.number!.localId, candidate.localId)) return false;
+      if (!localIdMatches(scoreParse.number!.localId, candidate.localId)) return false;
       if (nameSimilarity(scoreHypotheses, candidate.name) < 0.8) return false;
-      if (parse.number!.total == null) return true;
-      const total = Number(parse.number!.total);
+      if (scoreParse.number!.total == null) return true;
+      const total = Number(scoreParse.number!.total);
       return Number(candidate.setOfficial) === total || Number(candidate.setTotal) === total;
     });
 
@@ -426,7 +510,7 @@ export async function identifyCardFromReading(
 
   // Ignore noisy OCR "set codes" that do not match any candidate set. A real
   // read code such as OBF still penalises the wrong-set candidates.
-  let scoringParse = parse;
+  let scoringParse = scoreParse;
   if (parse.setCodeCandidates.length > 0) {
     const candidateCodes = candidates
       .flatMap((candidate) => [candidate.setCode, candidate.setId])
@@ -442,7 +526,7 @@ export async function identifyCardFromReading(
       );
     });
     if (effective.length !== parse.setCodeCandidates.length) {
-      scoringParse = { ...parse, setCodeCandidates: effective };
+      scoringParse = { ...scoringParse, setCodeCandidates: effective };
     }
   }
 
@@ -514,7 +598,7 @@ export async function identifyCardFromReading(
   const top = finalScored[0];
   const second = finalScored[1];
   const topVisual = visualByKey.get(top.candidate.key) ?? null;
-  const topTotalMatched = parse.number != null && numberTotalMatches(parse, top.candidate);
+  const topTotalMatched = scoringParse.number != null && numberTotalMatches(scoringParse, top.candidate);
   const topConfidence = confidenceFor(
     top.scored.score,
     second?.scored.score ?? 0,
@@ -530,7 +614,7 @@ export async function identifyCardFromReading(
     candidate.matchNameScore = scored.nameScore;
     candidate.matchNumberScore = scored.numberScore;
     candidate.artworkScore = visualByKey.get(candidate.key) ?? null;
-    candidate.matchTotalMatched = parse.number != null && numberTotalMatches(parse, candidate);
+    candidate.matchTotalMatched = scoringParse.number != null && numberTotalMatches(scoringParse, candidate);
     candidate.confidence =
       index === 0
         ? topConfidence
@@ -554,6 +638,22 @@ export async function identifyCardFromReading(
  * Manual catalogue search. The user types a name and/or number. Without an
  * explicit language, English is searched by default; Japanese text searches
  * the Japanese catalogue.
+ */
+interface ManualBrief {
+  language: LanguageCode;
+  searchLanguage: TcgdexLanguage;
+  brief: TcgCardBrief;
+  nameScore: number;
+}
+
+const MANUAL_RESULT_LIMIT = 30;
+
+/**
+ * Manual catalogue search. Runs on the full local card list and does not use
+ * any OCR result: name matching is case-insensitive, supports partial names
+ * and small typos, filters strictly by collector number when one is typed,
+ * and returns many different printings (expansions, numbers, languages) so the
+ * user can pick the exact card.
  */
 export async function searchCatalogueManual(
   query: string,
@@ -580,42 +680,66 @@ export async function searchCatalogueManual(
     languages = ['en'];
   }
 
-  const numberVariants = numberQuery ? localIdSearchVariants(numberQuery) : [];
   const settled = await Promise.allSettled(
     languages.map(async (lang) => {
       const searchLanguage: TcgdexLanguage = tcgdexLanguageFor(lang);
-      const exact: TcgCardBrief[] = [];
-      const names: TcgCardBrief[] = [];
-      if (nameQuery && numberVariants.length > 0) {
-        for (const localId of numberVariants) {
-          exact.push(...(await searchCards(searchLanguage, { name: nameQuery, localId, limit: 30 })));
-        }
-      } else if (numberVariants.length > 0) {
-        for (const localId of numberVariants) {
-          exact.push(...(await searchCards(searchLanguage, { localId, limit: 100 })));
-        }
-      }
-      if (nameQuery) {
-        names.push(...(await searchCards(searchLanguage, { name: nameQuery, limit: 100 })));
-      }
-      return { lang, searchLanguage, exact, names };
+      const briefs = await searchLocalCatalogue(searchLanguage, nameQuery, numberQuery, {
+        limit: 120,
+        fetchBriefs: (name) => searchCards(searchLanguage, { name, limit: 250 }),
+      });
+      return { language: lang, searchLanguage, briefs };
     })
   );
 
-  const pool = new Map<string, PoolItem>();
+  const pool = new Map<string, ManualBrief>();
   let failures = 0;
   for (const result of settled) {
     if (result.status === 'rejected') {
       failures++;
       continue;
     }
-    const { lang, searchLanguage: searchLang, exact, names } = result.value;
-    addPoolItem(pool, lang, searchLang, exact, true);
-    addPoolItem(pool, lang, searchLang, names, false);
+    const { language: lang, searchLanguage: searchLang, briefs } = result.value;
+    for (const item of briefs) {
+      const brief = item.brief;
+      // When a number is typed, never show a card with a different number.
+      if (numberQuery && !localIdMatches(brief.localId, numberQuery)) continue;
+      const key = `${lang}:${brief.id}`;
+      const existing = pool.get(key);
+      if (!existing || item.nameScore > existing.nameScore) {
+        pool.set(key, { language: lang, searchLanguage: searchLang, brief, nameScore: item.nameScore });
+      }
+    }
   }
   if (failures === settled.length) {
     throw new CatalogueError('The free card catalogue could not be reached. Check your internet connection and try again.');
   }
+
+  const sorted = [...pool.values()].sort((a, b) => {
+    if (b.nameScore !== a.nameScore) return b.nameScore - a.nameScore;
+    if (a.language !== b.language) return a.language.localeCompare(b.language);
+    return a.brief.id.localeCompare(b.brief.id);
+  });
+  const selected = sorted.slice(0, MANUAL_RESULT_LIMIT);
+
+  // Fetch details in small parallel batches so many printings can be listed
+  // without flooding the free catalogue.
+  const detailResults: Array<{ candidate: IdentifiedCard; nameScore: number } | null> = new Array(selected.length).fill(null);
+  let nextIndex = 0;
+  const worker = async () => {
+    for (;;) {
+      const index = nextIndex++;
+      if (index >= selected.length) return;
+      const item = selected[index];
+      try {
+        const detail = await getCardDetail(item.searchLanguage, item.brief.id);
+        const candidate = await detailToCandidate(detail, item.language, item.searchLanguage);
+        detailResults[index] = { candidate, nameScore: item.nameScore };
+      } catch {
+        // One missing detail must not hide the other printings.
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(8, selected.length) }, () => worker()));
 
   const fakeParse: OcrParse = {
     rawTop: '',
@@ -632,56 +756,40 @@ export async function searchCatalogueManual(
     debug: [],
   };
 
-  const hypotheses = nameQuery ? [nameQuery] : [];
-  const sorted = [...pool.values()].sort((a, b) => {
-    if (a.exactNumber !== b.exactNumber) return a.exactNumber ? -1 : 1;
-    if (numberQuery) {
-      const aMatch = localIdMatches(a.brief.localId, numberQuery) ? 1 : 0;
-      const bMatch = localIdMatches(b.brief.localId, numberQuery) ? 1 : 0;
-      if (aMatch !== bMatch) return bMatch - aMatch;
-    }
-    const simDiff = nameSimilarity(hypotheses, b.brief.name) - nameSimilarity(hypotheses, a.brief.name);
-    if (Math.abs(simDiff) > 0.001) return simDiff;
-    return a.order - b.order;
-  });
-
-  const selected: PoolItem[] = [];
-  const perLanguage = new Map<LanguageCode, number>();
-  for (const item of sorted) {
-    if (selected.length >= 14) break;
-    const count = perLanguage.get(item.language) ?? 0;
-    if (count >= (item.exactNumber ? 3 : 1)) continue;
-    selected.push(item);
-    perLanguage.set(item.language, count + 1);
-  }
-
-  const details = await Promise.allSettled(
-    selected.map(async (item) => {
-      const detail = await getCardDetail(item.searchLanguage, item.brief.id);
-      return detailToCandidate(detail, item.language, item.searchLanguage);
-    })
-  );
-
-  const candidates: IdentifiedCard[] = [];
-  for (const result of details) {
-    if (result.status !== 'fulfilled') continue;
-    const candidate = result.value;
+  const candidates: Array<{ candidate: IdentifiedCard; nameScore: number; exactName: boolean }> = [];
+  for (const result of detailResults) {
+    if (!result) continue;
+    const { candidate, nameScore } = result;
     const scored = scoreCandidate(fakeParse, candidate, undefined, languages[0]);
+    const numberMatch = numberQuery ? localIdMatches(candidate.localId, numberQuery) : false;
+    const queryScore = nameQuery ? nameQueryScore(nameQuery, candidate.name) : 0;
+    const exactName = Boolean(nameQuery) && queryScore >= 0.99;
     candidate.matchScore = scored.score;
     candidate.matchReasons = scored.reasons;
     candidate.matchNameScore = scored.nameScore;
-    candidate.matchNumberScore = scored.numberScore;
+    candidate.matchNumberScore = numberMatch ? 1 : 0.5;
     candidate.matchTotalMatched = false;
-    candidate.confidence =
-      scored.score >= 0.86 && scored.nameScore >= 0.8 && scored.numberScore >= 0.9
+    candidate.confidence = nameQuery
+      ? exactName && (!numberQuery || numberMatch)
         ? 'high'
-        : scored.score >= 0.55
+        : queryScore >= 0.8
           ? 'medium'
-          : 'low';
-    candidates.push(candidate);
+          : 'low'
+      : numberMatch
+        ? 'medium'
+        : 'low';
+    candidates.push({ candidate, nameScore, exactName });
   }
 
-  return candidates.sort((a, b) => b.matchScore - a.matchScore).slice(0, 14);
+  candidates.sort((a, b) => {
+    if (b.nameScore !== a.nameScore) return b.nameScore - a.nameScore;
+    const aNum = /^\d+$/.test(a.candidate.localId) ? Number(a.candidate.localId) : 99999;
+    const bNum = /^\d+$/.test(b.candidate.localId) ? Number(b.candidate.localId) : 99999;
+    if (aNum !== bNum) return aNum - bNum;
+    return a.candidate.setName.localeCompare(b.candidate.setName);
+  });
+
+  return candidates.map((item) => item.candidate).slice(0, MANUAL_RESULT_LIMIT);
 }
 
 export function languageForPricing(language: LanguageCode): string {

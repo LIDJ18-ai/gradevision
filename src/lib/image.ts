@@ -1,7 +1,10 @@
 import type { Finish, PhotoInput } from '@/types';
 import { catalogueAssetUrl } from '@/lib/tcgdex';
 
-const MAX_PHOTO_SIDE = 1600;
+// Keep enough pixels for the tiny collector number and copyright text. Phone
+// photos are often 4000+ px; 2400 px keeps a card about 1000 px wide, where
+// OCR can read the small number reliably.
+const MAX_PHOTO_SIDE = 2400;
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
 export interface FinishHint {
@@ -470,22 +473,27 @@ export function prepareCardCanvas(
   source: HTMLCanvasElement = crop,
   debugExtra: string[] = []
 ): PreparedPhoto {
-  const top = cropRegion(crop, 0.02, 0.012, 0.74, 0.155, 1000);
-  // Japanese titles sit in the left-centre of the top band. A tight crop around
-  // the name reads far better than the full top band (which includes the HP and
-  // empty border) and is rendered at a size Tesseract's Japanese model handles.
-  const japaneseTitle = cropRegion(crop, 0.115, 0.023, 0.4, 0.068, 1000);
-  const bottom = cropRegion(crop, 0.01, 0.755, 0.99, 0.995, 1200);
-  // The narrow primary zone isolates the tiny fraction from illustrator text,
-  // set icons and foil. It sits just above the copyright line.
-  // Wider fallback zones are only built and read when this primary read fails.
+  // Real photos of cards in a hand or a plastic case often include a margin
+  // around the card face. The title can sit anywhere in the top quarter, so the
+  // band is wide instead of a thin strip that cuts the letters in half.
+  const top = cropRegion(crop, 0.02, 0.012, 0.98, 0.235, 1200);
+  // Japanese titles sit in the left-centre of the top band. A tighter crop around
+  // the name reads far better than the full top band, and is rendered at a size
+  // Tesseract's Japanese model handles. It still leaves room for a photo margin.
+  const japaneseTitle = cropRegion(crop, 0.06, 0.03, 0.88, 0.2, 1000);
+  const bottom = cropRegion(crop, 0.01, 0.75, 0.99, 0.995, 1400);
+  // Collector numbers appear bottom-left on modern cards and bottom-right on
+  // vintage cards. On a photographed card the number line can sit anywhere from
+  // about 82% to 99% of the crop height, depending on the case or photo margin.
+  // Wider fallback zones are only built and read when these primary reads fail.
   const NUMBER_ZONE_WIDTH = 1600;
   const numberZones = [
-    enhanceNumberZone(cropRegion(crop, 0.07, 0.942, 0.4, 0.992, NUMBER_ZONE_WIDTH)),
-    // Vintage cards print the collector number in the bottom-right corner on a
-    // coloured background. Binarising around the dark text and using a
-    // moderate size gives Tesseract the cleanest read for red and blue cards.
-    enhanceDarkNumberZone(cropRegion(crop, 0.8, 0.93, 0.997, 0.995, 600)),
+    // Modern bottom-left zone, including a possible bottom margin.
+    enhanceNumberZone(cropRegion(crop, 0.0, 0.88, 0.55, 0.995, NUMBER_ZONE_WIDTH)),
+    // Vintage bottom-right zone on a coloured background.
+    enhanceNumberZone(cropRegion(crop, 0.5, 0.82, 0.995, 0.94, NUMBER_ZONE_WIDTH)),
+    // Bottom-right with a margin below the card face (cases, raised photos).
+    enhanceNumberZone(cropRegion(crop, 0.5, 0.9, 0.995, 0.995, NUMBER_ZONE_WIDTH)),
   ];
 
   let titleZonesCache: HTMLCanvasElement[] | null = null;
@@ -507,9 +515,11 @@ export function prepareCardCanvas(
     if (fallbackNumberZonesCache) return fallbackNumberZonesCache;
     // Collector numbers live in the bottom-left (modern) or bottom-right (vintage) corner.
     fallbackNumberZonesCache = [
-      enhanceNumberZone(cropRegion(crop, 0.12, 0.95, 0.42, 0.995, NUMBER_ZONE_WIDTH)),
-      enhanceNumberZone(cropRegion(crop, 0.05, 0.92, 0.45, 0.995, NUMBER_ZONE_WIDTH)),
-      enhanceNumberZone(cropRegion(crop, 0.55, 0.925, 0.997, 0.995, NUMBER_ZONE_WIDTH)),
+      // Tightened left zone inside the lower band.
+      enhanceNumberZone(cropRegion(crop, 0.04, 0.92, 0.45, 0.995, NUMBER_ZONE_WIDTH)),
+      // Binarised dark text for vintage numbers on strong colours.
+      enhanceDarkNumberZone(cropRegion(crop, 0.55, 0.835, 0.995, 0.93, 1200)),
+      enhanceNumberZone(cropRegion(crop, 0.55, 0.9, 0.995, 0.995, NUMBER_ZONE_WIDTH)),
       // Last resort: read the bottom of the original photo. For a flat upload
       // whose detected crop ends a few pixels above the border, this still
       // contains the full collector number line.
@@ -617,15 +627,41 @@ function pearson(a: number[], b: number[]): number {
   return cov / Math.sqrt(varA * varB);
 }
 
-const cropFeatureCache = new WeakMap<HTMLCanvasElement, ImageFeatures>();
+const cropFeatureCache = new WeakMap<HTMLCanvasElement, ImageFeatures[]>();
 const referenceFeatureCache = new Map<string, Promise<ImageFeatures | null>>();
 
-function cropFeatures(crop: HTMLCanvasElement): ImageFeatures {
+/**
+ * Features of many inset boxes of the photo crop. A photographed card often has
+ * a margin of hand, case or table around the card face inside the detected
+ * crop; comparing several inset copies of the card area finds the alignment
+ * that matches the catalogue card, so artwork ranking still works on real photos.
+ */
+function cropFeatures(crop: HTMLCanvasElement): ImageFeatures[] {
   const cached = cropFeatureCache.get(crop);
   if (cached) return cached;
-  const features = gridFeatures(crop, crop.width, crop.height);
-  cropFeatureCache.set(crop, features);
-  return features;
+  const variants: ImageFeatures[] = [];
+  const insets = [0, 0.035, 0.07, 0.105, 0.14];
+  const shifts = [0, -0.025, 0.025];
+  for (const inset of insets) {
+    for (const shiftX of inset === 0 ? [0] : shifts) {
+      for (const shiftY of inset === 0 ? [0] : shifts) {
+        const x0 = (inset + shiftX) * crop.width;
+        const y0 = (inset + shiftY) * crop.height;
+        const bw = crop.width * (1 - 2 * inset);
+        const bh = crop.height * (1 - 2 * inset);
+        if (bw < crop.width * 0.6 || bh < crop.height * 0.6) continue;
+        const full = gridFromRegion(crop, x0, y0, bw, bh, 16, 22);
+        const artX = x0 + bw * 0.11;
+        const artY = y0 + bh * 0.145;
+        const artW = Math.max(1, bw * (0.89 - 0.11));
+        const artH = Math.max(1, bh * (0.585 - 0.145));
+        const art = gridFromRegion(crop, artX, artY, artW, artH, 12, 12);
+        variants.push({ ...full, artRgb: art.rgb, artGradient: art.gradient });
+      }
+    }
+  }
+  cropFeatureCache.set(crop, variants);
+  return variants;
 }
 
 function referenceFeatures(imageBase: string): Promise<ImageFeatures | null> {
@@ -660,18 +696,22 @@ function referenceFeatures(imageBase: string): Promise<ImageFeatures | null> {
 export async function imageSimilarity(crop: HTMLCanvasElement, imageBase: string | null): Promise<number | null> {
   if (!imageBase) return null;
   try {
-    const a = cropFeatures(crop);
+    const variants = cropFeatures(crop);
     const b = await referenceFeatures(imageBase);
     if (!b) return null;
-    const color = pearson(a.rgb, b.rgb);
-    const edges = pearson(a.gradient, b.gradient);
-    const fullScore = 0.65 * color + 0.35 * edges;
-    const artColor = pearson(a.artRgb, b.artRgb);
-    const artEdges = pearson(a.artGradient, b.artGradient);
-    const artScore = 0.7 * artColor + 0.3 * artEdges;
-    // Artwork region carries most of the visual identity; the full-card layout
-    // resolves full-art / border variants that reuse the same illustration.
-    return Math.max(0, Math.min(1, 0.45 * fullScore + 0.55 * artScore));
+    let best = 0;
+    for (const a of variants) {
+      const color = pearson(a.rgb, b.rgb);
+      const edges = pearson(a.gradient, b.gradient);
+      const fullScore = 0.65 * color + 0.35 * edges;
+      const artColor = pearson(a.artRgb, b.artRgb);
+      const artEdges = pearson(a.artGradient, b.artGradient);
+      const artScore = 0.7 * artColor + 0.3 * artEdges;
+      // Artwork region carries most of the visual identity; the full-card layout
+      // resolves full-art / border variants that reuse the same illustration.
+      best = Math.max(best, 0.45 * fullScore + 0.55 * artScore);
+    }
+    return Math.max(0, Math.min(1, best));
   } catch {
     return null;
   }

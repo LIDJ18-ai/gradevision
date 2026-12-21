@@ -374,3 +374,17 @@ describe('candidate scoring', () => {
     expect(confidenceFor(0.55, 0.2, 0.6, 0.15)).toBe('low');
   });
 });
+
+describe('OCR collector number noise', () => {
+  it('rejects a level line hash number such as "LV. 76 #6"', () => {
+    expect(extractCardNumber('A brutal Pokémon LV. 76 #6')).toBeNull();
+  });
+
+  it('rejects tiny split fractions from two nearby numbers', () => {
+    expect(extractCardNumber('discard 5\n| 5 damage')).toBeNull();
+  });
+
+  it('still reads a real slash number with OCR noise around it', () => {
+    expect(extractCardNumber('Weakness Resistance Retreat 2/130')).toMatchObject({ localId: '2', total: '130' });
+  });
+});

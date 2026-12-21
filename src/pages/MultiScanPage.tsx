@@ -181,8 +181,9 @@ function ManualSearch({
   onChoose: (candidate: IdentifiedCard) => void;
   busyKey: string | null;
 }) {
-  const initialLanguage: LanguageCode =
-    card.parse?.suggestedLanguage ?? (card.parse?.script === 'japanese' ? 'ja' : 'en');
+  // Manual search is independent of the failed scan: it starts in English
+  // regardless of what OCR guessed. The user can change the language here.
+  const initialLanguage: LanguageCode = 'en';
   const [query, setQuery] = useState('');
   const [number, setNumber] = useState('');
   const [language, setLanguage] = useState<LanguageCode>(initialLanguage);

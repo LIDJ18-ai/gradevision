@@ -272,7 +272,7 @@ export function extractCardNumber(text: string): ParsedNumber | null {
   // A letter prefix must be attached to its number (TG01/TG30, H1/H32).
   // An ordinary word before the fraction ("retreat cost 58/102") is not a prefix.
   const slashPattern =
-    /\b([A-Za-z]{0,4})-?([0-9OoIl|]{1,4})\s*[,;]?\s*[/|%]\s*[,;]?\s*([A-Za-z]{0,4})-?([0-9OoIl|]{1,4})(?![0-9OoIl|])/g;
+    /\b([A-Za-z]{0,4})-?([0-9OoIl|]{1,4})[ \t]?[,;]?[ \t]?[/%][ \t]?[,;]?[ \t]?([A-Za-z]{0,4})-?([0-9OoIl|]{1,4})(?![0-9OoIl|])/g;
   const fractions: ParsedNumber[] = [];
   for (const match of text.matchAll(slashPattern)) {
     // Copyright lines ("© 1995, 96, 98, 99") can look like "9%, 98" when OCR
@@ -311,7 +311,9 @@ export function extractCardNumber(text: string): ParsedNumber | null {
       trimmed = true;
     }
     const num = Number(digits);
-    if (num < 1 || num > maxAllowed || total > 400) continue;
+    // Printed set totals are two or three digits. A tiny "5/5" from two nearby
+    // numbers (or a split line) is OCR noise, not a collector number.
+    if (total < 10 || num < 1 || num > maxAllowed || total > 400) continue;
     fractions.push({
       localId: prefix ? `${prefix}${digits}` : digits,
       total: String(total),
@@ -334,6 +336,9 @@ export function extractCardNumber(text: string): ParsedNumber | null {
     const digits = digitsFromToken(match[2]);
     const num = Number(digits);
     if (!digits || !Number.isFinite(num) || num < 1) continue;
+    // "LV. 76 #6" in flavour text is a level and a hit-point style number, not
+    // a collector number. A real "#" collector number has at least two digits.
+    if (match[0].startsWith('#') && digits.length < 2) continue;
     if (prefix && ['HP', 'PS', 'KP', 'PK', 'NO'].includes(prefix)) continue;
     return { localId: prefix ? `${prefix}${digits}` : digits, total: null, raw: match[0].trim() };
   }
