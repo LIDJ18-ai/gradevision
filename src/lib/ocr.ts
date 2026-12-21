@@ -509,3 +509,9 @@ export async function recognizeJapaneseCardPhoto(
   );
 }
 
+/** Recognise one prepared collector-number crop with the Latin short-text profile. */
+export async function recognizeCollectorNumberCrop(
+  canvas: HTMLCanvasElement
+): Promise<{ text: string; confidence: number }> {
+  return runOcr('latin', canvas, PSM.SINGLE_LINE, '0123456789/ABCDEFGHIJKLMNOPQRSTUVWXYZ-', null, 'bottom');
+}

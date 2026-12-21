@@ -10,8 +10,10 @@ import type {
 } from '@/types';
 import { detectCardsInCanvas, rotateCanvas180, warpCardToCanvas, type CardDetectionResult } from '@/lib/cardDetect';
 import { dataUrlToCanvas, prepareCardCanvas, type PreparedPhoto } from '@/lib/image';
-import { recognizeCardPhoto, recognizeJapaneseCardPhoto, type OcrReadOptions } from '@/lib/ocr';
+import { recognizeCardPhoto, recognizeCollectorNumberCrop, recognizeJapaneseCardPhoto, type OcrReadOptions } from '@/lib/ocr';
 import { identifyCardFromReading, prefilterCardVisual, type VisualPrefilter } from '@/lib/identify';
+import { hasCloseReprintCandidate, readCollectorNumber } from '@/lib/collectorNumber';
+import { extractCardNumber } from '@/lib/ocrParse';
 import { enrichCardsWithCardmarket } from '@/lib/cardmarketEnrich';
 
 export interface VerificationOutcome {
@@ -336,6 +338,33 @@ async function analyzeDetectedCard(
         ocrCache.set(cacheKey, reading);
       } else {
         passLog.ocr.push(logLine(cardIndex, `Reused identical ${profile} OCR result from this photo's cache.`));
+      }
+      // Exact-printing pass: when a same-artwork printing competes closely and
+      // normal OCR did not get a number, read focused, enhanced number crops
+      // and accept only a reliable, agreeing reading. The candidate catalogue
+      // number is never used to guess a digit.
+      const knownNumber =
+        reading.numberOverride !== undefined ? reading.numberOverride : extractCardNumber(reading.bottomText);
+      if (visualGuided && !knownNumber && hasCloseReprintCandidate(prefilter)) {
+        emit(0.5, 'ocr', `Card ${cardIndex + 1}: checking the printed collector number to separate similar printings…`);
+        const numberStart = performance.now();
+        const numberReading = await readCollectorNumber(crop, recognizeCollectorNumberCrop);
+        ocrMs += performance.now() - numberStart;
+        passLog.artwork.push(
+          logLine(
+            cardIndex,
+            `Collector-number pass (${numberReading.readings.length} focused crops): ${numberReading.reason}`
+          )
+        );
+        if (numberReading.accepted && numberReading.number) {
+          reading = {
+            ...reading,
+            numberOverride: numberReading.number,
+            zoneDebug: `${reading.zoneDebug ? `${reading.zoneDebug} || ` : ''}cm:${numberReading.number.localId}${
+              numberReading.number.total ? `/${numberReading.number.total}` : ''
+            }`,
+          };
+        }
       }
       const ocrElapsed = performance.now() - started;
       ocrMs += ocrElapsed;

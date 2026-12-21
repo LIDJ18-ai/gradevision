@@ -1227,11 +1227,42 @@ function drawLineBarrier(
   return painted;
 }
 
+function boxOverlapArea(a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }): number {
+  const ix = Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x));
+  const iy = Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+  return ix * iy;
+}
+
+/**
+ * A large edge-line quad can span several clean foreground cards (for example
+ * a table edge through a grid of cards). It is not one card: reject any
+ * non-foreground box that overlaps two or more clean cards, or that is mostly
+ * covered by clean cards.
+ */
+export function spansMultipleCleanCards(
+  card: { source: DetectedCard['source']; box: { x: number; y: number; width: number; height: number } },
+  cleanForeground: Array<{ x: number; y: number; width: number; height: number }>
+): boolean {
+  if (card.source === 'foreground' || cleanForeground.length === 0) return false;
+  const cardArea = Math.max(1, card.box.width * card.box.height);
+  let overlaps = 0;
+  for (const other of cleanForeground) {
+    const inter = boxOverlapArea(card.box, other);
+    if (inter <= 0) continue;
+    const minArea = Math.max(1, Math.min(cardArea, other.width * other.height));
+    if (inter / minArea > 0.22) overlaps += 1;
+  }
+  return overlaps >= 2;
+}
+
 function dedupeDetected(cards: DetectedCard[]): DetectedCard[] {
+  const cleanForeground = cards
+    .filter((card) => card.source === 'foreground' && card.fillRatio >= 0.62)
+    .map((card) => card.box);
   // A clean foreground component has precise corners; prefer it over a slightly
   // inset edge-line quad when both describe the same card.
   const rank = (card: DetectedCard) => card.detectionScore + (card.source === 'foreground' ? 0.35 : 0);
-  const sorted = [...cards].sort((a, b) => rank(b) - rank(a));
+  const sorted = [...cards].filter((card) => !spansMultipleCleanCards(card, cleanForeground)).sort((a, b) => rank(b) - rank(a));
   const kept: DetectedCard[] = [];
   for (const card of sorted) {
     let duplicate = false;
@@ -1425,7 +1456,44 @@ export function detectCardsInCanvas(
   // shape gate. The card's four straight borders still form a card-shaped quad.
   const quadCandidates = detectCardQuads(ensureLines(), w, h, debug);
   debug.push(`QUADS=${quadCandidates.length}`);
+  const edgeMask = new Uint8Array(total);
+  const edgeListForQuads = edges as EdgeField | null;
+  if (edgeListForQuads) {
+    for (let i = 0; i < edgeListForQuads.xs.length; i++) edgeMask[edgeListForQuads.ys[i] * w + edgeListForQuads.xs[i]] = 1;
+  }
+  /** Dense printed details make a card face much busier than smooth objects. */
+  const interiorEdgeDensity = (corners: Point[]): number => {
+    if (!edgeListForQuads) return 1;
+    const xs = corners.map((point) => point.x);
+    const ys = corners.map((point) => point.y);
+    const minX = Math.max(0, Math.round(Math.min(...xs)));
+    const maxX = Math.min(w - 1, Math.round(Math.max(...xs)));
+    const minY = Math.max(0, Math.round(Math.min(...ys)));
+    const maxY = Math.min(h - 1, Math.round(Math.max(...ys)));
+    if (maxX - minX < 8 || maxY - minY < 8) return 1;
+    const padX = Math.max(1, Math.round((maxX - minX) * 0.1));
+    const padY = Math.max(1, Math.round((maxY - minY) * 0.1));
+    let count = 0;
+    let area = 0;
+    for (let yy = minY + padY; yy <= maxY - padY; yy++) {
+      for (let xx = minX + padX; xx <= maxX - padX; xx++) {
+        area++;
+        if (edgeMask[yy * w + xx]) count++;
+      }
+    }
+    return area > 0 ? count / area : 0;
+  };
+  let rejectedBlankQuads = 0;
   for (const quad of quadCandidates) {
+    const density = interiorEdgeDensity(quad.corners);
+    // Smooth objects (figurines, shelves, dark plastic) can still have four
+    // straight silhouette sides. They lack the dense printed edges of a card
+    // face (measured real cards are ~0.2, a plastic figurine outline ~0.08),
+    // so reject edge-only boxes that are almost blank inside.
+    if (density < 0.12) {
+      rejectedBlankQuads++;
+      continue;
+    }
     const clamped = quad.corners.map((point) => ({
       x: clamp(point.x / scale, 0, sourceWidth),
       y: clamp(point.y / scale, 0, sourceHeight),
@@ -1455,11 +1523,8 @@ export function detectCardsInCanvas(
   // Merged foreground objects (card held in a hand, card in a plastic case, card
   // on a busy table) are not card-shaped as a whole. Look for the largest solid
   // card-proportioned rectangle inside each sizable component instead.
-  const edgeMask = new Uint8Array(total);
+  debug.push(`QUADS_BLANK_REJECTED=${rejectedBlankQuads}`);
   const edgeList = edges as EdgeField | null;
-  if (edgeList) {
-    for (let i = 0; i < edgeList.xs.length; i++) edgeMask[edgeList.ys[i] * w + edgeList.xs[i]] = 1;
-  }
   // Colour-family pass: a card face is a compact, vivid region even when it
   // touches a hand, sleeve or shadow that defeats the border-connected
   // foreground mask. Yellow/colourful cards (for example a small yellow card

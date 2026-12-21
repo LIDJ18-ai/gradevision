@@ -33,6 +33,14 @@ export interface VisualComparison {
   artworkScore: number;
   hashScore: number;
   colorScore: number;
+  /**
+   * Similarity of the printed collector-number / set-symbol band at the bottom
+   * of the card. This is a separate exact-printing signal: it should not change
+   * the artwork score, and reprints with the same artwork differ mainly here.
+   */
+  printingScore: number;
+  /** Separate bottom-corner similarity used as supporting set-symbol evidence. */
+  setSymbolScore: number;
   /** Rotation (degrees) applied to the crop that gave this score: 0, 90, 180 or 270. */
   orientation: number;
 }
@@ -52,16 +60,17 @@ interface GridFeatures {
   artGradient: number[];
 }
 
+interface BandFeatures {
+  values: number[];
+  left?: number[];
+  right?: number[];
+}
+
 interface ReferenceVisual {
   signature: VisualSignature;
   features: GridFeatures;
-}
-
-interface Roi {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
+  band: BandFeatures;
+  mark: BandFeatures;
 }
 
 interface CropVariant {
@@ -76,6 +85,15 @@ interface CropVariant {
   fullColor: Uint8Array;
   artColor: Uint8Array;
   features?: GridFeatures;
+  band?: BandFeatures;
+  mark?: BandFeatures;
+}
+
+interface Roi {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
 }
 
 interface VariantContext {
@@ -209,6 +227,50 @@ function regionFeatures(source: CanvasImageSource, x: number, y: number, w: numb
   return { rgb: full.rgb, gradient: full.gradient, artRgb: art.rgb, artGradient: art.gradient };
 }
 
+function bandFeatures(source: CanvasImageSource, x: number, y: number, w: number, h: number): { band: BandFeatures; mark: BandFeatures } {
+  const read = (rx: number, ry: number, rw: number, rh: number, outW: number, outH: number): BandFeatures => {
+    const canvas = createCanvas(outW, outH);
+    const ctx = context2d(canvas);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(source, x + w * rx, y + h * ry, Math.max(1, w * rw), Math.max(1, h * rh), 0, 0, outW, outH);
+    const data = ctx.getImageData(0, 0, outW, outH).data;
+    const raw = new Array<number>(outW * outH * 3);
+    for (let i = 0, p = 0; i < outW * outH; i++, p += 4) {
+      raw[i * 3] = data[p];
+      raw[i * 3 + 1] = data[p + 1];
+      raw[i * 3 + 2] = data[p + 2];
+    }
+    // Remove slow brightness/colour shifts and add edge contrast so a small
+    // printed number or symbol carries more weight than a flat border.
+    const gray = new Array<number>(outW * outH);
+    for (let i = 0; i < outW * outH; i++) {
+      gray[i] = (raw[i * 3] * 0.299 + raw[i * 3 + 1] * 0.587 + raw[i * 3 + 2] * 0.114) / 255;
+    }
+    const values: number[] = [];
+    for (let iy = 0; iy < outH; iy++) {
+      for (let ix = 0; ix < outW; ix++) {
+        const i = iy * outW + ix;
+        const gx = ix > 0 && ix < outW - 1 ? gray[i + 1] - gray[i - 1] : 0;
+        const gy = iy > 0 && iy < outH - 1 ? gray[i + outW] - gray[i - outW] : 0;
+        values.push(raw[i * 3] / 255, raw[i * 3 + 1] / 255, raw[i * 3 + 2] / 255, Math.abs(gx) + Math.abs(gy));
+      }
+    }
+    return { values };
+  };
+  const band = read(0.005, 0.925, 0.99, 0.072, 128, 14);
+  const mark = read(0.74, 0.932, 0.255, 0.066, 80, 20);
+  return {
+    // Bottom strip: collector number, set symbol, rarity mark and footer layout.
+    band: {
+      ...band,
+      // Bottom corners where set symbols appear on vintage and modern cards.
+      left: read(0.005, 0.885, 0.26, 0.11, 56, 24).values,
+      right: read(0.74, 0.885, 0.255, 0.11, 56, 24).values,
+    },
+    mark,
+  };
+}
+
 function pearson(a: number[], b: number[]): number {
   if (a.length !== b.length || a.length === 0) return 0;
   let meanA = 0;
@@ -231,6 +293,58 @@ function pearson(a: number[], b: number[]): number {
   }
   if (varA === 0 || varB === 0) return 0;
   return cov / Math.sqrt(varA * varB);
+}
+
+function bandSimilarity(a: BandFeatures, b: BandFeatures): number {
+  if (a.values.length !== b.values.length || a.values.length === 0) return 0;
+  let meanA = 0;
+  let meanB = 0;
+  for (let i = 0; i < a.values.length; i++) {
+    meanA += a.values[i];
+    meanB += b.values[i];
+  }
+  meanA /= a.values.length;
+  meanB /= b.values.length;
+  let cov = 0;
+  let va = 0;
+  let vb = 0;
+  let diff = 0;
+  for (let i = 0; i < a.values.length; i++) {
+    const da = a.values[i] - meanA;
+    const db = b.values[i] - meanB;
+    cov += da * db;
+    va += da * da;
+    vb += db * db;
+    diff += Math.abs(a.values[i] - b.values[i]);
+  }
+  // Gradient channels dominate the variance; scale the mean absolute error
+  // into a similarity so flat, matching borders do not get a free perfect score.
+  const ncc = va > 0 && vb > 0 ? cov / Math.sqrt(va * vb) : 0;
+  const mae = 1 - Math.min(1, diff / (a.values.length * 0.55));
+  return clamp01(0.65 * clamp01(ncc) + 0.35 * mae);
+}
+
+function cornerSimilarity(a: number[] | undefined, b: number[] | undefined): number {
+  if (!a || !b || a.length !== b.length || a.length === 0) return 0;
+  let meanA = 0;
+  let meanB = 0;
+  for (let i = 0; i < a.length; i++) {
+    meanA += a[i];
+    meanB += b[i];
+  }
+  meanA /= a.length;
+  meanB /= b.length;
+  let cov = 0;
+  let va = 0;
+  let vb = 0;
+  for (let i = 0; i < a.length; i++) {
+    const da = a[i] - meanA;
+    const db = b[i] - meanB;
+    cov += da * db;
+    va += da * da;
+    vb += db * db;
+  }
+  return va > 0 && vb > 0 ? clamp01(cov / Math.sqrt(va * vb)) : 0;
 }
 
 const POPCOUNT = (() => {
@@ -442,9 +556,12 @@ function getReference(imageBase: string): Promise<ReferenceVisual | null> {
     if (!width || !height) return null;
     const canvas = createCanvas(width, height);
     context2d(canvas).drawImage(image, 0, 0);
+    const marks = bandFeatures(canvas, 0, 0, width, height);
     return {
       signature: computeVisualSignature(canvas),
       features: regionFeatures(canvas, 0, 0, width, height),
+      band: marks.band,
+      mark: marks.mark,
     };
   })();
   referenceCache.set(imageBase, promise);
@@ -473,12 +590,28 @@ function compareVariantFeatures(
     0.3 * pearson(variant.features.artGradient, reference.features.artGradient);
   const layoutScore = clamp01(0.35 * signature.layout + 0.65 * clamp01(fullFeature));
   const artworkScore = clamp01(0.45 * signature.artwork + 0.55 * clamp01(artFeature));
+  if (!variant.band && !variant.mark) {
+    const source = context.sources.get(variant.orientation)!;
+    const marks = bandFeatures(source, variant.x, variant.y, variant.w, variant.h);
+    variant.band = marks.band;
+    variant.mark = marks.mark;
+  }
+  const bandScore = bandSimilarity(variant.band!, reference.band);
+  const markScore = bandSimilarity(variant.mark!, reference.mark);
+  const printingScore = clamp01(0.55 * bandScore + 0.45 * markScore);
+  // Set-symbol evidence is the best bottom-corner match. It is supporting only.
+  const setSymbolScore = Math.max(
+    cornerSimilarity(variant.band!.left, reference.band.left),
+    cornerSimilarity(variant.band!.right, reference.band.right)
+  );
   return {
     visualScore: clamp01(0.5 * layoutScore + 0.5 * artworkScore),
     layoutScore,
     artworkScore,
     hashScore: signature.hash,
     colorScore: signature.color,
+    printingScore,
+    setSymbolScore,
     orientation: variant.orientation,
   };
 }

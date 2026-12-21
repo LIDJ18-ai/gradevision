@@ -68,6 +68,7 @@ const report = await page.evaluate(async ({ baseUrl }) => {
       id: entry.id,
       kind: entry.kind,
       scored,
+      sameArt: entry.sameArt === true,
       expectedCount,
       expectedIds,
       detected,

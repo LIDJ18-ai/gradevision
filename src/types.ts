@@ -107,6 +107,10 @@ export interface IdentifiedCard {
   visualScore?: number | null;
   /** Full-card layout similarity from the visual engine. */
   layoutScore?: number | null;
+  /** Bottom collector-number / set-symbol band similarity (supporting evidence). */
+  printingScore?: number | null;
+  /** Bottom-corner set-symbol similarity (supporting evidence only). */
+  setSymbolScore?: number | null;
   matchTotalMatched?: boolean;
 }
 

@@ -778,6 +778,13 @@ export async function identifyCardFromReading(
       if (visualScore >= 0.85 && scored.nameScore < 0.5 && !scoringParse.number) {
         score = Math.min(1, score + 0.12);
       }
+      // Printing-band similarity (collector number + set symbol region) is a
+      // separate supporting signal. Use it only as a small tie-breaker when
+      // full-card and artwork matches are already strong; it never verifies.
+      const printing = comparison?.printingScore;
+      if (printing != null && visualScore >= 0.8 && (comparison?.artworkScore ?? 0) >= 0.8) {
+        score = Math.min(1, score + 0.04 * (printing - 0.5));
+      }
       return { ...scored, score };
     }
     return scored;
@@ -877,6 +884,8 @@ export async function identifyCardFromReading(
     candidate.artworkScore = comparison?.artworkScore ?? null;
     candidate.layoutScore = comparison?.layoutScore ?? null;
     candidate.visualScore = comparison?.visualScore ?? null;
+    candidate.printingScore = comparison?.printingScore ?? null;
+    candidate.setSymbolScore = comparison?.setSymbolScore ?? null;
     candidate.matchTotalMatched = scoringParse.number != null && numberTotalMatches(scoringParse, candidate);
     candidate.confidence =
       index === 0

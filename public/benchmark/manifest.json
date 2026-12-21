@@ -12,7 +12,8 @@
           "id": "base4-4"
         }
       ],
-      "expectedCardCount": 1
+      "expectedCardCount": 1,
+      "sameArt": true
     },
     {
       "id": "composite-single-02",
@@ -24,7 +25,8 @@
           "id": "base4-2"
         }
       ],
-      "expectedCardCount": 1
+      "expectedCardCount": 1,
+      "sameArt": true
     },
     {
       "id": "composite-single-03",
@@ -36,7 +38,8 @@
           "id": "base4-10"
         }
       ],
-      "expectedCardCount": 1
+      "expectedCardCount": 1,
+      "sameArt": true
     },
     {
       "id": "composite-single-04",
@@ -48,7 +51,8 @@
           "id": "neo1-70"
         }
       ],
-      "expectedCardCount": 1
+      "expectedCardCount": 1,
+      "sameArt": true
     },
     {
       "id": "composite-single-05",
@@ -60,7 +64,8 @@
           "id": "base1-58"
         }
       ],
-      "expectedCardCount": 1
+      "expectedCardCount": 1,
+      "sameArt": true
     },
     {
       "id": "composite-single-06",
@@ -72,7 +77,8 @@
           "id": "base1-4"
         }
       ],
-      "expectedCardCount": 1
+      "expectedCardCount": 1,
+      "sameArt": true
     },
     {
       "id": "composite-single-07",
@@ -84,7 +90,8 @@
           "id": "lc-3"
         }
       ],
-      "expectedCardCount": 1
+      "expectedCardCount": 1,
+      "sameArt": true
     },
     {
       "id": "composite-single-08",
@@ -132,7 +139,8 @@
           "id": "base4-87"
         }
       ],
-      "expectedCardCount": 1
+      "expectedCardCount": 1,
+      "sameArt": true
     },
     {
       "id": "composite-single-12",
@@ -144,7 +152,8 @@
           "id": "base1-2"
         }
       ],
-      "expectedCardCount": 1
+      "expectedCardCount": 1,
+      "sameArt": true
     },
     {
       "id": "composite-single-13",
@@ -156,7 +165,8 @@
           "id": "base2-4"
         }
       ],
-      "expectedCardCount": 1
+      "expectedCardCount": 1,
+      "sameArt": true
     },
     {
       "id": "composite-single-14",
@@ -168,7 +178,8 @@
           "id": "xy12-51"
         }
       ],
-      "expectedCardCount": 1
+      "expectedCardCount": 1,
+      "sameArt": true
     },
     {
       "id": "composite-single-15",
