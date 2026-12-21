@@ -1,0 +1,570 @@
+{
+  "version": 1,
+  "description": "PokeScan permanent benchmark. Catalogue composites use clean TCGdex card images on plain backgrounds and are scored separately from real photographs. Exact printing = TCGdex card id.",
+  "entries": [
+    {
+      "id": "composite-single-01",
+      "file": "composite/composite-single-01.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "base4-4"
+        }
+      ],
+      "expectedCardCount": 1
+    },
+    {
+      "id": "composite-single-02",
+      "file": "composite/composite-single-02.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "base4-2"
+        }
+      ],
+      "expectedCardCount": 1
+    },
+    {
+      "id": "composite-single-03",
+      "file": "composite/composite-single-03.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "base4-10"
+        }
+      ],
+      "expectedCardCount": 1
+    },
+    {
+      "id": "composite-single-04",
+      "file": "composite/composite-single-04.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "neo1-70"
+        }
+      ],
+      "expectedCardCount": 1
+    },
+    {
+      "id": "composite-single-05",
+      "file": "composite/composite-single-05.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "base1-58"
+        }
+      ],
+      "expectedCardCount": 1
+    },
+    {
+      "id": "composite-single-06",
+      "file": "composite/composite-single-06.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "base1-4"
+        }
+      ],
+      "expectedCardCount": 1
+    },
+    {
+      "id": "composite-single-07",
+      "file": "composite/composite-single-07.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "lc-3"
+        }
+      ],
+      "expectedCardCount": 1
+    },
+    {
+      "id": "composite-single-08",
+      "file": "composite/composite-single-08.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "basep-1"
+        }
+      ],
+      "expectedCardCount": 1
+    },
+    {
+      "id": "composite-single-09",
+      "file": "composite/composite-single-09.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "gym1-2"
+        }
+      ],
+      "expectedCardCount": 1
+    },
+    {
+      "id": "composite-single-10",
+      "file": "composite/composite-single-10.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "neo2-8"
+        }
+      ],
+      "expectedCardCount": 1
+    },
+    {
+      "id": "composite-single-11",
+      "file": "composite/composite-single-11.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "base4-87"
+        }
+      ],
+      "expectedCardCount": 1
+    },
+    {
+      "id": "composite-single-12",
+      "file": "composite/composite-single-12.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "base1-2"
+        }
+      ],
+      "expectedCardCount": 1
+    },
+    {
+      "id": "composite-single-13",
+      "file": "composite/composite-single-13.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "base2-4"
+        }
+      ],
+      "expectedCardCount": 1
+    },
+    {
+      "id": "composite-single-14",
+      "file": "composite/composite-single-14.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "xy12-51"
+        }
+      ],
+      "expectedCardCount": 1
+    },
+    {
+      "id": "composite-single-15",
+      "file": "composite/composite-single-15.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "swsh4-44"
+        }
+      ],
+      "expectedCardCount": 1
+    },
+    {
+      "id": "composite-single-16",
+      "file": "composite/composite-single-16.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "sm12-1"
+        }
+      ],
+      "expectedCardCount": 1
+    },
+    {
+      "id": "composite-single-17",
+      "file": "composite/composite-single-17.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "dp1-1"
+        }
+      ],
+      "expectedCardCount": 1
+    },
+    {
+      "id": "composite-single-18",
+      "file": "composite/composite-single-18.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "pl4-2"
+        }
+      ],
+      "expectedCardCount": 1
+    },
+    {
+      "id": "composite-single-19",
+      "file": "composite/composite-single-19.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "base4-1"
+        }
+      ],
+      "expectedCardCount": 1
+    },
+    {
+      "id": "composite-single-20",
+      "file": "composite/composite-single-20.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "base4-3"
+        }
+      ],
+      "expectedCardCount": 1
+    },
+    {
+      "id": "composite-multi-3",
+      "file": "composite/composite-multi-3.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "base4-4"
+        },
+        {
+          "language": "en",
+          "id": "base4-2"
+        },
+        {
+          "language": "en",
+          "id": "base4-10"
+        }
+      ],
+      "expectedCardCount": 3
+    },
+    {
+      "id": "composite-multi-4",
+      "file": "composite/composite-multi-4.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "base1-4"
+        },
+        {
+          "language": "en",
+          "id": "lc-3"
+        },
+        {
+          "language": "en",
+          "id": "basep-1"
+        },
+        {
+          "language": "en",
+          "id": "gym1-2"
+        }
+      ],
+      "expectedCardCount": 4
+    },
+    {
+      "id": "composite-multi-5",
+      "file": "composite/composite-multi-5.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "base4-87"
+        },
+        {
+          "language": "en",
+          "id": "base1-2"
+        },
+        {
+          "language": "en",
+          "id": "base2-4"
+        },
+        {
+          "language": "en",
+          "id": "xy12-51"
+        },
+        {
+          "language": "en",
+          "id": "swsh4-44"
+        }
+      ],
+      "expectedCardCount": 5
+    },
+    {
+      "id": "composite-multi-6",
+      "file": "composite/composite-multi-6.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "sm12-1"
+        },
+        {
+          "language": "en",
+          "id": "dp1-1"
+        },
+        {
+          "language": "en",
+          "id": "pl4-2"
+        },
+        {
+          "language": "en",
+          "id": "base4-1"
+        },
+        {
+          "language": "en",
+          "id": "base4-3"
+        },
+        {
+          "language": "en",
+          "id": "base4-6"
+        }
+      ],
+      "expectedCardCount": 6
+    },
+    {
+      "id": "composite-multi-8",
+      "file": "composite/composite-multi-8.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "base4-6"
+        },
+        {
+          "language": "en",
+          "id": "base4-9"
+        },
+        {
+          "language": "en",
+          "id": "base4-4"
+        },
+        {
+          "language": "en",
+          "id": "base4-2"
+        },
+        {
+          "language": "en",
+          "id": "base4-10"
+        },
+        {
+          "language": "en",
+          "id": "neo1-70"
+        },
+        {
+          "language": "en",
+          "id": "base1-58"
+        },
+        {
+          "language": "en",
+          "id": "base1-4"
+        }
+      ],
+      "expectedCardCount": 8
+    },
+    {
+      "id": "composite-ten-cards",
+      "file": "composite/composite-ten-cards.jpg",
+      "kind": "catalogue-composite",
+      "cards": [
+        {
+          "language": "en",
+          "id": "base4-4"
+        },
+        {
+          "language": "en",
+          "id": "base4-2"
+        },
+        {
+          "language": "en",
+          "id": "base4-10"
+        },
+        {
+          "language": "en",
+          "id": "neo1-70"
+        },
+        {
+          "language": "en",
+          "id": "base1-58"
+        },
+        {
+          "language": "en",
+          "id": "base1-4"
+        },
+        {
+          "language": "en",
+          "id": "lc-3"
+        },
+        {
+          "language": "en",
+          "id": "basep-1"
+        },
+        {
+          "language": "en",
+          "id": "gym1-2"
+        },
+        {
+          "language": "en",
+          "id": "neo2-8"
+        }
+      ],
+      "expectedCardCount": 10
+    },
+    {
+      "id": "real-pikachu-neo-genesis",
+      "file": "real/real-pikachu-neo-genesis.jpg",
+      "kind": "real-photo",
+      "cards": [
+        {
+          "language": "en",
+          "id": "neo1-70"
+        }
+      ],
+      "expectedCardCount": 1,
+      "notes": "Real photo: Pikachu, Neo Genesis 70/111, in sleeve on dark surface."
+    },
+    {
+      "id": "real-blastoise-case",
+      "file": "real/real-blastoise-case.jpg",
+      "kind": "real-photo",
+      "cards": [
+        {
+          "language": "en",
+          "id": "base4-2"
+        }
+      ],
+      "expectedCardCount": 1,
+      "notes": "Real photo: Blastoise, Base Set 2 2/130, cased, tilted, cut top edge of detected box (stress for visual alignment)."
+    },
+    {
+      "id": "real-blastoise-dark",
+      "file": "real/real-blastoise-dark.jpg",
+      "kind": "real-photo",
+      "cards": [
+        {
+          "language": "en",
+          "id": "base4-2"
+        }
+      ],
+      "expectedCardCount": 1,
+      "notes": "Real photo: Blastoise, Base Set 2 2/130, dark lighting."
+    },
+    {
+      "id": "real-mewtwo-figurine",
+      "file": "real/real-mewtwo-figurine.jpg",
+      "kind": "real-photo",
+      "cards": [
+        {
+          "language": "en",
+          "id": "base4-10"
+        }
+      ],
+      "expectedCardCount": 1,
+      "notes": "Real photo: Mewtwo, Base Set 2 10/130, beside a figurine (false-detection stress)."
+    },
+    {
+      "id": "real-charizard-binder",
+      "file": "real/real-charizard-binder.jpg",
+      "kind": "real-photo",
+      "cards": [
+        {
+          "language": "en",
+          "id": "base4-4"
+        }
+      ],
+      "expectedCardCount": 1,
+      "notes": "Real photo: Charizard, Base Set 2 4/130, in a binder page with glare."
+    },
+    {
+      "id": "real-charizard-upside-down",
+      "file": "real/real-charizard-upside-down.png",
+      "kind": "real-photo",
+      "cards": [
+        {
+          "language": "en",
+          "id": "base4-4"
+        }
+      ],
+      "expectedCardCount": 1,
+      "notes": "Real photo: Charizard, Base Set 2 4/130, in a case, upside down on card-back pile."
+    },
+    {
+      "id": "stress-charizard-collection",
+      "file": "real/stress/px-9661254.jpg",
+      "kind": "real-photo-stress",
+      "cards": [],
+      "expectedCardCount": null,
+      "scored": false,
+      "notes": "Real multi-card photo, overlapping binder cards; exact printings of every visible card not fully labelled."
+    },
+    {
+      "id": "stress-multi-fan",
+      "file": "real/stress/px-9661256.jpg",
+      "kind": "real-photo-stress",
+      "cards": [],
+      "expectedCardCount": null,
+      "scored": false,
+      "notes": "Real multi-card photo, fanned cards with glare; exact printings not fully labelled."
+    },
+    {
+      "id": "stress-multi-pile",
+      "file": "real/stress/px-8811594.jpg",
+      "kind": "real-photo-stress",
+      "cards": [],
+      "expectedCardCount": null,
+      "scored": false,
+      "notes": "Real multi-card photo/collection; exact printings not fully labelled."
+    },
+    {
+      "id": "stress-multi-two",
+      "file": "real/stress/px-9661252.jpg",
+      "kind": "real-photo-stress",
+      "cards": [],
+      "expectedCardCount": null,
+      "scored": false,
+      "notes": "Real two-card photo; exact printings not fully labelled."
+    },
+    {
+      "id": "stress-multi-shelf",
+      "file": "real/stress/px-9343494.jpg",
+      "kind": "real-photo-stress",
+      "cards": [],
+      "expectedCardCount": null,
+      "scored": false,
+      "notes": "Real cards on shelf with other objects."
+    },
+    {
+      "id": "stress-card-backs",
+      "file": "real/stress/px-37743085.png",
+      "kind": "real-photo-stress",
+      "cards": [],
+      "expectedCardCount": null,
+      "scored": false,
+      "notes": "Real pile of card backs; no card face to identify."
+    }
+  ]
+}

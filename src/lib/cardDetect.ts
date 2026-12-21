@@ -1234,7 +1234,39 @@ function dedupeDetected(cards: DetectedCard[]): DetectedCard[] {
   const sorted = [...cards].sort((a, b) => rank(b) - rank(a));
   const kept: DetectedCard[] = [];
   for (const card of sorted) {
-    const duplicate = kept.some((other) => {
+    let duplicate = false;
+    const cardAreaPrecheck = card.box.width * card.box.height;
+    for (let k = kept.length - 1; k >= 0; k--) {
+      const other = kept[k];
+      const ix = Math.max(0, Math.min(card.box.x + card.box.width, other.box.x + other.box.width) - Math.max(card.box.x, other.box.x));
+      const iy = Math.max(0, Math.min(card.box.y + card.box.height, other.box.y + other.box.height) - Math.max(card.box.y, other.box.y));
+      const inter = ix * iy;
+      const otherAreaPrecheck = other.box.width * other.box.height;
+      const smallerArea = Math.min(cardAreaPrecheck, otherAreaPrecheck);
+      if (smallerArea > 0 && inter / smallerArea > 0.6) {
+        const cardIsCleanForeground = card.source === 'foreground' && card.fillRatio >= 0.62;
+        const otherIsCleanForeground = other.source === 'foreground' && other.fillRatio >= 0.62;
+        if (cardAreaPrecheck > otherAreaPrecheck * 1.15) {
+          // The new candidate contains the kept one. Prefer the larger card
+          // region (a whole card, not a fragment inside it); a clean
+          // foreground component wins even when a partial edge quad has a
+          // higher shape score.
+          if (cardIsCleanForeground || card.detectionScore >= other.detectionScore - 0.15) {
+            kept.splice(k, 1);
+          } else {
+            duplicate = true;
+            break;
+          }
+          continue;
+        }
+        if (otherIsCleanForeground || other.detectionScore >= card.detectionScore - 0.15) {
+          duplicate = true;
+          break;
+        }
+      }
+    }
+    if (duplicate) continue;
+    duplicate = kept.some((other) => {
       const ix = Math.max(0, Math.min(card.box.x + card.box.width, other.box.x + other.box.width) - Math.max(card.box.x, other.box.x));
       const iy = Math.max(0, Math.min(card.box.y + card.box.height, other.box.y + other.box.height) - Math.max(card.box.y, other.box.y));
       const inter = ix * iy;
@@ -1260,9 +1292,7 @@ function dedupeDetected(cards: DetectedCard[]): DetectedCard[] {
       const minSize = Math.min(card.widthPx, card.heightPx, other.widthPx, other.heightPx);
       if (distance > minSize * 0.6) return false;
       if (union > 0 && inter / union > 0.45) return true;
-      // A sub-rectangle inside a larger card candidate is the same card.
-      const smaller = Math.min(cardArea, otherArea);
-      return smaller > 0 && inter / smaller > 0.6;
+      return false;
     });
     if (!duplicate) kept.push(card);
   }
@@ -1367,7 +1397,7 @@ export function detectCardsInCanvas(
   debug.push(`FOREGROUND_VALID=${validForeground.length}`);
   debug.push(...foregroundComponents.slice(0, 24).map((comp, index) => `FG_${index}=area:${(comp.area / total * 100).toFixed(1)}%,aspect:${comp.shape.aspect.toFixed(2)},fill:${comp.shape.fillRatio.toFixed(2)},valid:${comp.shape.valid},reason:${comp.shape.reason || 'ok'},box:${comp.minX},${comp.minY}-${comp.maxX},${comp.maxY}`));
 
-  const detected: DetectedCard[] = [];
+  let detected: DetectedCard[] = [];
   let method: CardDetectionResult['method'] = 'foreground';
 
   const addComponents = (components: Component[], kind: DetectedCard['source']) => {
@@ -1662,7 +1692,23 @@ export function detectCardsInCanvas(
     }
   }
 
+  // Reject shapes that cannot be a real card in a photo: something covering
+  // almost the whole frame (a card cluster, sleeve or table) or a full-width
+  // strip. The fallback path below still handles a photo that is one card.
+  detected = detected.filter((card) => {
+    if (card.source === 'fallback') return true;
+    if (card.areaFraction > 0.85) return false;
+    if (card.box.width > sourceWidth * 0.9 && card.box.height > sourceHeight * 0.45) return false;
+    return true;
+  });
   let cards = dedupeDetected(detected);
+  // In a multi-candidate photo, a much weaker candidate next to a clear card is
+  // usually a shelf object or a fragment. Drop only clearly weak extras.
+  if (cards.length > 1 && cards.some((card) => card.detectionScore >= 0.85)) {
+    cards = cards.filter((card) =>
+      card.source === 'foreground' ? card.detectionScore >= 0.5 : card.detectionScore >= 0.62
+    );
+  }
   const totalFound = cards.length;
 
   // Last resort: no boundary found. Analyze the photo as one centred card and

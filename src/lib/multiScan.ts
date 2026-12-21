@@ -51,9 +51,12 @@ export function verifyIdentification(candidates: IdentifiedCard[], parse: OcrPar
   const top = candidates[0];
   const topName = top.matchNameScore ?? 0;
   const topNumber = top.matchNumberScore ?? 0;
-  const topArtwork = top.artworkScore;
-  const visualCandidates = candidates.filter((candidate) => candidate.artworkScore != null);
-  const bestArtwork = [...visualCandidates].sort((a, b) => (b.artworkScore ?? 0) - (a.artworkScore ?? 0))[0] ?? null;
+  const topArtwork = top.visualScore ?? top.artworkScore;
+  const visualCandidates = candidates.filter(
+    (candidate) => candidate.visualScore != null || candidate.artworkScore != null
+  );
+  const visualOf = (candidate: IdentifiedCard) => candidate.visualScore ?? candidate.artworkScore ?? 0;
+  const bestArtwork = [...visualCandidates].sort((a, b) => visualOf(b) - visualOf(a))[0] ?? null;
 
   notes.push(
     `Strongest candidate: ${top.name} · ${top.setName} ${top.localId} (score ${(top.matchScore * 100).toFixed(0)}%).`
@@ -69,19 +72,22 @@ export function verifyIdentification(candidates: IdentifiedCard[], parse: OcrPar
       `Collector number ${parse.number.localId}${parse.number.total ? `/${parse.number.total}` : ''} does not agree with this printing (${top.localId}).`
     );
   }
-  if (topArtwork != null && topArtwork < 0.3) {
-    conflicts.push(`Artwork similarity is low (${(topArtwork * 100).toFixed(0)}%), so the visual pass does not confirm this match.`);
+  if (topArtwork != null && topArtwork < 0.32) {
+    conflicts.push(`Visual similarity is low (${(topArtwork * 100).toFixed(0)}%), so the visual pass does not confirm this match.`);
   }
   if (
     bestArtwork &&
     bestArtwork.key !== top.key &&
-    (bestArtwork.artworkScore ?? 0) - (topArtwork ?? 0) >= 0.12 &&
+    visualOf(bestArtwork) - visualOf(top) >= 0.1 &&
     topName < 0.78 &&
     topNumber < 0.9
   ) {
     conflicts.push(
-      `Artwork points to ${bestArtwork.name} · ${bestArtwork.setName}, while OCR text is uncertain; the passes disagree.`
+      `Visual comparison points to ${bestArtwork.name} · ${bestArtwork.setName} (${(visualOf(bestArtwork) * 100).toFixed(0)}%), while OCR text is uncertain; the passes disagree.`
     );
+  }
+  if (top.confidence === 'high' && top.visualScore != null && top.visualScore < 0.5) {
+    conflicts.push('The visual match is not strong enough for a verified automatic printing.');
   }
   if (
     top.confidence === 'high' &&
@@ -186,6 +192,20 @@ function betterAttempt(next: OcrAttempt | null, current: OcrAttempt | null): Ocr
   return current;
 }
 
+function expandCornersForVisual(
+  corners: CardDetectionResult['cards'][number]['corners'],
+  factor: number,
+  sourceWidth: number,
+  sourceHeight: number
+): CardDetectionResult['cards'][number]['corners'] {
+  const cx = (corners[0].x + corners[1].x + corners[2].x + corners[3].x) / 4;
+  const cy = (corners[0].y + corners[1].y + corners[2].y + corners[3].y) / 4;
+  return corners.map((point) => ({
+    x: Math.max(0, Math.min(sourceWidth, cx + (point.x - cx) * factor)),
+    y: Math.max(0, Math.min(sourceHeight, cy + (point.y - cy) * factor)),
+  })) as CardDetectionResult['cards'][number]['corners'];
+}
+
 type CardProgress = (fraction: number, stage: MultiScanProgress['stage'], message: string) => void;
 
 async function analyzeDetectedCard(
@@ -223,6 +243,15 @@ async function analyzeDetectedCard(
   // otherwise lower Tesseract accuracy on small upscaled card crops.
   const cropDataUrl = warp.toDataURL('image/jpeg', 0.93);
   const cropCanvas = await dataUrlToCanvas(cropDataUrl);
+  // The visual engine gets a slightly expanded crop too. Detected boundaries
+  // can sit on the inner art frame of a cased card or miss a border margin; a
+  // 16% expanded view plus inset alignment variants recovers the whole card
+  // for visual comparison without changing the OCR crop.
+  const visualCrop = warpCardToCanvas(
+    source,
+    expandCornersForVisual(detection.corners, 1.25, source.width, source.height),
+    600
+  );
   const prepared = prepareCardCanvas(cropCanvas);
   const enhanceMs = performance.now() - enhanceStart;
   passLog.enhancement.push(
@@ -299,6 +328,7 @@ async function analyzeDetectedCard(
         finishHint: attemptPrepared.finishHint,
         language: null,
         preferArtwork: true,
+        visualAlternative: visualCrop,
       });
       matchMs += performance.now() - identifyStart;
       return {
@@ -483,7 +513,7 @@ async function analyzeDetectedCard(
     passLog.artwork.push(
       logLine(
         cardIndex,
-        `${candidate.name} · ${candidate.setName} ${candidate.localId} — artwork ${(candidate.artworkScore! * 100).toFixed(0)}%.`
+        `${candidate.name} · ${candidate.setName} ${candidate.localId} — visual ${Math.round((candidate.visualScore ?? candidate.artworkScore ?? 0) * 100)}% (artwork ${Math.round((candidate.artworkScore ?? 0) * 100)}%, layout ${Math.round((candidate.layoutScore ?? 0) * 100)}%).`
       )
     );
   }
@@ -669,7 +699,7 @@ export async function analyzeSinglePhoto(
 
   const ocrCache = new Map<string, OcrReading>();
   const results: MultiScanCard[] = new Array(cardCount);
-  const concurrency = cardCount <= 1 ? 1 : Math.min(3, cardCount);
+  const concurrency = cardCount <= 1 ? 1 : Math.min(4, cardCount);
   let nextIndex = 0;
 
   const worker = async () => {

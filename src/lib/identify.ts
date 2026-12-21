@@ -29,7 +29,13 @@ import {
   type TcgCardDetail,
 } from '@/lib/tcgdex';
 import { buildIdentifiedCard } from '@/lib/variants';
-import { imageSimilarity, type FinishHint } from '@/lib/image';
+import type { FinishHint } from '@/lib/image';
+import {
+  compareCardVisual,
+  searchVisualCatalogue,
+  visualSimilarity,
+  type VisualComparison,
+} from '@/lib/visualEngine';
 import {
   filterCardsByNumber,
   getAllCards,
@@ -298,7 +304,7 @@ async function shortlistByArtwork(
     while (queue.length > 0) {
       const item = queue.shift();
       if (!item) break;
-      const sim = await imageSimilarity(crop, item.brief.image ?? null);
+      const sim = await visualSimilarity(crop, item.brief.image ?? null);
       if (sim != null) scored.push({ item, sim });
     }
   });
@@ -323,7 +329,14 @@ function numberTotalMatches(parse: OcrParse, candidate: IdentifiedCard): boolean
 export async function identifyCardFromReading(
   reading: OcrReading,
   crop: HTMLCanvasElement,
-  options: { language?: LanguageCode | null; finishHint?: FinishHint | null; preferArtwork?: boolean } = {}
+  options: {
+    language?: LanguageCode | null;
+    finishHint?: FinishHint | null;
+    preferArtwork?: boolean;
+    /** Slightly expanded crop used as a second visual alignment when the
+     * detected box cuts a border or sits inside a case margin. */
+    visualAlternative?: HTMLCanvasElement | null;
+  } = {}
 ): Promise<IdentifyResult> {
   const parse = parseOcr(reading);
   const warnings: string[] = [];
@@ -353,19 +366,39 @@ export async function identifyCardFromReading(
       ? 'No English card matched this photo. An English version may not exist, or the name/number was not readable. Change Card language or search manually below.'
       : `No ${languageLabel(primarySearchLanguage)} card matched this photo. That language version may not exist. Try another language or search manually below.`;
 
-  if (!parse.nameQueries.length && !parse.number) {
-    return {
-      reading,
-      parse,
-      candidates: [],
-      warnings: [
-        ...warnings,
-        'The scanner could not read a card name or number from this photo. Take a sharper, closer photo with the whole card in frame, or search manually below.',
-      ],
-      ocrError: null,
-      finishHint,
-    };
-  }
+  // Independent visual retrieval: search the compact visual index of the
+  // whole catalogue directly from the card crop. It runs in parallel with the
+  // OCR name/number catalogue lookup and works even when no text was read.
+  const visualLanguages = (() => {
+    if (options.language) {
+      return [{ language: options.language, tcgdexLanguage: tcgdexLanguageFor(options.language) }];
+    }
+    const list = searchLanguages.map((language) => ({
+      language,
+      tcgdexLanguage: tcgdexLanguageFor(language),
+    }));
+    const uncertain = parse.script === 'unknown' || parse.nameQueries.length < 2;
+    if (uncertain && !list.some((item) => item.language === 'ja')) {
+      list.push({ language: 'ja' as LanguageCode, tcgdexLanguage: 'ja' as TcgdexLanguage });
+    }
+    return list;
+  })();
+  const visualSearchPromise = (async () => {
+    const searches = [searchVisualCatalogue(crop, visualLanguages, 20).catch(() => [])];
+    if (options.visualAlternative) {
+      searches.push(searchVisualCatalogue(options.visualAlternative, visualLanguages, 20).catch(() => []));
+    }
+    const lists = await Promise.all(searches);
+    const merged = new Map<string, (typeof lists)[number][number]>();
+    for (const list of lists) {
+      for (const item of list) {
+        const key = `${item.language}:${item.id}`;
+        const existing = merged.get(key);
+        if (!existing || item.score > existing.score) merged.set(key, item);
+      }
+    }
+    return [...merged.values()].sort((a, b) => b.score - a.score).slice(0, 26);
+  })();
 
   const settled = await Promise.allSettled(searchLanguages.map((language) => searchLanguage(language, parse)));
 
@@ -487,6 +520,29 @@ export async function identifyCardFromReading(
     }
   }
 
+  // Merge visual-index candidates. The index returns the strongest visual
+  // matches across the whole catalogue; fetch their details and add any that
+  // OCR did not already provide.
+  const visualMatches = await visualSearchPromise;
+  const visualRank = new Map<string, number>();
+  visualMatches.forEach((match, index) => visualRank.set(`${match.language}:${match.id}`, index));
+  const visualFetch = visualMatches
+    .slice(0, 16)
+    .filter((match) => !candidateMap.has(`${match.language}:${match.id}`));
+  if (visualFetch.length > 0) {
+    const fetchedVisual = await Promise.allSettled(
+      visualFetch.map(async (match) => {
+        const detail = await getCardDetail(match.tcgdexLanguage, match.id);
+        return detailToCandidate(detail, match.language, match.tcgdexLanguage);
+      })
+    );
+    for (const item of fetchedVisual) {
+      if (item.status === 'fulfilled' && !candidateMap.has(item.value.key)) {
+        candidateMap.set(item.value.key, item.value);
+      }
+    }
+  }
+
   if (candidateMap.size === 0) {
     warnings.push(noMatchMessage());
     return { reading, parse, candidates: [], warnings, ocrError: null, finishHint };
@@ -508,8 +564,10 @@ export async function identifyCardFromReading(
   // many artworks with the same name, so rank all briefs by artwork similarity
   // and fetch the strongest details. This separates cards with similar names
   // and artworks without relying on one noisy OCR pass.
-  if (!numberReliable) {
-    const shortlist = await shortlistByArtwork(crop, [...pool.values(), ...numberOnlyItems], parse, 12);
+  if (!numberReliable && visualMatches.length < 6) {
+    // Fallback when the visual index is unavailable: compare artwork for the
+    // name-pool printings directly.
+    const shortlist = await shortlistByArtwork(crop, [...pool.values(), ...numberOnlyItems], parse, 8);
     const missing = shortlist.filter((item) => !candidateMap.has(`${item.language}:${item.brief.id}`));
     if (missing.length > 0) {
       for (const candidate of await fetchDetails(missing)) {
@@ -568,74 +626,82 @@ export async function identifyCardFromReading(
     }
   }
 
-  // Multi-pass mode: when the title OCR is noisy/weak, artwork is the strongest
-  // independent evidence. Give it real weight so a wrong-name candidate with
-  // the same collector number cannot hide the visually matching printing.
-  const scoreFor = (candidate: IdentifiedCard, visualScore?: number) => {
+  // Candidate ranking combines independent evidence. Visual comparison is
+  // scored for every visual-index finalist AND the strongest text candidates,
+  // so a weak OCR result cannot eliminate a strong visual candidate and a
+  // contradictory collector number still caps a visually similar card.
+  const scoreFor = (candidate: IdentifiedCard, comparison?: VisualComparison | null) => {
+    const visualScore = comparison?.visualScore;
     const scored = scoreCandidate(scoringParse, candidate, visualScore, preferredLanguage);
-    // When the collector number could not be read, name-only matches are
-    // ambiguous between many printings. Artwork becomes the deciding evidence.
     if (options.preferArtwork && visualScore != null && (scored.nameScore < 0.55 || !scoringParse.number)) {
-      return { ...scored, score: Math.min(1, scored.score + 0.28 * visualScore) };
+      return { ...scored, score: Math.min(1, scored.score + 0.1 * visualScore) };
     }
     return scored;
   };
 
-  // Pre-score without artwork, then compare artwork for the strongest candidates.
   const preScored = candidates
     .map((candidate) => ({
       candidate,
       scored: scoreFor(candidate, undefined),
     }))
-    .sort((a, b) => b.scored.score - a.scored.score)
-    .slice(0, 12);
+    .sort((a, b) => b.scored.score - a.scored.score);
 
-  const visualScores = await Promise.all(
-    preScored.map(async ({ candidate }) => {
+  const visualTargets = new Map<string, IdentifiedCard>();
+  for (const { candidate } of preScored.slice(0, 14)) visualTargets.set(candidate.key, candidate);
+  for (const candidate of candidates) {
+    if ((visualRank.get(candidate.key) ?? Infinity) < 14) visualTargets.set(candidate.key, candidate);
+  }
+
+  const comparisonByKey = new Map<string, VisualComparison | null>();
+  const compareBest = async (candidate: IdentifiedCard): Promise<VisualComparison | null> => {
+    const primary = await compareCardVisual(crop, candidate.imageBase).catch(() => null);
+    if (!options.visualAlternative) return primary;
+    const secondary = await compareCardVisual(options.visualAlternative, candidate.imageBase).catch(() => null);
+    if (!primary) return secondary;
+    if (!secondary) return primary;
+    return secondary.visualScore > primary.visualScore ? secondary : primary;
+  };
+  await Promise.all(
+    [...visualTargets.values()].map(async (candidate) => {
       try {
-        return await imageSimilarity(crop, candidate.imageBase);
+        comparisonByKey.set(candidate.key, await compareBest(candidate));
       } catch {
-        return null;
+        comparisonByKey.set(candidate.key, null);
       }
     })
   );
-  const visualByKey = new Map<string, number | null>();
-  preScored.forEach(({ candidate }, index) => visualByKey.set(candidate.key, visualScores[index]));
 
   let finalScored = candidates
     .map((candidate) => ({
       candidate,
-      scored: scoreFor(candidate, visualByKey.get(candidate.key) ?? undefined),
+      scored: scoreFor(candidate, comparisonByKey.get(candidate.key)),
     }))
     .sort((a, b) => b.scored.score - a.scored.score);
 
-  // Pass 4 completeness: make sure every card shown in the top 8 has an
-  // artwork score, even if it entered the shortlist by collector number.
-  const missingVisual = finalScored.slice(0, 8).filter(({ candidate }) => !visualByKey.has(candidate.key));
+  // Completeness: compare the top 8 if any entered without a visual score.
+  const missingVisual = finalScored.slice(0, 8).filter(({ candidate }) => !comparisonByKey.has(candidate.key));
   if (missingVisual.length > 0) {
-    const extraScores = await Promise.all(
+    await Promise.all(
       missingVisual.map(async ({ candidate }) => {
         try {
-          return await imageSimilarity(crop, candidate.imageBase);
+          comparisonByKey.set(candidate.key, await compareBest(candidate));
         } catch {
-          return null;
+          comparisonByKey.set(candidate.key, null);
         }
       })
     );
-    missingVisual.forEach(({ candidate }, index) => visualByKey.set(candidate.key, extraScores[index]));
-    if (extraScores.some((score) => score != null)) {
-      finalScored = candidates
-        .map((candidate) => ({
-          candidate,
-          scored: scoreFor(candidate, visualByKey.get(candidate.key) ?? undefined),
-        }))
-        .sort((a, b) => b.scored.score - a.scored.score);
-    }
+    finalScored = candidates
+      .map((candidate) => ({
+        candidate,
+        scored: scoreFor(candidate, comparisonByKey.get(candidate.key)),
+      }))
+      .sort((a, b) => b.scored.score - a.scored.score);
   }
 
   const top = finalScored[0];
   const second = finalScored[1];
-  const topVisual = visualByKey.get(top.candidate.key) ?? null;
+  const topComparison = comparisonByKey.get(top.candidate.key) ?? null;
+  const topVisual = topComparison?.visualScore ?? null;
   const topTotalMatched = scoringParse.number != null && numberTotalMatches(scoringParse, top.candidate);
   const topConfidence = confidenceFor(
     top.scored.score,
@@ -647,18 +713,23 @@ export async function identifyCardFromReading(
   );
 
   const ranked = finalScored.slice(0, 8).map(({ candidate, scored }, index) => {
+    const comparison = comparisonByKey.get(candidate.key) ?? null;
     candidate.matchScore = scored.score;
     candidate.matchReasons = scored.reasons;
     candidate.matchNameScore = scored.nameScore;
     candidate.matchNumberScore = scored.numberScore;
-    candidate.artworkScore = visualByKey.get(candidate.key) ?? null;
+    candidate.artworkScore = comparison?.artworkScore ?? null;
+    candidate.layoutScore = comparison?.layoutScore ?? null;
+    candidate.visualScore = comparison?.visualScore ?? null;
     candidate.matchTotalMatched = scoringParse.number != null && numberTotalMatches(scoringParse, candidate);
     candidate.confidence =
       index === 0
         ? topConfidence
-        : scored.score >= 0.78 && scored.nameScore >= 0.8
+        : comparison != null && comparison.visualScore >= 0.8
           ? 'medium'
-          : 'low';
+          : scored.score >= 0.78 && scored.nameScore >= 0.8
+            ? 'medium'
+            : 'low';
     return candidate;
   });
 

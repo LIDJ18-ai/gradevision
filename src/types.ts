@@ -103,6 +103,10 @@ export interface IdentifiedCard {
   matchNameScore?: number;
   matchNumberScore?: number;
   artworkScore?: number | null;
+  /** Composite visual-engine score (artwork + full-card layout + hashes). */
+  visualScore?: number | null;
+  /** Full-card layout similarity from the visual engine. */
+  layoutScore?: number | null;
   matchTotalMatched?: boolean;
 }
 

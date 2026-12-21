@@ -84,7 +84,7 @@ describe('Pass 6 independent verification', () => {
     const outcome = verifyIdentification([candidate({ artworkScore: 0.18 })], parse());
     expect(outcome.status).toBe('needs-review');
     expect(outcome.selectedKey).toBeNull();
-    expect(outcome.conflicts.join(' ')).toMatch(/Artwork similarity is low/i);
+    expect(outcome.conflicts.join(' ')).toMatch(/Visual similarity is low/i);
   });
 
   it('downgrades when the read collector number disagrees with the candidate', () => {
@@ -102,7 +102,7 @@ describe('Pass 6 independent verification', () => {
     const visual = candidate({ key: 'en:base1-5', id: '5', name: 'Blastoise', artworkScore: 0.9, confidence: 'low', matchScore: 0.5 });
     const outcome = verifyIdentification([top, visual], parse({ number: null }));
     expect(outcome.status).toBe('needs-review');
-    expect(outcome.conflicts.join(' ')).toMatch(/Artwork points to Blastoise/i);
+    expect(outcome.conflicts.join(' ')).toMatch(/Visual comparison points to Blastoise/i);
   });
 
   it('never auto-selects a medium-confidence candidate and never selects a low-confidence one', () => {

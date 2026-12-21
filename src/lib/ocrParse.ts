@@ -868,17 +868,26 @@ export function scoreCandidate(
   // Use the same weights whether or not an artwork score exists. Missing
   // artwork (for example a card with no catalogue image) gets a neutral 0.5,
   // so it cannot outrank a candidate whose artwork matched the photo.
-  const visual = typeof visualScore === 'number' && Number.isFinite(visualScore)
-    ? Math.max(0, Math.min(1, visualScore))
-    : 0.5;
-  let score =
-    0.4 * nameScore +
-    0.36 * numberScore +
-    0.05 * langScore +
-    0.1 * setScore +
-    0.04 * rarityScore +
-    0.05 * visual;
-  if (exactNumberAndTotal) score += 0.05;
+  const hasVisual = typeof visualScore === 'number' && Number.isFinite(visualScore);
+  const visual = hasVisual ? Math.max(0, Math.min(1, visualScore as number)) : 0.5;
+  // With a visual comparison available, visual evidence carries real weight:
+  // artwork + layout is an independent measurement, not just a tie-breaker.
+  // Without visual data the original text-first weights are kept unchanged.
+  let score = hasVisual
+    ? 0.3 * nameScore +
+      0.28 * numberScore +
+      0.04 * langScore +
+      0.08 * setScore +
+      0.03 * rarityScore +
+      0.27 * visual
+    : 0.4 * nameScore +
+      0.36 * numberScore +
+      0.05 * langScore +
+      0.1 * setScore +
+      0.04 * rarityScore +
+      0.05 * visual;
+  if (exactNumberAndTotal) score += hasVisual ? 0.04 : 0.05;
+  if (hasVisual && visual >= 0.78 && nameScore >= 0.75) score += 0.03;
   // A different collector number or set code must not win on name or artwork alone.
   if (numberDiffersHard) score = Math.min(score, 0.5);
   if (partialNumber) score = Math.min(score, 0.78);
@@ -933,5 +942,10 @@ export function confidenceFor(
     return 'high';
   }
   if (topScore >= 0.62 && (topNameScore >= 0.55 || topNumberScore >= 0.9)) return 'medium';
+  // Strong independent visual evidence can identify a card when OCR text is
+  // unreadable. It is shown for review, never auto-verified without text/number.
+  if (visualScore != null && visualScore >= 0.72 && (topNameScore >= 0.45 || topNumberScore >= 0.9 || visualScore >= 0.78)) {
+    return 'medium';
+  }
   return 'low';
 }
