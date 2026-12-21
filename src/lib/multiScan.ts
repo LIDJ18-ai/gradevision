@@ -11,7 +11,7 @@ import type {
 import { detectCardsInCanvas, rotateCanvas180, warpCardToCanvas, type CardDetectionResult } from '@/lib/cardDetect';
 import { dataUrlToCanvas, prepareCardCanvas, type PreparedPhoto } from '@/lib/image';
 import { recognizeCardPhoto, recognizeJapaneseCardPhoto, type OcrReadOptions } from '@/lib/ocr';
-import { identifyCardFromReading } from '@/lib/identify';
+import { identifyCardFromReading, prefilterCardVisual, type VisualPrefilter } from '@/lib/identify';
 import { enrichCardsWithCardmarket } from '@/lib/cardmarketEnrich';
 
 export interface VerificationOutcome {
@@ -254,6 +254,12 @@ async function analyzeDetectedCard(
   );
   const prepared = prepareCardCanvas(cropCanvas);
   const enhanceMs = performance.now() - enhanceStart;
+  // Visual identification first: retrieval + artwork/layout comparison does
+  // not need OCR. When it is strong, OCR runs in a short guided mode that only
+  // confirms the collector number instead of running every recovery pass.
+  const prefilterStart = performance.now();
+  const prefilter: VisualPrefilter | null = await prefilterCardVisual(cropCanvas, visualCrop).catch(() => null);
+  const prefilterMs = performance.now() - prefilterStart;
   passLog.enhancement.push(
     logLine(
       cardIndex,
@@ -273,17 +279,26 @@ async function analyzeDetectedCard(
 
   const fingerprint = fingerprintCanvas(cropCanvas);
   let ocrMs = 0;
-  let matchMs = 0;
+  let matchMs = prefilterMs;
+  passLog.artwork.push(
+    logLine(
+      cardIndex,
+      prefilter
+        ? `Visual prefilter ran in ${Math.round(prefilterMs)} ms: top visual match ${Math.round(prefilter.topVisual * 100)}% (${prefilter.topKey ?? 'none'}), rotation ${prefilter.orientation}°.`
+        : `Visual prefilter failed after ${Math.round(prefilterMs)} ms; OCR and catalogue text search continue.`
+    )
+  );
 
   const attempt = async (
     profile: 'latin' | 'japanese',
     orientation: 0 | 180,
     crop: HTMLCanvasElement,
     attemptPrepared: PreparedPhoto,
-    fastNumberRead: boolean
+    fastNumberRead: boolean,
+    visualGuided = false
   ): Promise<OcrAttempt> => {
     const started = performance.now();
-    const cacheKey = `${fingerprint}|${orientation}|${profile}|${fastNumberRead ? 'fast' : 'full'}`;
+    const cacheKey = `${fingerprint}|${orientation}|${profile}|${fastNumberRead ? 'fast' : 'full'}|${visualGuided ? 'guided' : 'plain'}`;
     try {
       let reading = ocrCache.get(cacheKey);
       if (!reading) {
@@ -291,6 +306,8 @@ async function analyzeDetectedCard(
           fastNumberRead,
           fullCard: attemptPrepared.crop,
           digitNumberZones: attemptPrepared.digitNumberZones,
+          visualGuided,
+          numberOnly: visualGuided,
         };
         const onProgress = (message: string, percent: number | null) => {
           const base = 0.2 + ((percent ?? 0) / 100) * 0.3;
@@ -329,6 +346,7 @@ async function analyzeDetectedCard(
         language: null,
         preferArtwork: true,
         visualAlternative: visualCrop,
+        prefilter,
       });
       matchMs += performance.now() - identifyStart;
       return {
@@ -377,43 +395,81 @@ async function analyzeDetectedCard(
     return best;
   };
 
-  let chosen = await attemptWithNumberRecovery('latin', 0, cropCanvas, prepared);
+  let chosen: OcrAttempt | null = null;
+  let visualGuidedDone = false;
 
-  // If the Latin OCR pass already read clear English card wording (for example
-  // "Evolves from" or "weakness"), this is an English card. Do not let the
-  // Japanese pass turn a hard-to-read English title into a Japanese match.
-  const latinLooksEnglish =
-    chosen?.ok === true &&
-    chosen.result?.parse?.suggestedLanguage === 'en' &&
-    (chosen.result.parse.languageScores.en ?? 0) >= 2;
-
-  if (
-    !latinLooksEnglish &&
-    (!chosen ||
-      (!isHigh(chosen) && !(isClearlyUpright(chosen) && attemptConfidence(chosen) === 'medium')))
-  ) {
-    const japanese0 = await attemptWithNumberRecovery('japanese', 0, cropCanvas, prepared);
-    chosen = betterAttempt(japanese0, chosen);
+  // Strong visual result: the artwork/layout already identifies the card. OCR
+  // now only confirms the title/number with one guided pass. Skip the Japanese
+  // retry, the 180° retry and the title/number recovery chain in this case.
+  if (prefilter && prefilter.topVisual >= 0.78) {
+    const preferJapanese = (prefilter.topKey ?? '').startsWith('ja:');
+    const turn = prefilter.orientation === 180;
+    const guidedCrop = turn ? rotateCanvas180(cropCanvas) : cropCanvas;
+    const guidedPrepared = turn ? prepareCardCanvas(guidedCrop) : prepared;
+    const guidedProfile: 'latin' | 'japanese' = preferJapanese ? 'japanese' : 'latin';
+    emit(0.26, 'ocr', `Card ${cardIndex + 1}: visual match is strong; reading the collector number to confirm the printing…`);
+    const guided = await attempt(
+      guidedProfile,
+      turn ? 180 : 0,
+      guidedCrop,
+      guidedPrepared,
+      true,
+      true
+    );
+    attempts.push(guided);
+    if (guided.ok) {
+      chosen = guided;
+      visualGuidedDone = true;
+      // A Japanese-script parse from the Latin profile means the Japanese
+      // profile is the better reader; run its guided pass instead of retrying
+      // all title fallbacks.
+      if (guidedProfile === 'latin' && guided.result?.parse?.script === 'japanese') {
+        const jpGuided = await attempt('japanese', turn ? 180 : 0, guidedCrop, guidedPrepared, true, true);
+        attempts.push(jpGuided);
+        chosen = betterAttempt(jpGuided, guided);
+      }
+    }
   }
 
-  // Orientation recovery: PCA cannot tell the card top from bottom. Retry the
-  // same photo crop rotated 180° only when an upright pass found some usable
-  // text or number evidence. A completely unreadable crop (no candidate and no
-  // number) is not worth two more full OCR passes.
-  const hasUprightEvidence = attempts.some(
-    (item) => item.ok === true && ((item.result?.candidates[0]?.matchScore ?? 0) >= 0.45 || item.result?.parse?.number != null)
-  );
-  if (
-    chosen &&
-    !isHigh(chosen) &&
-    !(isClearlyUpright(chosen) && attemptConfidence(chosen) === 'medium') &&
-    hasUprightEvidence
-  ) {
-    emit(0.66, 'ocr', `Card ${cardIndex + 1}: checking the rotated orientation on the same photo…`);
-    const rotated = rotateCanvas180(cropCanvas);
-    const rotatedPrepared = prepareCardCanvas(rotated);
-    const latin180 = await attemptWithNumberRecovery('latin', 180, rotated, rotatedPrepared);
-    chosen = betterAttempt(latin180, chosen);
+  if (!visualGuidedDone) {
+    chosen = await attemptWithNumberRecovery('latin', 0, cropCanvas, prepared);
+
+    // If the Latin OCR pass already read clear English card wording (for example
+    // "Evolves from" or "weakness"), this is an English card. Do not let the
+    // Japanese pass turn a hard-to-read English title into a Japanese match.
+    const latinLooksEnglish =
+      chosen?.ok === true &&
+      chosen.result?.parse?.suggestedLanguage === 'en' &&
+      (chosen.result.parse.languageScores.en ?? 0) >= 2;
+
+    if (
+      !latinLooksEnglish &&
+      (!chosen ||
+        (!isHigh(chosen) && !(isClearlyUpright(chosen) && attemptConfidence(chosen) === 'medium')))
+    ) {
+      const japanese0 = await attemptWithNumberRecovery('japanese', 0, cropCanvas, prepared);
+      chosen = betterAttempt(japanese0, chosen);
+    }
+
+    // Orientation recovery: PCA cannot tell the card top from bottom. Retry the
+    // same photo crop rotated 180° only when an upright pass found some usable
+    // text or number evidence. A completely unreadable crop (no candidate and no
+    // number) is not worth two more full OCR passes.
+    const hasUprightEvidence = attempts.some(
+      (item) => item.ok === true && ((item.result?.candidates[0]?.matchScore ?? 0) >= 0.45 || item.result?.parse?.number != null)
+    );
+    if (
+      chosen &&
+      !isHigh(chosen) &&
+      !(isClearlyUpright(chosen) && attemptConfidence(chosen) === 'medium') &&
+      hasUprightEvidence
+    ) {
+      emit(0.66, 'ocr', `Card ${cardIndex + 1}: checking the rotated orientation on the same photo…`);
+      const rotated = rotateCanvas180(cropCanvas);
+      const rotatedPrepared = prepareCardCanvas(rotated);
+      const latin180 = await attemptWithNumberRecovery('latin', 180, rotated, rotatedPrepared);
+      chosen = betterAttempt(latin180, chosen);
+    }
   }
 
   // If every attempt failed outright and OCR produced no evidence, stop here

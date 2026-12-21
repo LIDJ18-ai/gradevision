@@ -50,13 +50,16 @@ const report = await page.evaluate(async ({ baseUrl }) => {
         topKey,
         topName: top?.name ?? null,
         exact: topKey != null && expectedSet.has(topKey),
+        top3Exact: card.candidates.slice(0, 3).some((candidate) => expectedSet.has(`${candidate.language}:${candidate.id}`)),
         visualScore: top?.visualScore ?? null,
         ms: card.processingMs,
       };
     });
     const detected = cards.length;
     const exactCount = cards.filter((card) => card.exact).length;
+    const top3Count = cards.filter((card) => card.top3Exact).length;
     const verifiedExact = cards.filter((card) => card.exact && card.status === 'verified').length;
+    const verifiedWrong = cards.filter((card) => card.status === 'verified' && !card.exact).length;
     const incorrect = cards.filter((card) => card.topKey != null && !card.exact).length;
     const unidentified = cards.filter((card) => card.status === 'unidentified' || card.topKey == null).length;
     const expectedCount = expectedIds.length;
@@ -69,14 +72,18 @@ const report = await page.evaluate(async ({ baseUrl }) => {
       expectedIds,
       detected,
       exactCount,
+      top3Count,
       verifiedExact,
+      verifiedWrong,
       incorrect,
       unidentified,
       falseDetections: expectedCount > 0 ? Math.max(0, detected - expectedCount) : Math.max(0, detected),
       recall: expectedCount > 0 ? Math.min(1, detected / expectedCount) : null,
       precision: detected > 0 && expectedCount > 0 ? Math.min(1, matchedCount / detected) : null,
       exactPrintingAccuracy: expectedCount > 0 ? matchedCount / expectedCount : null,
+      top3PrintingAccuracy: expectedCount > 0 ? cards.filter((card) => card.top3Exact).length / expectedCount : null,
       timeMs: Math.round(run.totalMs),
+      averageMsPerCard: detected > 0 ? Math.round(run.totalMs / detected) : null,
       cards,
     });
   }
@@ -88,21 +95,26 @@ const report = await page.evaluate(async ({ baseUrl }) => {
         acc.expected += row.expectedCount;
         acc.detected += row.detected;
         acc.exact += row.exactCount;
+        acc.top3 += row.top3Count;
         acc.verifiedExact += row.verifiedExact;
+        acc.verifiedWrong += row.verifiedWrong;
         acc.incorrect += row.incorrect;
         acc.unidentified += row.unidentified;
         acc.falseDetections += row.falseDetections;
         acc.timeMs += row.timeMs;
         return acc;
       },
-      { entries: 0, expected: 0, detected: 0, exact: 0, verifiedExact: 0, incorrect: 0, unidentified: 0, falseDetections: 0, timeMs: 0 }
+      { entries: 0, expected: 0, detected: 0, exact: 0, top3: 0, verifiedExact: 0, verifiedWrong: 0, incorrect: 0, unidentified: 0, falseDetections: 0, timeMs: 0 }
     );
     return {
       ...totals,
       detectionRecall: totals.expected ? Math.min(1, totals.detected / totals.expected) : null,
       detectionPrecision: totals.detected ? Math.min(1, totals.exact / totals.detected) : null,
       exactPrintingAccuracy: totals.expected ? totals.exact / totals.expected : null,
-      averageMs: totals.entries ? Math.round(totals.timeMs / totals.entries) : null,
+      top3PrintingAccuracy: totals.expected ? totals.top3 / totals.expected : null,
+      incorrectAutomaticVerifications: totals.verifiedWrong,
+      averageMsPerImage: totals.entries ? Math.round(totals.timeMs / totals.entries) : null,
+      averageMsPerCard: totals.detected ? Math.round(totals.timeMs / totals.detected) : null,
     };
   };
   return {

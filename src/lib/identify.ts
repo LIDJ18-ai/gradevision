@@ -35,6 +35,7 @@ import {
   searchVisualCatalogue,
   visualSimilarity,
   type VisualComparison,
+  type VisualIndexEntry,
 } from '@/lib/visualEngine';
 import {
   filterCardsByNumber,
@@ -321,6 +322,131 @@ function numberTotalMatches(parse: OcrParse, candidate: IdentifiedCard): boolean
   return Number(candidate.setOfficial) === total || Number(candidate.setTotal) === total;
 }
 
+export interface VisualPrefilter {
+  /** Visual-index matches (all search languages), strongest first. */
+  matches: VisualIndexEntry[];
+  /** Cards whose details were fetched and compared visually. */
+  candidates: IdentifiedCard[];
+  comparisons: Map<string, VisualComparison | null>;
+  topVisual: number;
+  /** Rotation in degrees that aligned the strongest visual match. */
+  orientation: number;
+  topKey: string | null;
+}
+
+/**
+ * Run visual retrieval and detailed artwork/layout comparison before OCR.
+ * The result is reused by identifyCardFromReading so OCR only has to resolve
+ * text and collector-number evidence instead of triggering the whole visual
+ * pipeline again.
+ */
+export async function prefilterCardVisual(
+  crop: HTMLCanvasElement,
+  visualAlternative: HTMLCanvasElement | null | undefined,
+  count = 12
+): Promise<VisualPrefilter> {
+  const languages: Array<{ language: LanguageCode; tcgdexLanguage: TcgdexLanguage }> = [
+    { language: 'en', tcgdexLanguage: 'en' },
+    { language: 'ja', tcgdexLanguage: 'ja' },
+  ];
+  const allMatches = new Map<string, VisualIndexEntry>();
+  const addMatches = (list: VisualIndexEntry[]) => {
+    for (const item of list) {
+      const key = `${item.language}:${item.id}`;
+      const existing = allMatches.get(key);
+      if (!existing || item.score > existing.score) allMatches.set(key, item);
+    }
+  };
+  const candidates = new Map<string, IdentifiedCard>();
+  const comparisons = new Map<string, VisualComparison | null>();
+
+  const evaluateMatches = async (list: VisualIndexEntry[], limit: number, useAlternative: boolean) => {
+    const toFetch = list.filter((item) => !candidates.has(`${item.language}:${item.id}`)).slice(0, limit);
+    const fetched = await Promise.allSettled(
+      toFetch.map(async (match) => {
+        const detail = await getCardDetail(match.tcgdexLanguage, match.id);
+        return detailToCandidate(detail, match.language, match.tcgdexLanguage);
+      })
+    );
+    const fresh: IdentifiedCard[] = [];
+    for (const item of fetched) {
+      if (item.status === 'fulfilled' && !candidates.has(item.value.key)) {
+        candidates.set(item.value.key, item.value);
+        fresh.push(item.value);
+      }
+    }
+    await Promise.all(
+      fresh.map(async (candidate) => {
+        try {
+          const primary = await compareCardVisual(crop, candidate.imageBase);
+          let best = primary;
+          if (useAlternative && visualAlternative && (!primary || primary.visualScore < 0.8)) {
+            const secondary = await compareCardVisual(visualAlternative, candidate.imageBase).catch(() => null);
+            if (secondary && (!best || secondary.visualScore > best.visualScore)) best = secondary;
+          }
+          comparisons.set(candidate.key, best);
+        } catch {
+          comparisons.set(candidate.key, null);
+        }
+      })
+    );
+  };
+
+  const topVisualOf = () => {
+    let topVisual = 0;
+    let orientation = 0;
+    let topKey: string | null = null;
+    for (const candidate of candidates.values()) {
+      const comparison = comparisons.get(candidate.key) ?? null;
+      if (comparison && comparison.visualScore > topVisual) {
+        topVisual = comparison.visualScore;
+        orientation = comparison.orientation;
+        topKey = candidate.key;
+      }
+    }
+    return { topVisual, orientation, topKey };
+  };
+
+  // Primary crop first. Most cards match strongly here, so the expanded crop
+  // search and comparisons are skipped entirely (saves about half the visual work).
+  const primaryMatches = await searchVisualCatalogue(crop, languages, 14).catch(() => []);
+  addMatches(primaryMatches);
+  let matches = [...allMatches.values()].sort((a, b) => b.score - a.score).slice(0, 18);
+  await evaluateMatches(matches, count, true);
+  let top = topVisualOf();
+
+  if (visualAlternative && top.topVisual < 0.8) {
+    const altMatches = await searchVisualCatalogue(visualAlternative, languages, 14).catch(() => []);
+    addMatches(altMatches);
+    matches = [...allMatches.values()].sort((a, b) => b.score - a.score).slice(0, 18);
+    // Re-evaluate candidates that were only compared on the primary crop.
+    const weakKeys = new Set<string>();
+    for (const [key, comparison] of comparisons) {
+      if (!comparison || comparison.visualScore < 0.8) weakKeys.add(key);
+    }
+    await Promise.all(
+      [...weakKeys].map(async (key) => {
+        const candidate = candidates.get(key);
+        if (!candidate) return;
+        const secondary = await compareCardVisual(visualAlternative, candidate.imageBase).catch(() => null);
+        const current = comparisons.get(key) ?? null;
+        if (secondary && (!current || secondary.visualScore > current.visualScore)) comparisons.set(key, secondary);
+      })
+    );
+    await evaluateMatches(matches, 4, true);
+    top = topVisualOf();
+  }
+
+  return {
+    matches,
+    candidates: [...candidates.values()],
+    comparisons,
+    topVisual: top.topVisual,
+    orientation: top.orientation,
+    topKey: top.topKey,
+  };
+}
+
 /**
  * Full automatic identification: OCR parse -> number/name catalogue search ->
  * candidate scoring (name, collector number, set total/code, language, rarity,
@@ -336,6 +462,8 @@ export async function identifyCardFromReading(
     /** Slightly expanded crop used as a second visual alignment when the
      * detected box cuts a border or sits inside a case margin. */
     visualAlternative?: HTMLCanvasElement | null;
+    /** Visual retrieval/comparison already done before OCR. */
+    prefilter?: VisualPrefilter | null;
   } = {}
 ): Promise<IdentifyResult> {
   const parse = parseOcr(reading);
@@ -384,6 +512,7 @@ export async function identifyCardFromReading(
     return list;
   })();
   const visualSearchPromise = (async () => {
+    if (options.prefilter) return options.prefilter.matches;
     const searches = [searchVisualCatalogue(crop, visualLanguages, 20).catch(() => [])];
     if (options.visualAlternative) {
       searches.push(searchVisualCatalogue(options.visualAlternative, visualLanguages, 20).catch(() => []));
@@ -480,7 +609,7 @@ export async function identifyCardFromReading(
 
   const scoreParse = numberTrusted ? parse : { ...parse, number: null };
   const selected = selectPoolForDetails([...pool.values()], scoreParse);
-  if (selected.length === 0 && numberOnlyItems.length === 0) {
+  if (selected.length === 0 && numberOnlyItems.length === 0 && !options.prefilter?.candidates.length) {
     warnings.push(noMatchMessage());
     return { reading, parse, candidates: [], warnings, ocrError: null, finishHint };
   }
@@ -524,10 +653,15 @@ export async function identifyCardFromReading(
   // matches across the whole catalogue; fetch their details and add any that
   // OCR did not already provide.
   const visualMatches = await visualSearchPromise;
+  if (options.prefilter) {
+    for (const candidate of options.prefilter.candidates) {
+      if (!candidateMap.has(candidate.key)) candidateMap.set(candidate.key, candidate);
+    }
+  }
   const visualRank = new Map<string, number>();
   visualMatches.forEach((match, index) => visualRank.set(`${match.language}:${match.id}`, index));
   const visualFetch = visualMatches
-    .slice(0, 16)
+    .slice(0, options.prefilter ? 10 : 16)
     .filter((match) => !candidateMap.has(`${match.language}:${match.id}`));
   if (visualFetch.length > 0) {
     const fetchedVisual = await Promise.allSettled(
@@ -634,7 +768,17 @@ export async function identifyCardFromReading(
     const visualScore = comparison?.visualScore;
     const scored = scoreCandidate(scoringParse, candidate, visualScore, preferredLanguage);
     if (options.preferArtwork && visualScore != null && (scored.nameScore < 0.55 || !scoringParse.number)) {
-      return { ...scored, score: Math.min(1, scored.score + 0.1 * visualScore) };
+      let score = Math.min(1, scored.score + 0.1 * visualScore);
+      // Very strong artwork/layout evidence must not be buried by garbage OCR
+      // text that happens to resemble a different card. This only affects
+      // ranking when no collector number was read: the match still stays in
+      // review and is never auto-verified from visual evidence alone. A
+      // reliable number conflicting with the candidate is still capped inside
+      // scoreCandidate (the bonus is not added when a number was read).
+      if (visualScore >= 0.85 && scored.nameScore < 0.5 && !scoringParse.number) {
+        score = Math.min(1, score + 0.12);
+      }
+      return { ...scored, score };
     }
     return scored;
   };
@@ -647,15 +791,27 @@ export async function identifyCardFromReading(
     .sort((a, b) => b.scored.score - a.scored.score);
 
   const visualTargets = new Map<string, IdentifiedCard>();
-  for (const { candidate } of preScored.slice(0, 14)) visualTargets.set(candidate.key, candidate);
+  const prefiltered = options.prefilter ?? null;
+  const textTargetLimit = prefiltered ? 6 : 14;
+  const visualTargetLimit = prefiltered ? 10 : 14;
+  for (const { candidate } of preScored.slice(0, textTargetLimit)) visualTargets.set(candidate.key, candidate);
   for (const candidate of candidates) {
-    if ((visualRank.get(candidate.key) ?? Infinity) < 14) visualTargets.set(candidate.key, candidate);
+    if ((visualRank.get(candidate.key) ?? Infinity) < visualTargetLimit) visualTargets.set(candidate.key, candidate);
   }
 
   const comparisonByKey = new Map<string, VisualComparison | null>();
+  if (prefiltered) {
+    for (const [key, comparison] of prefiltered.comparisons) comparisonByKey.set(key, comparison);
+  }
+  for (const key of visualTargets.keys()) {
+    if (comparisonByKey.has(key)) visualTargets.delete(key);
+  }
   const compareBest = async (candidate: IdentifiedCard): Promise<VisualComparison | null> => {
     const primary = await compareCardVisual(crop, candidate.imageBase).catch(() => null);
     if (!options.visualAlternative) return primary;
+    // The expanded crop is only needed when the primary crop is weak (cut edge
+    // or case margin). Skipping it for strong matches halves visual work.
+    if (primary && primary.visualScore >= 0.8) return primary;
     const secondary = await compareCardVisual(options.visualAlternative, candidate.imageBase).catch(() => null);
     if (!primary) return secondary;
     if (!secondary) return primary;
@@ -679,7 +835,7 @@ export async function identifyCardFromReading(
     .sort((a, b) => b.scored.score - a.scored.score);
 
   // Completeness: compare the top 8 if any entered without a visual score.
-  const missingVisual = finalScored.slice(0, 8).filter(({ candidate }) => !comparisonByKey.has(candidate.key));
+  const missingVisual = finalScored.slice(0, prefiltered ? 6 : 8).filter(({ candidate }) => !comparisonByKey.has(candidate.key));
   if (missingVisual.length > 0) {
     await Promise.all(
       missingVisual.map(async ({ candidate }) => {

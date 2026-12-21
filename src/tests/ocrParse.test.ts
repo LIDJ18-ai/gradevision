@@ -373,6 +373,38 @@ describe('candidate scoring', () => {
     expect(confidenceFor(0.95, 0.7, 0.95, 0.15)).toBe('medium');
     expect(confidenceFor(0.55, 0.2, 0.6, 0.15)).toBe('low');
   });
+
+  it('weights visual evidence for ranking but keeps a reliable contradictory number capped', () => {
+    const visualParse = parseOcr({ topText: 'Pikachu 50 HP', bottomText: '70/111', confidence: 80 });
+    const visualMatch = scoreCandidate(
+      visualParse,
+      { name: 'Pikachu', localId: '70', language: 'en', setOfficial: 111, setTotal: 111 },
+      0.95,
+      'en'
+    );
+    const noVisual = scoreCandidate(
+      visualParse,
+      { name: 'Pikachu', localId: '70', language: 'en', setOfficial: 111, setTotal: 111 },
+      undefined,
+      'en'
+    );
+    expect(visualMatch.score).toBeGreaterThan(noVisual.score);
+
+    const contradictory = scoreCandidate(
+      visualParse,
+      { name: 'Pikachu', localId: '58', language: 'en', setOfficial: 102, setTotal: 102 },
+      0.99,
+      'en'
+    );
+    // A reliable read number that does not match must still cap this printing.
+    expect(contradictory.score).toBeLessThan(visualMatch.score);
+    expect(contradictory.reasons.join(' ')).toContain('number');
+  });
+
+  it('allows a visual-only match to be shown for review but never high confidence without text', () => {
+    expect(confidenceFor(0.63, 0.3, 0.1, 0.5, 0.9, false)).toBe('medium');
+    expect(confidenceFor(0.63, 0.3, 0.1, 0.5, undefined, false)).toBe('low');
+  });
 });
 
 describe('OCR collector number noise', () => {

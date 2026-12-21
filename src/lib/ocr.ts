@@ -32,6 +32,19 @@ export interface OcrReadOptions {
   fullCard?: HTMLCanvasElement;
   /** Tight bottom-corner crops for a digits-and-slash only pass when normal number reads fail. */
   digitNumberZones?: HTMLCanvasElement[];
+  /**
+   * Visual-guided fast path: visual recognition already knows the card art, so
+   * skip the expensive title recovery, whole-card pass and wide fallback number
+   * zones. The main title/number strips, primary number zones and digit-only
+   * number zones still run to confirm the collector number.
+   */
+  visualGuided?: boolean;
+  /**
+   * Number-only guided read: the card art is already identified, so read only
+   * the bottom number strip and the tight digit crops in parallel. Title OCR
+   * and all recovery passes are skipped.
+   */
+  numberOnly?: boolean;
 }
 
 const PROFILE_LANGUAGES: Record<OcrProfile, string> = {
@@ -215,6 +228,38 @@ async function recognizeWithProfile(
   );
 
   try {
+    if (options.numberOnly === true) {
+      onProgress(profile === 'japanese' ? 'Reading the Japanese collector number…' : 'Reading the collector number…', basePercent + 20);
+      const digitZones = options.digitNumberZones ?? [];
+      const tasks = [
+        runOcr(profile, bottomCanvas, PSM.SPARSE_TEXT, null, onProgress, 'bottom'),
+        ...digitZones.map((zone) => runOcr(profile, zone, PSM.SINGLE_BLOCK, '0123456789/', onProgress, 'bottom')),
+      ];
+      const results = await Promise.all(tasks);
+      let bottomText = results[0].text;
+      const confidences = [results[0].confidence];
+      const zoneTexts: string[] = [];
+      const numbers: ParsedNumber[] = [];
+      const wideNumber = extractCardNumber(bottomText);
+      if (wideNumber) numbers.push(wideNumber);
+      for (let index = 1; index < results.length; index++) {
+        const text = results[index].text;
+        zoneTexts.push(`d${index}: ${text.replace(/\s+/g, ' ').trim().slice(0, 80)}`);
+        bottomText = `${bottomText}\n${text}`;
+        confidences.push(results[index].confidence);
+        const parsed = extractCardNumber(text);
+        if (parsed) numbers.push(parsed);
+      }
+      const best = numbers.length > 0 ? pickBestNumber(numbers) : null;
+      return {
+        topText: '',
+        bottomText,
+        confidence: Math.round(confidences.reduce((sum, value) => sum + value, 0) / confidences.length),
+        ...(best ? { numberOverride: best } : {}),
+        ...(zoneTexts.length > 0 ? { zoneDebug: zoneTexts.join(' || ') } : {}),
+        ...(wideNumber ? { fastNumberUsed: true } : {}),
+      };
+    }
     // The wide title strip and the wide bottom strip are independent. Running
     // them on two warm workers at the same time cuts OCR wall time on a single
     // card; the pool queue keeps multi-card scans fair.
@@ -242,7 +287,8 @@ async function recognizeWithProfile(
     // read in parallel only when the first read is weak, then append the
     // recovered lines as extra title candidates.
     let fullCardText = '';
-    const titleNeedsRecovery = !titleCanvas && (topConfidence < 55 || !/\p{L}{3}/u.test(topText));
+    const titleNeedsRecovery =
+      options.visualGuided !== true && !titleCanvas && (topConfidence < 55 || !/\p{L}{3}/u.test(topText));
     if (titleNeedsRecovery) {
       const titleZones = resolveZones(titleZonesSource);
       const tasks: Array<Promise<{ text: string; confidence: number; isFull?: boolean }>> = [];
@@ -326,7 +372,7 @@ async function recognizeWithProfile(
         }
       }
 
-      const needFallbackZones = !primaryValid || primaryConfidence < 55;
+      const needFallbackZones = options.visualGuided !== true && (!primaryValid || primaryConfidence < 55);
       if (needFallbackZones) {
         const fallbackZones = resolveZones(fallbackNumberZonesSource);
         if (fallbackZones.length > 0) {
@@ -462,3 +508,4 @@ export async function recognizeJapaneseCardPhoto(
     options
   );
 }
+

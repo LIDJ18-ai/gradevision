@@ -33,6 +33,8 @@ export interface VisualComparison {
   artworkScore: number;
   hashScore: number;
   colorScore: number;
+  /** Rotation (degrees) applied to the crop that gave this score: 0, 90, 180 or 270. */
+  orientation: number;
 }
 
 export interface VisualIndexEntry {
@@ -295,29 +297,32 @@ function compareVariantSignatures(variant: CropVariant, reference: VisualSignatu
 }
 
 /**
- * Region grid used for detailed alignment. The card can sit anywhere inside
- * the crop (case margin, cut edge, perspective), so width/height vary and each
- * box can be anchored to the left/top, centre or right/bottom.
+ * Alignment boxes used for detailed comparison. The card can sit inside the
+ * crop with a case margin or a cut edge, so these cover full, centred insets
+ * and corner-anchored trims. Keeping this list small is important: every box
+ * costs canvas draws and pixel reads on the main thread.
  */
 function buildRoiGrid(): Roi[] {
-  const rois: Roi[] = [];
-  const seen = new Set<string>();
-  const widths = [1, 0.9, 0.8, 0.78];
-  const heights = [1, 0.9, 0.86, 0.8, 0.78];
-  for (const w of widths) {
-    for (const h of heights) {
-      const xs = [0, (1 - w) / 2, 1 - w].map((value) => Math.round(value * 1000) / 1000);
-      const ys = [0, (1 - h) / 2, 1 - h].map((value) => Math.round(value * 1000) / 1000);
-      for (const x0 of xs) {
-        for (const y0 of ys) {
-          const key = `${x0}|${y0}|${w}|${h}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          rois.push({ x0, y0, x1: x0 + w, y1: y0 + h });
-        }
-      }
-    }
+  const rois: Roi[] = [{ x0: 0, y0: 0, x1: 1, y1: 1 }];
+  const add = (x0: number, y0: number, w: number, h: number) => {
+    if (x0 < -0.001 || y0 < -0.001 || x0 + w > 1.001 || y0 + h > 1.001) return;
+    if (rois.some((roi) => Math.abs(roi.x0 - x0) < 0.005 && Math.abs(roi.y0 - y0) < 0.005 && Math.abs(roi.x1 - x0 - w) < 0.005 && Math.abs(roi.y1 - y0 - h) < 0.005)) return;
+    rois.push({ x0, y0, x1: x0 + w, y1: y0 + h });
+  };
+  for (const size of [0.92, 0.86, 0.8, 0.74]) {
+    const start = (1 - size) / 2;
+    add(start, start, size, size);
   }
+  // Asymmetric trims: card shifted to a corner of the crop (case margin, cut edge).
+  for (const x0 of [0, 0.14]) {
+    for (const y0 of [0, 0.16]) add(x0, y0, 0.86, 0.84);
+  }
+  for (const x0 of [0, 0.22]) {
+    for (const y0 of [0, 0.22]) add(x0, y0, 0.78, 0.78);
+  }
+  // Small centred shifts for one- or two-pixel boundary errors.
+  add(0.03, 0.03, 0.9, 0.88);
+  add(0.07, 0.07, 0.9, 0.88);
   return rois;
 }
 
@@ -474,6 +479,7 @@ function compareVariantFeatures(
     artworkScore,
     hashScore: signature.hash,
     colorScore: signature.color,
+    orientation: variant.orientation,
   };
 }
 

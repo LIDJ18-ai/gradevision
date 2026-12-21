@@ -122,4 +122,27 @@ describe('Pass 6 independent verification', () => {
     expect(outcome.status).toBe('unidentified');
     expect(outcome.selectedKey).toBeNull();
   });
+
+  it('never auto-verifies a visual-only match with unreadable text', () => {
+    const visualOnly = candidate({
+      confidence: 'medium',
+      matchScore: 0.64,
+      matchNameScore: 0.1,
+      matchNumberScore: 0.5,
+      artworkScore: null,
+      visualScore: 0.96,
+      matchTotalMatched: false,
+    });
+    const outcome = verifyIdentification([visualOnly], parse({ nameQueries: [], number: null }));
+    expect(outcome.status).toBe('needs-review');
+    expect(outcome.selectedKey).toBeNull();
+    expect(outcome.autoKey).toBe('en:base1-4');
+  });
+
+  it('downgrades a high-confidence text match when the visual score is weak', () => {
+    const outcome = verifyIdentification([candidate({ visualScore: 0.35, artworkScore: 0.8 })], parse());
+    expect(outcome.status).toBe('needs-review');
+    expect(outcome.selectedKey).toBeNull();
+    expect(outcome.conflicts.join(' ')).toMatch(/visual match is not strong enough/i);
+  });
 });
