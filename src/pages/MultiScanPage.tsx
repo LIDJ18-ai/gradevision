@@ -440,7 +440,9 @@ function MultiCardItem({
 
   const stateLabel = actualConfirmed
     ? 'Identified card'
-    : status === 'needs-review'
+    : status === 'card-back'
+        ? 'Card back'
+        : status === 'needs-review'
         ? 'Check this card'
         : status === 'unidentified'
           ? 'Card not identified'
@@ -498,6 +500,14 @@ function MultiCardItem({
                 <XCircle size={11} /> {status === 'error' ? 'Unreadable' : 'Not identified'}
               </span>
             )}
+            {status === 'card-back' && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full border border-sky-400/30 bg-sky-400/10 px-2 py-0.5 text-[10px] font-semibold text-sky-200"
+                data-testid={`multi-status-${card.index}`}
+              >
+                <AlertTriangle size={11} /> Card back · not identified
+              </span>
+            )}
             {card.partial && (
               <span
                 className="inline-flex items-center gap-1 rounded-full border border-sky-400/30 bg-sky-400/10 px-2 py-0.5 text-[10px] font-semibold text-sky-200"
@@ -518,12 +528,19 @@ function MultiCardItem({
           >
             {actualConfirmed
               ? chosen!.name
-              : status === 'error'
-                ? 'Could not read this card'
-                : preview
-                  ? preview.name
-                  : 'No match yet'}
+              : status === 'card-back'
+                ? 'Card back'
+                : status === 'error'
+                  ? 'Could not read this card'
+                  : preview
+                    ? preview.name
+                    : 'No match yet'}
           </h2>
+          {status === 'card-back' && (
+            <p className="mt-1 text-xs leading-relaxed text-ink-300">
+              This is the back of a Pokémon card. It is not sent to front-face identification, and no card is guessed.
+            </p>
+          )}
           {preview && (
             <p className="mt-0.5 text-sm text-ink-300" data-testid={`multi-set-${card.index}`}>
               {preview.setName} · {cardNumberLabel(preview.localId, preview.setOfficial, preview.setTotal)}
@@ -537,7 +554,7 @@ function MultiCardItem({
         </div>
       </div>
 
-      {!actualConfirmed && status !== 'verified' && (
+      {!actualConfirmed && status !== 'verified' && status !== 'card-back' && (
         <div className="mt-4 space-y-3">
           <p className="text-sm leading-relaxed text-ink-300">
             {status === 'error'

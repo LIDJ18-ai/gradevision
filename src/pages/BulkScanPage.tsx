@@ -49,16 +49,20 @@ import {
 } from '@/lib/preferences';
 import { openCameraStream, stopCameraStream } from '@/lib/camera';
 import { variantLabel } from '@/lib/variants';
-import { analyzeSinglePhoto } from '@/lib/multiScan';
+import { analyzeManualCard, analyzeSinglePhoto } from '@/lib/multiScan';
+import { dataUrlToCanvas } from '@/lib/image';
+import type { CropRotation, ManualQuad } from '@/lib/manualCrop';
 import {
   bulkAutoAddKey,
   bulkAutoCandidate,
   hashPhotoFingerprint,
+  nextManualBatchIndex,
   type BulkBatchItem,
 } from '@/lib/bulkBatch';
 import ScanPage from '@/pages/ScanPage';
 import BulkBatchResults from '@/components/BulkBatchResults';
 import BulkEntryEditor from '@/components/BulkEntryEditor';
+import CardCropEditor from '@/components/CardCropEditor';
 
 const ACTIVE_SESSION_KEY = 'pokescan:bulk-active:v1';
 const PERCENT_PRESETS = [70, 75, 80, 85, 90];
@@ -144,6 +148,11 @@ export default function BulkScanPage() {
   const batchAbortRef = useRef<AbortController | null>(null);
   const batchFingerprintRef = useRef('');
   const autoAddedKeysRef = useRef<Set<string>>(new Set());
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualBusy, setManualBusy] = useState(false);
+  const [manualProgress, setManualProgress] = useState('');
+  const [manualError, setManualError] = useState<string | null>(null);
+  const manualAbortRef = useRef<AbortController | null>(null);
 
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
@@ -297,6 +306,11 @@ export default function BulkScanPage() {
   const handlePhoto = (nextPhoto: PhotoInput, source: 'camera' | 'upload') => {
     setError(null);
     setNotice(null);
+    setManualOpen(false);
+    setManualBusy(false);
+    setManualError(null);
+    manualAbortRef.current?.abort();
+    manualAbortRef.current = null;
     setPhoto(nextPhoto);
     setBatchResult(null);
     setBatchItems([]);
@@ -312,6 +326,11 @@ export default function BulkScanPage() {
     batchGenerationRef.current += 1;
     batchAbortRef.current?.abort();
     batchAbortRef.current = null;
+    manualAbortRef.current?.abort();
+    manualAbortRef.current = null;
+    setManualBusy(false);
+    setManualOpen(false);
+    setManualError(null);
     batchFingerprintRef.current = '';
     setBatchResult(null);
     setBatchItems([]);
@@ -454,6 +473,76 @@ export default function BulkScanPage() {
           : candidate
       )
     );
+  };
+
+  const handleManualCropConfirm = async (quad: ManualQuad, rotation: CropRotation) => {
+    if (!photo || manualBusy) return;
+    setManualBusy(true);
+    setManualError(null);
+    setManualProgress('Preparing your crop…');
+    const controller = new AbortController();
+    manualAbortRef.current = controller;
+    try {
+      const source = await dataUrlToCanvas(photo.dataUrl);
+      if (controller.signal.aborted) return;
+      const nextIndex = nextManualBatchIndex(batchItems);
+      const manualId = `manual-${Date.now()}-${nextIndex}`;
+      const card = await analyzeManualCard(source, quad, {
+        rotation,
+        cardIndex: nextIndex,
+        id: manualId,
+        skipCardmarket: false,
+        signal: controller.signal,
+        onProgress: (_fraction, _stage, message) => {
+          if (!controller.signal.aborted) setManualProgress(message);
+        },
+      });
+      if (controller.signal.aborted) return;
+      const nextCard = { ...card, index: nextIndex, id: `card-${nextIndex + 1}` };
+      const itemId = `${batchResult?.id ?? 'manual-photo'}:${manualId}`;
+      const nextItem: BulkBatchItem = { id: itemId, index: nextIndex, card: nextCard, state: 'pending' };
+      setBatchItems((previous) => [...previous, nextItem]);
+      setBatchResult((previous) =>
+        previous
+          ? { ...previous, cards: [...previous.cards, nextCard], totalFound: Math.max(previous.totalFound, nextIndex + 1) }
+          : {
+              id: 'manual-photo',
+              createdAt: new Date().toISOString(),
+              photo,
+              overlayDataUrl: '',
+              cards: [nextCard],
+              totalFound: 1,
+              method: 'manual',
+              totalMs: 0,
+              warnings: ['No automatic card boundary was found. Cards added by manual crop are listed below.'],
+              debug: [],
+            }
+      );
+      setManualOpen(false);
+      setNotice(
+        nextCard.status === 'card-back'
+          ? 'Manual crop added as a card back. It was not sent to front-face identification.'
+          : `Manual crop added as card ${nextIndex + 1}. Check its match below.`
+      );
+    } catch (manualFailure) {
+      if (manualFailure instanceof DOMException && manualFailure.name === 'AbortError') {
+        setManualError('Processing cancelled. Your crop is still here.');
+      } else {
+        setManualError(manualFailure instanceof Error ? manualFailure.message : 'This crop could not be processed. Try again.');
+      }
+    } finally {
+      if (manualAbortRef.current === controller) {
+        manualAbortRef.current = null;
+        setManualBusy(false);
+      }
+    }
+  };
+
+  const cancelManualProcessing = () => {
+    manualAbortRef.current?.abort();
+    manualAbortRef.current = null;
+    setManualBusy(false);
+    setManualError('Processing cancelled. Your crop is still here.');
   };
 
   const dismissBatchCard = (item: BulkBatchItem) => {
@@ -1145,6 +1234,27 @@ export default function BulkScanPage() {
             setStage('cards');
             scrollTop();
           }}
+          onOpenManualCrop={() => {
+            setManualError(null);
+            setManualOpen(true);
+          }}
+        />
+      )}
+
+      {stage === 'identify' && photo && manualOpen && (
+        <CardCropEditor
+          photo={photo}
+          existingCorners={batchItems.filter((item) => item.state !== 'dismissed').map((item) => item.card.corners)}
+          busy={manualBusy}
+          progress={manualProgress}
+          error={manualError}
+          onClose={() => {
+            if (manualBusy) return;
+            setManualOpen(false);
+            setManualError(null);
+          }}
+          onConfirm={(quad, rotation) => void handleManualCropConfirm(quad, rotation)}
+          onCancelProcessing={cancelManualProcessing}
         />
       )}
 

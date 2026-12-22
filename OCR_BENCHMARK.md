@@ -846,3 +846,50 @@ The detection layer alone finds the exact card count on every synthetic composit
 - Production build (`npm run build`): pass, normal large-chunk warning only.
 - Preview deployment only; Production was not deployed.
 - No physical iPhone/Android test was done; all timings are from the desktop VM browser.
+
+## Phase 10 — Assisted multi-card scanning, card backs and manual crop
+
+### What changed
+
+- Automatic face detection was **not** replaced or loosened. The Phase 9 hybrid detector (Hough + foreground/topology candidates) stays as the automatic layer; changing thresholds did not recover the fanned/overlapped inner cards reliably.
+- Added a separate card-kind classifier (`src/lib/cardKind.ts`): **face**, **back**, **unknown**. A crop is classified as **back** only when it has a blue field with warm/orange logo fields at both top and bottom, low warm colour in the middle band, and high overall vividness. Card backs short-circuit before OCR and catalogue matching, get status `card-back`, zero candidates and no reading. The classifier was checked on every detected crop from the six stress photos, six single-card real photos and six synthetic composites (53 crops total): only the `px-37743085` card-back crop classified as back; all face crops, including the blue Charizard front in the ten-card composite, stayed face.
+- Added **assisted manual cropping** inside Bulk Scan (`CardCropEditor.tsx`): full original photo, draw a rectangle or move the four quadrilateral corners (touch pointer events, corner selection, fine nudge arrows), rotate the crop left/right in 90° steps, live warped card preview, confirm through the same `analyzeDetectedCard` path via `analyzeManualCard`, or cancel processing without closing the editor. The editor locks page scrolling while open.
+- A manually confirmed crop is appended as a **Manual crop** item in the existing batch; other batch cards are preserved. It gets its own image, OCR, candidates, status and cache key, and goes through card-back classification first.
+- `card-back` UI was added to Bulk Scan and single-photo results: a “Card back · not identified” badge and message, with no add, suggestion, search or correction actions that could assign a front-face card.
+
+### Automatic detection on the same six physical photos (unchanged from Phase 9, plus card kind)
+
+| Photo | Actual visible cards | Automatic result | Correct / false detections | Total pipeline time (Phase 10, skipCardmarket) |
+| --- | --- | --- | --- | --- |
+| px-37743085.png | 1 pile of card backs (0 faces) | 1 crop classified **card-back**, 0 candidates, no OCR/guess | 0 faces / 0 false faces (card back now correct) | 0.60 s |
+| px-8811594.jpg | 2 card faces | 2 detected faces; both unidentified (one unconfirmed Prism Tower candidate) | 2 / 0 | 13.44 s |
+| px-9343494.jpg | 2 card faces | 2 detected faces; 1 needs-review wrong Charizard McDonald's 2024, 1 unidentified | 2 / 0 | 13.02 s |
+| px-9661252.jpg | 4 fanned faces | 1 detected face; needs-review wrong Charizard McDonald's 2024; 3 missed | 1 / 0 | 7.27 s |
+| px-9661254.jpg | 4 overlapped faces | 1 detected face; uncertain Charizard Base Set 2 4/130 (correct, unconfirmed); 3 missed | 1 / 0 | 3.79 s |
+| px-9661256.jpg | 4 sleeved faces | 1 detected face; needs-review wrong Charizard McDonald's 2024; 3 missed | 1 / 0 | 6.59 s |
+
+- **Automatic face detections: 7 correct, 1 false (the card-back pile was previously counted as a false face), 9 of 16 visible faces missed** (3 inner cards each in 1252, 1254 and 1256). Automatic identification: 1 of 7 detected faces correct and unconfirmed (Base Set 2 4/130), 6 wrong/unidentified. No automatic recovery is claimed for hidden or overlapped inner cards.
+- Card-back handling: `px-37743085` went from 1 unidentified face after 12.3 s to **1 card-back, 0 candidates, 0.60 s**. Manual-crop pipeline on the same card back also returned `card-back` in 0.20 s.
+- Synthetic regression (detection-only): multi-3 3/3, multi-4 4/4, multi-5 5/5, multi-6 6/6, multi-8 8/8, ten-cards 10/10, all classified `face`, 0.45–0.63 s each. No synthetic detection regression.
+
+### User-assisted manual crop results (separate from automatic)
+
+- **Correct manual crop: 1 of 1 tested.** `px-9661252` leftmost Charizard V card (one of the 3 automatically missed cards) was cropped with an approximate source quad `[(424,656),(552,528),(704,752),(592,888)]` through `analyzeManualCard`: the warped crop clearly showed the Charizard V title and card body (with a small sleeve/hand edge). It took 8.44 s and returned `unidentified`; no card was guessed or verified (a wrong Banette review candidate was not confirmed). It was not OCR-identified.
+- **Incorrect manual crops: 0** in this limited test (one crop only; this is not a broad accuracy measurement).
+- The two manual crops tested (one missed face and one card back) both produced valid crops and neither was auto-assigned a Pokémon card. Manual cropping recovers a **usable card image** for review/search; OCR on the rotated, overlapped physical card remained unidentified.
+
+### Mobile UI and cancellation (browser simulation, no physical phone)
+
+- **Deployed Preview, 375×812 viewport:** Bulk Scan card-back upload `px-37743085.png` completed in 2.06 s including upload; result showed `Card back · not identified`, counts `1 detected / 0 identified / 0 added / 1 left for review`, with 0 suggestion/add buttons and 1 “Crop missing card” button.
+- **Deployed Preview, manual editor:** at 375×812 the editor filled 375×812 with a 50 px corner handle (68 px at 500 px viewport), and rotate/nudge controls present. Dragging a corner with pointer input changed the live preview and page `scrollY` did not change (640 → 640).
+- **Cancel:** after Confirm, Cancel processing kept the editor open, cleared the processing state, showed “Processing cancelled. Your crop is still here.”, re-enabled Confirm and preserved the current crop. Confirming again added the manual crop as Card 2 while preserving Card 1 (final counts: 2 detected, 0 identified, 0 added, 2 left for review).
+- **Dev browser, 375×812:** synthetic touch PointerEvents moved a corner and updated the preview; handle hit area measured about 74 px; rotating showed `Rotation 90° right`; nudge changed the quad; Confirm appended a manual item while keeping the existing detected card.
+- **Limitation:** no physical iPhone/Android hardware was available; touch was verified with synthetic PointerEvents and desktop mouse at the iPhone viewport. Cancelling stops the editor wait immediately and discards the result, but an already-started OCR worker call may finish in the background. No auto-add of verified manual crops was added; manual cards stay in the batch for review/add like other cards.
+
+### Phase 10 verification
+
+- TypeScript (`npx tsc --noEmit -p tsconfig.app.json`): pass.
+- Lint (`npm run lint`): pass.
+- Tests (`npm test -- --run`): 241 passed in 24 files (new `src/tests/cardKind.test.ts`, 7 tests for card-back features, manual crop geometry/detection and bulk card-back/manual-index handling).
+- Production build (`npm run build`): pass, normal large-chunk warning only.
+- Preview deployment only; Production was not deployed. Preview URL: `https://gradevision-3o7zbz-preview.freebuff.site`.

@@ -38,7 +38,9 @@ export interface DetectedCard {
   fillRatio: number;
   areaFraction: number;
   detectionScore: number;
-  source: 'foreground' | 'hough-split' | 'fallback';
+  source: 'foreground' | 'hough-split' | 'fallback' | 'manual';
+  /** Rotation applied after perspective correction (manual crop editor). */
+  rotation?: 0 | 90 | 180 | 270;
   /** True when a side was inferred/hidden, so only part of the card is visible. */
   partial?: boolean;
 }

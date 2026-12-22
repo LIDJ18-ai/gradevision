@@ -43,6 +43,11 @@ export function bulkCardDisposition(status: MultiScanCard['status']): BulkCardDi
   return 'review';
 }
 
+/** Index for the next manual crop; never reuses an existing detected index. */
+export function nextManualBatchIndex(items: Array<Pick<BulkBatchItem, 'index'>>): number {
+  return items.reduce((highest, item) => Math.max(highest, item.index), -1) + 1;
+}
+
 /** Best automatic candidate, or null when the card must not be auto-added. */
 export function bulkAutoCandidate(card: MultiScanCard): IdentifiedCard | null {
   if (bulkCardDisposition(card.status) !== 'verified') return null;
@@ -82,6 +87,9 @@ export function summarizeBulkBatch(items: BulkBatchItem[]): BulkBatchCounts {
 /** A failed card never cancels the other cards in the batch. */
 export function bulkCardErrorText(card: Pick<MultiScanCard, 'ocrError' | 'warnings' | 'status' | 'conflicts'>): string | null {
   if (card.ocrError) return `This card could not be read: ${card.ocrError}`;
+  if (card.status === 'card-back') {
+    return card.warnings[0] ?? 'This is a card back. It is not sent to front-face identification, and no card is guessed.';
+  }
   if (card.status === 'unidentified') {
     return card.warnings[0] ?? 'No reliable printing was found for this card.';
   }

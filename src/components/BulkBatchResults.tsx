@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, Check, CheckCircle2, ImagePlus, Loader2, Search, Trash2, Undo2 } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, ImagePlus, Loader2, Pencil, Search, Trash2, Undo2 } from 'lucide-react';
 import type { IdentifiedCard, LanguageCode, MultiScanResult } from '@/types';
 import { LANGUAGES, languageLabel } from '@/data/languages';
 import { cardNumberLabel } from '@/lib/format';
@@ -39,6 +39,8 @@ function BulkBatchCard({ item, defaultLanguage, onAdd, onDismiss, onRemoveAdded 
   const [results, setResults] = useState<IdentifiedCard[]>([]);
   const errorLine = bulkCardErrorText(card);
   const added = item.state === 'added';
+  const isCardBack = card.status === 'card-back' || card.cardKind === 'back';
+  const isManual = card.detectionSource === 'manual';
 
   const runSearch = async () => {
     if (!query.trim() && !number.trim()) {
@@ -58,7 +60,11 @@ function BulkBatchCard({ item, defaultLanguage, onAdd, onDismiss, onRemoveAdded 
     }
   };
 
-  const statusChip = added ? (
+  const statusChip = isCardBack ? (
+    <span className="chip border-sky-400/50 bg-sky-400/10 text-sky-100" data-testid={`bulk-card-status-${item.id}`}>
+      <AlertTriangle size={12} /> Card back · not identified
+    </span>
+  ) : added ? (
     item.uncertain ? (
       <span className="chip border-amber-400/50 bg-amber-400/10 text-amber-200" data-testid={`bulk-card-status-${item.id}`}>
         <AlertTriangle size={12} /> Added · Uncertain
@@ -104,10 +110,15 @@ function BulkBatchCard({ item, defaultLanguage, onAdd, onDismiss, onRemoveAdded 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="eyebrow text-ink-400">Card {item.index + 1}</span>
+            {isManual && (
+              <span className="chip border-accent-500/40 bg-accent-500/10 text-accent-100" data-testid={`bulk-card-manual-${item.id}`}>
+                Manual crop
+              </span>
+            )}
             {statusChip}
           </div>
           <h3 className="mt-1 text-base font-bold text-white" data-testid={`bulk-card-name-${item.id}`}>
-            {suggested ? suggested.name : 'Card not identified'}
+            {isCardBack ? 'Card back' : suggested ? suggested.name : 'Card not identified'}
           </h3>
           {suggested && (
             <p className="mt-0.5 text-xs text-ink-300" data-testid={`bulk-card-meta-${item.id}`}>
@@ -125,7 +136,7 @@ function BulkBatchCard({ item, defaultLanguage, onAdd, onDismiss, onRemoveAdded 
             </p>
           )}
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            {!added && disposition === 'verified' && suggested && (
+            {!isCardBack && !added && disposition === 'verified' && suggested && (
               <button
                 type="button"
                 className="btn-primary h-10 px-3 text-xs"
@@ -135,7 +146,7 @@ function BulkBatchCard({ item, defaultLanguage, onAdd, onDismiss, onRemoveAdded 
                 <Check size={14} /> Add verified {suggested.name}
               </button>
             )}
-            {!added && disposition === 'uncertain' && suggested && (
+            {!isCardBack && !added && disposition === 'uncertain' && suggested && (
               <button
                 type="button"
                 className="btn-primary h-10 px-3 text-xs"
@@ -167,7 +178,7 @@ function BulkBatchCard({ item, defaultLanguage, onAdd, onDismiss, onRemoveAdded 
             )}
           </div>
 
-          {!added && card.candidates.length > 0 && (
+          {!isCardBack && !added && card.candidates.length > 0 && (
             <div className="mt-2.5">
               <p className="text-[11px] font-semibold text-ink-300">Accept a suggested printing</p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -187,7 +198,7 @@ function BulkBatchCard({ item, defaultLanguage, onAdd, onDismiss, onRemoveAdded 
             </div>
           )}
 
-          {!added && (
+          {!isCardBack && !added && (
             <details className="mt-2.5 border-t border-ink-800 pt-2">
               <summary className="cursor-pointer text-xs font-semibold text-ink-300">Correct this card</summary>
               <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_6rem_8rem_auto]">
@@ -273,6 +284,7 @@ export default function BulkBatchResults({
   onAddAllVerified,
   onRetake,
   onOpenCards,
+  onOpenManualCrop,
 }: {
   photo: { dataUrl: string; width: number; height: number };
   result: MultiScanResult | null;
@@ -288,6 +300,7 @@ export default function BulkBatchResults({
   onAddAllVerified: () => void;
   onRetake: () => void;
   onOpenCards: () => void;
+  onOpenManualCrop: () => void;
 }) {
   const counts = summarizeBulkBatch(items);
   const pendingVerified = items.filter(
@@ -307,6 +320,9 @@ export default function BulkBatchResults({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-primary h-11 px-3 text-xs" onClick={onOpenManualCrop} data-testid="bulk-open-manual-crop">
+              <Pencil size={14} /> Crop missing card
+            </button>
             <button type="button" className="btn-secondary h-11 px-3 text-xs" onClick={onRetake} data-testid="bulk-batch-retake">
               <ImagePlus size={14} /> Another photo
             </button>
@@ -396,9 +412,12 @@ export default function BulkBatchResults({
       </section>
 
       {!busy && result && result.cards.length === 0 && (
-        <p className="panel mt-3 px-4 py-3 text-sm text-ink-300" data-testid="bulk-batch-empty">
-          No card shapes were found in this photo. Try a plain background with the card edges fully visible, or use one card per photo.
-        </p>
+        <div className="panel mt-3 px-4 py-3 text-sm text-ink-300" data-testid="bulk-batch-empty">
+          <p>No card shapes were found in this photo. Try a plain background with the card edges fully visible, use one card per photo, or crop a card manually.</p>
+          <button type="button" className="btn-primary mt-3 h-11 px-4 text-xs" onClick={onOpenManualCrop} data-testid="bulk-open-manual-crop-empty">
+            <Pencil size={14} /> Crop a card manually
+          </button>
+        </div>
       )}
 
       {!busy && visible.length > 0 && (

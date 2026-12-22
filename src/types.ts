@@ -294,7 +294,10 @@ export type MultiScanStatus =
   | 'needs-review'
   | 'confirmed'
   | 'unidentified'
+  | 'card-back'
   | 'error';
+
+export type CardKind = 'face' | 'back' | 'unknown';
 
 export interface MultiScanPassLog {
   detection: string[];
@@ -317,7 +320,9 @@ export interface MultiScanCard {
   heightPx: number;
   areaFraction: number;
   detectionScore: number;
-  detectionSource: 'foreground' | 'hough-split' | 'fallback';
+  detectionSource: 'foreground' | 'hough-split' | 'fallback' | 'manual';
+  /** Face, card back, or unknown card-like object. */
+  cardKind?: CardKind;
   /** True when only part of the card is visible and a side was inferred. */
   partial?: boolean;
   /** Perspective-corrected, upright crop used for display, OCR and Bulk Scan. */

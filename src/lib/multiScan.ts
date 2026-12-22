@@ -15,6 +15,8 @@ import { identifyCardFromReading, prefilterCardVisual, type VisualPrefilter } fr
 import { readCardText, type CardTextReading } from '@/lib/cardReader';
 import { enrichCardsWithCardmarket } from '@/lib/cardmarketEnrich';
 import { profileForNumberSide } from '@/lib/cardLayout';
+import { classifyCardKindFromCanvas } from '@/lib/cardKind';
+import { manualCropToDetection, rotateCanvasBy, type CropRotation, type ManualQuad } from '@/lib/manualCrop';
 
 export interface VerificationOutcome {
   status: 'verified' | 'uncertain' | 'needs-review' | 'unidentified';
@@ -264,20 +266,27 @@ async function analyzeDetectedCard(
   emit(0.08, 'enhance', `Card ${cardIndex + 1}: correcting perspective and rotation…`);
   throwIfAborted(signal);
   const enhanceStart = performance.now();
-  const cropCanvas = warpCardToCanvas(source, detection.corners, 900);
+  const rotation: CropRotation = detection.rotation ?? 0;
+  const cropCanvas = rotateCanvasBy(warpCardToCanvas(source, detection.corners, 900), rotation);
   // The collector-number reader needs more pixels than the display crop:
   // tiny vintage fractions are about 10 px tall in a 900 px warp.
-  const numberCanvas = warpCardToCanvas(source, detection.corners, 1400);
+  const numberCanvas = rotateCanvasBy(warpCardToCanvas(source, detection.corners, 1400), rotation);
   const cropDataUrl = cropCanvas.toDataURL('image/jpeg', 0.93);
-  const expandedWarp = warpCardToCanvas(
-    source,
-    expandCornersForVisual(detection.corners, 1.15, source.width, source.height),
-    900
+  const expandedWarp = rotateCanvasBy(
+    warpCardToCanvas(
+      source,
+      expandCornersForVisual(detection.corners, 1.15, source.width, source.height),
+      900
+    ),
+    rotation
   );
-  const visualCrop = warpCardToCanvas(
-    source,
-    expandCornersForVisual(detection.corners, 1.25, source.width, source.height),
-    600
+  const visualCrop = rotateCanvasBy(
+    warpCardToCanvas(
+      source,
+      expandCornersForVisual(detection.corners, 1.25, source.width, source.height),
+      600
+    ),
+    rotation
   );
   const finishHint = finishHintForCard(cropCanvas);
   const enhanceMs = performance.now() - enhanceStart;
@@ -291,6 +300,53 @@ async function analyzeDetectedCard(
     )
   );
   throwIfAborted(signal);
+
+  // Card back: do not send it to front-face OCR or catalogue matching. A back
+  // must never produce a guessed Pokémon card.
+  const imageKind = classifyCardKindFromCanvas(cropCanvas);
+  if (imageKind === 'back') {
+    passLog.detection.push(logLine(cardIndex, 'Card back classification: blue back with warm logo field detected.'));
+    passLog.enhancement.push(logLine(cardIndex, 'Card back is not sent to front-face identification.'));
+    emit(1, 'verify', `Card ${cardIndex + 1}: card back detected. No card guessed.`);
+    return {
+      id: detection.id,
+      index: cardIndex,
+      corners: detection.corners,
+      box: detection.box,
+      center: detection.center,
+      angleDeg: detection.angleDeg,
+      widthPx: detection.widthPx,
+      heightPx: detection.heightPx,
+      areaFraction: detection.areaFraction,
+      detectionScore: detection.detectionScore,
+      detectionSource: detection.source,
+      cardKind: 'back',
+      partial: detection.partial,
+      cropDataUrl,
+      passLog,
+      status: 'card-back',
+      reading: null,
+      parse: null,
+      candidates: [],
+      selectedKey: null,
+      autoKey: null,
+      confidence: null,
+      warnings: [
+        'This is the back of a Pokémon card. It is not sent to front-face identification, and no card is guessed.',
+      ],
+      conflicts: [],
+      ocrError: null,
+      finishHint: null,
+      processingMs: Math.round(performance.now() - startedAt),
+      passTimingsMs: {
+        detect: 0,
+        enhance: Math.round(enhanceMs),
+        ocr: 0,
+        catalogue: 0,
+        verify: 0,
+      },
+    };
+  }
 
   // Reading-first stages: name and collector number are read before matching.
   // Artwork retrieval starts in parallel only as a later verification signal.
@@ -419,6 +475,7 @@ async function analyzeDetectedCard(
       areaFraction: detection.areaFraction,
       detectionScore: detection.detectionScore,
       detectionSource: detection.source,
+      cardKind: 'unknown',
       partial: detection.partial,
       cropDataUrl,
       passLog,
@@ -588,6 +645,7 @@ async function analyzeDetectedCard(
     areaFraction: detection.areaFraction,
     detectionScore: detection.detectionScore,
     detectionSource: detection.source,
+    cardKind: 'face',
     partial: detection.partial,
     cropDataUrl,
     passLog,
@@ -612,6 +670,42 @@ async function analyzeDetectedCard(
       verify: Math.round(verifyMs),
     },
   };
+}
+
+/** Run one user-drawn crop through the normal OCR and identification pipeline. */
+export async function analyzeManualCard(
+  source: HTMLCanvasElement,
+  quad: ManualQuad,
+  options: {
+    rotation?: CropRotation;
+    cardIndex?: number;
+    id?: string;
+    skipCardmarket?: boolean;
+    signal?: AbortSignal;
+    onProgress?: (fraction: number, stage: MultiScanProgress['stage'], message: string) => void;
+  } = {}
+): Promise<MultiScanCard> {
+  throwIfAborted(options.signal);
+  const cardIndex = options.cardIndex ?? 0;
+  const detection = manualCropToDetection(quad, {
+    id: options.id ?? `manual-${Date.now()}`,
+    rotation: options.rotation ?? 0,
+    imageWidth: source.width,
+    imageHeight: source.height,
+    index: cardIndex,
+  });
+  const emit = options.onProgress ?? (() => {});
+  emit(0.05, 'detect', `Card ${cardIndex + 1}: manual crop ready. Correcting perspective and rotation…`);
+  return analyzeDetectedCard(
+    source,
+    detection,
+    cardIndex,
+    1,
+    new Map(),
+    emit,
+    options.skipCardmarket ?? false,
+    options.signal
+  );
 }
 
 function newMultiScanId(): string {
