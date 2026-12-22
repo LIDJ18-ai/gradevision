@@ -106,11 +106,33 @@ const CAMERA_ATTEMPTS: MediaStreamConstraints[] = [
     audio: false,
     video: { facingMode: { ideal: 'environment' } },
   },
-  {
-    audio: false,
-    video: true,
-  },
 ];
+
+/** What the browser reports about the selected camera track. */
+export interface CameraTrackSummary {
+  facingMode: string;
+  label: string;
+  frontFacing: boolean;
+}
+
+export function describeCameraTrack(stream: MediaStream | null | undefined): CameraTrackSummary {
+  const track = stream?.getVideoTracks?.()[0];
+  const settings = (track?.getSettings?.() ?? {}) as Record<string, unknown>;
+  const facingMode = typeof settings.facingMode === 'string' ? settings.facingMode : 'unknown';
+  const label = track?.label ?? '';
+  const frontFacing = facingMode === 'user' || /front|facetime|face time/i.test(label);
+  return { facingMode, label, frontFacing };
+}
+
+/**
+ * Warn when the browser gave a front camera. We never silently pretend it is
+ * the rear camera; the user can see the warning and decide what to do.
+ */
+export function cameraSelectionNotice(stream: MediaStream | null | undefined): string | null {
+  const info = describeCameraTrack(stream);
+  if (!info.frontFacing) return null;
+  return 'The front camera is in use because no rear camera was found. Turn the phone around to show the card, or use a browser with rear-camera access.';
+}
 
 function errorName(error: unknown): string {
   if (error instanceof DOMException) return error.name;
@@ -196,9 +218,14 @@ async function tryRearCameraUpgrade(current: MediaStream): Promise<MediaStream> 
 
 export function getLiveCameraStream(): MediaStream | null {
   if (!activeStream) return null;
-  const live = activeStream.getVideoTracks().some((track) => track.readyState === 'live');
-  if (live) return activeStream;
+  const track = activeStream.getVideoTracks()[0];
+  // A muted track is not delivering frames. Treat it as dead so the caller
+  // stops it and opens a fresh stream instead of showing a frozen preview.
+  const usable = Boolean(track && track.readyState === 'live' && !track.muted);
+  if (usable) return activeStream;
+  const stale = activeStream;
   activeStream = null;
+  stopTracks(stale);
   return null;
 }
 

@@ -1575,3 +1575,265 @@ behind a green success state.
   iPhone screen.
 - Physical Japanese card with a visible collector number to test exact Japanese
   printing identification end to end.
+
+## Phase 16 — final mobile hardening and real-device test readiness (2026-12-22)
+
+Baseline: Phase 15 commit `f53aebf`. No verification threshold was lowered;
+no ground-truth file was changed. All benchmark photos are the same Phase 14/15
+physical photos, measured through the same browser module API
+(`analyzeSinglePhoto`, `skipCardmarket: true`) on the same cloud VM. Desktop =
+desktop full profile. “Mobile compact” = desktop Chromium with the forced mobile
+compact profile (`?ocrProfile=mobile`); in this run the iPhone user-agent
+override did not take effect, so these are compact-profile timings only and
+**do not imply iOS Safari behaviour**. **No physical iPhone or real-device
+camera was tested.**
+
+### Root causes found
+
+1. **Camera selection and stale camera state** — the old constraint fallback
+   list ended with `video: true`, which could silently land on the front camera,
+   and there was no UI warning when that happened. `getLiveCameraStream` also
+   accepted a muted (non-delivering) track as usable. On tab return, a dead or
+   muted track could leave a frozen preview with no clear recovery path.
+2. **Safari playback and interruption gaps** — the continuous scanner did not
+   have a tap-to-play overlay for rejected autoplay, did not handle `pageshow`,
+   muted/unmuted track events or a track ending while idle, and did not surface
+   a camera notice. The one-photo scanner had no visibility resume check.
+3. **Diagnostics gaps** — the summary did not show the selected camera/facing
+   mode, browser profile, whether the last result was discarded as stale, or a
+   model-cache indicator. Some raw technical errors could reach the user, and
+   several camera/diagnostics controls were smaller than 44 px. The sticky
+   header did not pad for the top safe area, and there were no coarse-pointer
+   touch-target rules or `100dvh` fallback.
+4. **Model cache visibility** — model archive downloads happen inside the OCR
+   worker. Desktop Chromium does not expose those worker resource-timing entries
+   to the main thread, so the model-cache value is `null` when the browser does
+   not report it. Diagnostics now shows this explicitly instead of guessing.
+5. **`px-9661256` missed middle card** — debug detection over 16 Q2 candidates
+   found the middle overexposed face has an invalid foreground blob (fill 0.40)
+   and no clean isolated quad. The only large nearby candidate is a merged
+   envelope overlapping the front Charizard and is correctly replaced in
+   dedupe. Changing the detection gate to keep it would add false or duplicate
+   crops, so no threshold or detection code was changed.
+6. **Japanese evidence** — no new physical Japanese card with a visible collector
+   number was available. The existing partial title still cannot separate the
+   tied `ja:PMCG4-015` / `ja:PMCG4-017` printings, so Japanese normalisation,
+   tie handling and verification thresholds were left unchanged.
+
+### Exact files changed
+
+- `src/lib/camera.ts` — removed the silent `video: true` fallback;
+  `describeCameraTrack` and `cameraSelectionNotice`; live/muted track handling
+  in `getLiveCameraStream`.
+- `src/lib/diagnosticText.ts` (new) — pure `plainScanError`,
+  `browserProfileLabel`, `modelCacheFromEntries`.
+- `src/lib/paddleOcr.ts` — `modelLoadedFromCache: boolean | null`,
+  `refreshPaddleModelCacheStatus`, `detectModelCache`.
+- `src/components/ScannerDiagnostics.tsx` — summary rows for camera status and
+  selected camera, browser/device profile, OCR worker, model, model cache, last
+  scan duration, plain-language last error, identified cards, review count and
+  stale-discard status; stored local data row; 44 px buttons.
+- `src/pages/FairScanPage.tsx` — camera notice banner, tap-to-start preview
+  overlay, muted/unmuted and track-ended handling, visibility/pageshow restart
+  and recovery, clearer status dot text, stale-discard timestamp, 44 px actions.
+- `src/pages/ScanPage.tsx` — camera selection notice, visibility/pageshow
+  live-track check with recovery message, 44 px camera actions.
+- `src/index.css` — header top safe-area padding, `100dvh`, text-size-adjust,
+  `touch-action: manipulation`, and coarse-pointer 44 px target rules.
+- `src/tests/phase16.test.ts` (new, 5 tests) — camera notices, model-cache
+  parsing, plain error text, browser profile labels, 15-second duplicate hold
+  and rapid card-change rules.
+- `OCR_BENCHMARK.md` — this Phase 16 section.
+
+No changes: all OCR/verification thresholds, Japanese candidate/tie rules,
+multi-card detector, ground-truth JSON, existing features and user workflows.
+
+### Improvements made
+
+- **iPhone Safari readiness (code audit + desktop simulation):** rear camera is
+  requested first; there is no silent `video:true` fallback; if only a front
+  camera is available the UI now states that clearly in the scanner and in
+  Diagnostics. A muted or non-live track is stopped and reopened. The continuous
+  scanner rechecks the track on `visibilitychange` / `pageshow`, restarts it
+  when dead, shows “Camera interrupted · waiting to resume” on `mute`, recovers
+  on `unmute`, stops with a clear error and Start camera button when the track
+  ends, and offers “Tap to start the camera preview” when autoplay is rejected.
+  The one-photo scanner verifies the track on return and explains how to recover.
+  Safe-area top/bottom/left/right, `100dvh`, text scaling and 44 px touch
+  targets are covered in CSS.
+- **Diagnostics:** shows `Live · Back camera` / `Front camera` / `facing
+  unknown`, browser profile (for example `iPhone · iOS 18.2 · Safari 18.2` on
+  real iOS), OCR profile/device, worker status, model status, model-cache value,
+  last scan duration and outcome, plain-language last error, successful
+  identifications, cards awaiting review, stale-discard Yes/No with time, and
+  local IndexedDB/local storage state. Raw errors are translated to normal-user
+  wording.
+- **Continuous scanning:** stale-result discard is recorded in Diagnostics;
+  duplicate/rapid-change rules are verified by unit and synthetic-camera tests.
+  No detection, retry or OCR policy was changed.
+
+### Phase 15 versus Phase 16 benchmark comparison (English)
+
+Single cards (same 6 photos):
+
+| Profile | Verified | Uncertain | Name | Number | Top-1 printing | Cold first scan P15 → P16 | Warm average P15 → P16 (P16 range) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Desktop full | 5/6 → **5/6** | 1/6 → **1/6** (Pikachu) | 6/6 | 5/6 | 6/6 | 8.18 s → 10.06 s | 4.52 s → **5.33 s** (3.53–7.55 s) |
+| Mobile compact | 5/6 → **5/6** | 1/6 → **1/6** (Pikachu) | 6/6 | 5/6 | 6/6 | 4.46 s → 7.64 s | 5.37 s → **5.66 s** (3.40–7.68 s) |
+
+All six top-1 printings and five of six collector numbers are unchanged. Pikachu
+`70/111` still stays uncertain. Phase 16 warm times are 0.3–0.8 s slower on
+these runs; no OCR code changed in Phase 16, so this is VM/run variance, not a
+speedup claim. Verified correctness remains 100% (no wrong printing added).
+
+Multi-card photos:
+
+| Photo | Cards detected P15 → P16 | Desktop P15 | Desktop P16 | Change | Mobile compact P15 | Mobile compact P16 | Change |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `px-8811594.jpg` | 2/2 → **2/2** | 14.65 s | **16.47 s** | +12.4% | 10.85 s | **9.36 s** | −13.8% |
+| `px-9661252.jpg` | 4/4 → **4/4** | 29.45 s | **31.25 s** | +6.1% | 25.24 s | **15.56 s** | −38.4% |
+| `px-9661254.jpg` | 4/4 → **4/4** | 26.00 s | **27.29 s** | +5.0% | 19.14 s | **14.32 s** | −25.2% |
+| `px-9661256.jpg` | 3/4 → **3/4** | 33.13 s | **34.45 s** | +4.0% | 18.04 s | **16.95 s** | −6.0% |
+| Four-photo average | 13/14 | 25.81 s | **27.36 s** | +6.0% | 18.32 s | **14.05 s** | −23.3% |
+| Four-photo median | — | 27.73 s | **29.27 s** | +5.6% | 18.59 s | **14.94 s** | −19.6% |
+
+Times vary between runs (Phase 15 already reported repeated `1252` desktop runs
+of 29.45–35.89 s). No OCR speed change was made in Phase 16; the mobile compact
+Timings were faster on this VM run while desktop was slightly slower. Treat
+these as same-VM comparisons only, not phone timings. Per-card OCR-stage
+timings recorded by the worker pool (they overlap across the desktop pool) were:
+desktop `1256` 17.70 / 25.48 / 32.39 s and mobile compact `1256` 8.85 / 9.54 /
+15.30 s; no retry policy was changed.
+
+### English and Japanese results separately
+
+- **English:** Verified 5/6 singles and all confirmed multi-card ground truth
+  preserved: `881` right `en:sma-SV49` `SV49/SV94` verified, `1254` front
+  `en:base4-4` `4/130` verified (mobile compact read `41130` with alternative
+  `4`, still verified), `1252` front top-1 `en:base4-4` in Needs Review. No
+  incorrect English printing was verified or auto-added on either profile.
+- **Japanese:** Exact verified **0/2**; Japanese auto-added **0/2**; wrong
+  English substituted **0**. `px-9661252` surfaces the tied
+  `ja:PMCG4-015 わるいリザード` / `ja:PMCG4-017 わるいリザードン` in Needs Review
+  on both desktop and mobile compact, with no collector number read.
+  `px-9661256` Japanese face remains `unidentified`. No Japanese normalization or
+  title-matching rule was changed because no new physical evidence was found.
+
+### Multi-card detection and false detections
+
+- Desktop and mobile compact both detected **13/14 true faces**, **0 false
+  detections**, **0 duplicate crops**, with the same single miss (`1256` middle)
+  as Phase 15. The table-fragment false crop on `1254` and hand/wrist crop on
+  `934` stay removed.
+- Status counts across the 13 detected faces in this Phase 16 run were
+  **verified 2, Needs Review 4, unidentified 7** (Phase 15 was 2 / 5 / 6). One
+  wrong-top ambiguous crop in `1256` came back `unidentified` instead of
+  `needs-review`; it was not added in either phase, so automatic-add safety is
+  unchanged.
+- The `1256` middle-card investigation (above) found no safe threshold change;
+  the detector is intentionally unchanged to avoid false or duplicate crops.
+
+### Continuous scanning — synthetic camera simulation (NOT a physical iPhone)
+
+Headless Chromium with a fake canvas video stream (1200×1800, 12 fps, real card
+photos drawn into the frame). Same desktop profile and dev build.
+
+- **15-second hold:** `real-blastoise-dark.jpg` was added as verified Blastoise,
+  Base Set 2 `2/130` in 11.63 s (first scan after fresh page load). Kept in view
+  for 15 s: still **1 entry**, 0 review, status “Identified Blastoise”, camera
+  live, no duplicate.
+- **Card change during OCR:** `real-charizard-binder.jpg` reached “Detecting card
+  and identifying…” 1.30 s after presentation; `real-mewtwo-figurine.jpg`
+  replaced it 0.22 s later. The Charizard result was discarded as stale
+  (Diagnostics: “Yes · last at …”), and Mewtwo was added as verified Base Set 2
+  `10/130` in 8.56 s after the swap. Entries were Blastoise + Mewtwo only;
+  Charizard was not added under Mewtwo, review stayed 0, camera stayed live.
+- **Several rapid changes:** three photos presented 350 ms apart (Charizard
+  binder → Mewtwo figurine → Blastoise case); only the final card was added as
+  verified Base Set 2 `2/130` after 17.67 s on a fresh page, with 1 entry,
+  0 review, stale discard Yes, worker Ready, last error None.
+- **Interruptions:** synthetic track `mute` → status “Camera interrupted.
+  Waiting for the camera to resume.” with detail “The camera stays open…”, then
+  `unmute` → “Detecting card…” live. `document.hidden` true→false +
+  `visibilitychange` resumed to “Detecting card…” live. Track `ended` → camera
+  panel “Camera not available / Camera stopped. Check camera permission or close
+  other camera apps, then start it again.” with Start camera button; clicking
+  Start camera reopened a fresh stream and reached live detecting again.
+- **Camera selection:** a fake stream labelled “Front Camera” with facingMode
+  `user` showed the banner “The front camera is in use because no rear camera
+  was found. Turn the phone around to show the card, or use a browser with
+  rear-camera access.” and Diagnostics showed “Front camera · Front Camera” plus
+  the same notice. It did not pretend to be the rear camera.
+- **Diagnostics in simulation:** camera “Live · Camera facing unknown” (fake
+  stream has no facing setting), browser “macOS · Chrome 158.0.0.0”, profile
+  “Desktop full · model small · desktop device”, worker “Ready (Web Worker)”,
+  model “PP-OCRv6 small (about 31 MB on first use) loaded”, model cache “Not
+  reported by this browser”, last scan “12.96 s · needs review … (camera)”, last
+  error “None”, identified “2 cards in this session”, review “1 waiting in
+  review”, stale “Yes · last at …”.
+- Pause/resume behavior was simulated by events on the fake track. Real camera
+  hardware interruption, real iOS backgrounding and live OCR engine failure
+  injection were not run in a browser.
+
+### iPhone Safari compatibility findings (audit + simulation, no physical iPhone)
+
+- Requesting `facingMode: { ideal: 'environment' }` with high ideal resolution and
+  continuous autofocus/exposure when the device exposes them is preserved. iOS
+  may still return a front camera when no rear camera is available; this is now
+  disclosed instead of silent, and a front-camera track is reported in
+  Diagnostics.
+- `muted`, `playsInline` and `autoPlay` are set on the preview video; a rejected
+  `play()` now shows a tap-to-start overlay. Track-end, mute/unmute,
+  visibilitychange and pageshow recovery are implemented and covered by
+  synthetic tests. Camera permission and unsupported-browser errors remain
+  user-facing plain text.
+- IndexedDB / local-storage session recovery and Diagnostics local-data status
+  are implemented and unit-tested; reload recovery was not run on a real iPhone.
+- Model-cache detection is a best-effort resource-timing heuristic. In desktop
+  Chromium worker-loaded model archives are not exposed, so the screen honestly
+  says “Not reported by this browser”; the function can report `loaded from
+  cache` when the browser exposes entries (for example a main-thread fallback).
+- Safe-area padding, `100dvh`, text-size adjustment, tap-highlight removal and
+  coarse-pointer 44 px targets were added. Layout/scroll behaviour on a real
+  iPhone screen was not visually verified.
+
+### Bulk Scan UI check
+
+Uploaded `px-9661254.jpg` in desktop Chromium after creating a new Bulk session.
+UI reported **4 cards detected · 2 identified · 1 added · 3 left for review**,
+chips `All cards (4)`, `Review uncertain cards together (3)`, `Verified (1)`,
+showed “Printing confirmed” and “Printing not confirmed” states and
+`Added · Verified`, and “Open uncertain card” opened the correction controls
+ with visible card-name and number search fields. No existing Bulk workflow was
+removed.
+
+### Test and build results
+
+- `npx tsc --noEmit -p tsconfig.app.json`: **passed**.
+- `npm run lint`: **passed**.
+- `npm test -- --run`: **281 passed / 281 tests, 29 files** (includes 5 new
+  Phase 16 tests; all previous 276 tests preserved).
+- `npm run build`: **passed** (normal large-chunk warnings only).
+- Synthetic continuous-camera, front-camera notice, Diagnostics and Bulk Scan
+  checks: **passed** as detailed above.
+- Failed tests: **none** in the final run.
+- Not tested: physical iPhone/iOS Safari, real rear camera hardware, real-device
+  permissions/autofocus/exposure, real background app switch, live OCR engine
+  failure injection, real iPhone first-load model caching/memory, and a physical
+  Japanese card with a visible collector number.
+
+### Tests still requiring a physical iPhone
+
+- Real iOS Safari camera permission prompt (allow, deny, revoke) and rear-camera
+  selection with a real multi-camera device; confirm the front-camera banner
+  appears only when iOS really falls back to the front camera.
+- Real video playback/autoplay, `playsInline` behaviour, resolution, focus,
+  exposure and thermal throttling during continuous scanning.
+- Real app background/foreground switches, incoming calls, Camera Control /
+  other app camera takeover, and muted/ended track recovery.
+- Real iPhone first-load worker/model downloading, HTTP/IndexedDB cache state,
+  reload recovery, memory use and cleanup with the compact model.
+- Safe-area layout, scrolling and 44 px touch targets on a real notched iPhone,
+  including the tap-to-start preview overlay and Diagnostics screen.
+- Physical Japanese card with a visible collector number to verify exact
+  Japanese printing end to end; physical multi-card photo set on a real iPhone.

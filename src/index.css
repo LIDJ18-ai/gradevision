@@ -12,6 +12,12 @@
 
   html {
     color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  header {
+    /* Keep the sticky header below the iPhone status bar in standalone mode. */
+    padding-top: env(safe-area-inset-top);
   }
 
   body {
@@ -25,6 +31,7 @@
       radial-gradient(ellipse 40% 30% at 100% 100%, rgba(52, 212, 107, 0.03), transparent);
     background-attachment: fixed;
     min-height: 100vh;
+    min-height: 100dvh;
   }
 
   ::selection {
@@ -36,6 +43,29 @@
   input,
   select {
     -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  a,
+  summary {
+    touch-action: manipulation;
+  }
+
+  /* Real touch screens get 44px targets even where a compact desktop class
+     or a dense list sets a smaller fixed height. */
+  @media (pointer: coarse) {
+    button,
+    [role='button'],
+    .btn-primary,
+    .btn-secondary,
+    summary {
+      min-height: 44px;
+    }
+
+    input:not([type='checkbox']):not([type='radio']),
+    select {
+      min-height: 44px;
+    }
   }
 
   button:focus-visible,

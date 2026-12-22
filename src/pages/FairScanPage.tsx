@@ -31,6 +31,7 @@ import { cardNumberLabel, formatEur } from '@/lib/format';
 import { captureVideoCanvas, fileToPhoto } from '@/lib/image';
 import {
   cameraErrorMessage,
+  cameraSelectionNotice,
   cameraSupportError,
   getLiveCameraStream,
   openCameraStream,
@@ -758,6 +759,9 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
   const [cameraReady, setCameraReady] = useState(false);
   const [paused, setPaused] = useState(true);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [cameraNotice, setCameraNotice] = useState<string | null>(null);
+  const [videoNeedsTap, setVideoNeedsTap] = useState(false);
+  const [trackMuted, setTrackMuted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [uploadBusy, setUploadBusy] = useState(false);
   const [busyLanguage, setBusyLanguage] = useState(false);
@@ -805,6 +809,7 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
     lastDuplicateSkipName: null as string | null,
     frameSkipCount: 0,
     lastFrameSkipAt: null as string | null,
+    lastStaleDiscardAt: null as string | null,
     lastScanError: null as string | null,
   });
   const priceTokenRef = useRef<Map<string, number>>(new Map());
@@ -833,43 +838,21 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
     };
   }, []);
 
-  // Mobile browsers suspend or stop camera tracks when the tab goes to the
-  // background. Cancel any in-flight scan; on return, keep using the same
-  // live stream (no permission prompt and no new start request).
-  useEffect(() => {
-    const onVisibility = () => {
-      if (document.hidden) {
-        scanGenerationRef.current += 1;
-        lastFrameSignatureRef.current = null;
-        return;
-      }
-      lastFrameSignatureRef.current = null;
-      if (cameraMode !== 'camera' || pausedRef.current) return;
-      const stream = streamRef.current ?? getLiveCameraStream();
-      const live = stream?.getVideoTracks().some((track) => track.readyState === 'live') ?? false;
-      if (!live) return;
-      const video = videoRef.current;
-      if (video) {
-        if (video.srcObject !== stream) video.srcObject = stream;
-        void video.play().catch(() => {
-          // The existing stream stays ready; the loop retries when frames arrive.
-        });
-      }
-      setStatus({ kind: 'detecting', message: 'Detecting card. Hold one card inside the frame.' });
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, [cameraMode]);
-
   useEffect(
     () =>
       subscribeCamera(() => {
         if (!mountedRef.current) return;
+        scanGenerationRef.current += 1;
+        lastFrameSignatureRef.current = null;
         streamRef.current = null;
+        stopCameraStream();
         setCameraReady(false);
+        setVideoNeedsTap(false);
+        setTrackMuted(false);
         setCameraMode('error');
         setPaused(true);
         setCameraError('The camera stopped. Check camera permission or close other camera apps, then start it again.');
+        setStatus({ kind: 'error', message: 'Camera stopped. Start it again to continue scanning.' });
       }),
     []
   );
@@ -889,9 +872,11 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
         cameraReady,
         paused,
         cameraError,
+        cameraNotice,
         videoWidth: video?.videoWidth ?? 0,
         videoHeight: video?.videoHeight ?? 0,
         trackState: track?.readyState ?? 'no track',
+        trackMuted: track?.muted ?? false,
         facingMode: typeof settings.facingMode === 'string' ? settings.facingMode : 'unknown',
         trackLabel: track?.label || '',
         stageKind: status.kind,
@@ -906,7 +891,7 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
     update();
     const timer = window.setInterval(update, 500);
     return () => window.clearInterval(timer);
-  }, [showDiagnostics, cameraMode, cameraReady, paused, cameraError, status, session]);
+  }, [showDiagnostics, cameraMode, cameraReady, paused, cameraError, cameraNotice, status, session]);
 
   const syncFinishedBulk = useCallback(async () => {
     const current = sessionRef.current;
@@ -1040,6 +1025,7 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
             const liveSignature = frameSignature(video);
             if (isStaleCameraResult(scanSignature, liveSignature)) {
               lastFrameSignatureRef.current = null;
+              diagRef.current.lastStaleDiscardAt = new Date().toISOString();
               recordScan('stale frame discarded');
               setStatus({ kind: 'detecting', message: 'Detecting card. Hold the new card inside the frame.' });
               return;
@@ -1150,6 +1136,9 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
   const startCamera = useCallback(async () => {
     setError(null);
     setCameraError(null);
+    setCameraNotice(null);
+    setVideoNeedsTap(false);
+    setTrackMuted(false);
     const supportError = cameraSupportError();
     if (supportError) {
       setCameraMode('idle');
@@ -1171,6 +1160,7 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
       const stream = live ?? (await openCameraStream());
       if (!mountedRef.current) return;
       streamRef.current = stream;
+      setCameraNotice(cameraSelectionNotice(stream));
       setCameraMode('camera');
       if (sessionRef.current.finishedAt) {
         const next = { ...sessionRef.current, finishedAt: null, paused: false };
@@ -1183,12 +1173,60 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
       if (!mountedRef.current) return;
       stopCameraStream();
       streamRef.current = null;
+      setCameraNotice(null);
+      setVideoNeedsTap(false);
+      setTrackMuted(false);
       setCameraMode('error');
       setPaused(true);
       setCameraError(cameraErrorMessage(cameraStartError));
       setStatus({ kind: 'error', message: 'Camera not available. Upload a photo or start the camera again.' });
     }
   }, [commit]);
+
+  // Mobile browsers suspend, mute or stop camera tracks when the tab goes to
+  // the background. Cancel any in-flight scan while hidden. On return, reuse
+  // a healthy stream; if the track is dead or muted, open a fresh stream or
+  // show a clear recovery state instead of a frozen preview.
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) {
+        scanGenerationRef.current += 1;
+        lastFrameSignatureRef.current = null;
+        return;
+      }
+      lastFrameSignatureRef.current = null;
+      if (cameraMode === 'error' && (cameraError ?? '').startsWith('The camera stopped')) {
+        void startCamera();
+        return;
+      }
+      if (cameraMode !== 'camera' || pausedRef.current) return;
+      const stream = streamRef.current ?? getLiveCameraStream();
+      const track = stream?.getVideoTracks()[0];
+      const usable = Boolean(stream && track && track.readyState === 'live' && !track.muted);
+      if (!usable) {
+        streamRef.current = null;
+        setCameraReady(false);
+        setVideoNeedsTap(false);
+        setTrackMuted(false);
+        void startCamera();
+        return;
+      }
+      setTrackMuted(false);
+      const video = videoRef.current;
+      if (video) {
+        if (video.srcObject !== stream) video.srcObject = stream;
+        const playResult = video.play();
+        if (playResult) playResult.catch(() => setVideoNeedsTap(true));
+      }
+      setStatus({ kind: 'detecting', message: 'Detecting card. Hold one card inside the frame.' });
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pageshow', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pageshow', onVisibility);
+    };
+  }, [cameraMode, cameraError, startCamera]);
 
   useEffect(() => {
     if (!autoStartCamera || autoStartedRef.current) return;
@@ -1204,23 +1242,57 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
     if (!video || !stream) return;
     video.muted = true;
     video.playsInline = true;
+    video.autoplay = true;
     video.setAttribute('playsinline', '');
     video.setAttribute('webkit-playsinline', '');
+    video.setAttribute('autoplay', '');
     video.srcObject = stream;
     const markReady = () => {
-      if (video.videoWidth > 0 && video.videoHeight > 0 && mountedRef.current) setCameraReady(true);
+      if (video.videoWidth > 0 && video.videoHeight > 0 && mountedRef.current) {
+        setCameraReady(true);
+        setVideoNeedsTap(false);
+      }
     };
     video.addEventListener('loadedmetadata', markReady);
+    video.addEventListener('loadeddata', markReady);
     video.addEventListener('playing', markReady);
     video.addEventListener('resize', markReady);
     markReady();
-    void video.play().catch(() => {
-      // Some browsers need a tap before playback; the camera is still open.
-    });
+    const playResult = video.play();
+    if (playResult) {
+      playResult.catch(() => {
+        // Safari can block autoplay outside a tap. Show a clear tap target
+        // instead of silently showing a frozen preview.
+        if (mountedRef.current && video.srcObject === stream) setVideoNeedsTap(true);
+      });
+    }
+    const track = stream.getVideoTracks()[0];
+    const onMute = () => {
+      if (!mountedRef.current) return;
+      setTrackMuted(true);
+      setStatus({
+        kind: 'detecting',
+        message: 'Camera interrupted. Waiting for the camera to resume.',
+        detail: 'The camera stays open. Return to this app, or tap Start camera if it does not resume.',
+      });
+    };
+    const onUnmute = () => {
+      if (!mountedRef.current) return;
+      setTrackMuted(false);
+      setVideoNeedsTap(false);
+      const retry = video.play();
+      if (retry) retry.catch(() => setVideoNeedsTap(true));
+      setStatus({ kind: 'detecting', message: 'Detecting card. Hold one card inside the frame.' });
+    };
+    track?.addEventListener('mute', onMute);
+    track?.addEventListener('unmute', onUnmute);
     return () => {
       video.removeEventListener('loadedmetadata', markReady);
+      video.removeEventListener('loadeddata', markReady);
       video.removeEventListener('playing', markReady);
       video.removeEventListener('resize', markReady);
+      track?.removeEventListener('mute', onMute);
+      track?.removeEventListener('unmute', onUnmute);
     };
   }, [cameraMode]);
 
@@ -1235,6 +1307,26 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
     const tick = async () => {
       if (cancelled) return;
       const video = videoRef.current;
+      const stream = streamRef.current ?? getLiveCameraStream();
+      const track = stream?.getVideoTracks()[0];
+      if (track && track.readyState !== 'live') {
+        scanGenerationRef.current += 1;
+        stopCameraStream();
+        streamRef.current = null;
+        setCameraReady(false);
+        setVideoNeedsTap(false);
+        setTrackMuted(false);
+        setCameraMode('error');
+        setPaused(true);
+        setCameraError('The camera stopped. Check camera permission or close other camera apps, then start it again.');
+        setStatus({ kind: 'error', message: 'Camera stopped. Start it again to continue scanning.' });
+        return;
+      }
+      if (track?.muted) {
+        setTrackMuted(true);
+        timer = window.setTimeout(() => void tick(), 500);
+        return;
+      }
       if (!video || !video.videoWidth) {
         timer = window.setTimeout(() => void tick(), 250);
         return;
@@ -1635,6 +1727,7 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
                   className="h-full w-full object-contain"
                   muted
                   playsInline
+                  autoPlay
                   data-testid="fair-video"
                 />
               ) : (
@@ -1657,6 +1750,26 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
                     Start camera
                   </button>
                 </div>
+              )}
+
+              {cameraMode === 'camera' && videoNeedsTap && (
+                <button
+                  type="button"
+                  className="absolute inset-x-4 top-1/2 mx-auto w-fit -translate-y-1/2 rounded-xl border border-accent-400/60 bg-ink-950/90 px-5 py-3 text-sm font-semibold text-white shadow-xl"
+                  onClick={() => {
+                    const video = videoRef.current;
+                    if (!video) return;
+                    const retry = video.play();
+                    if (retry) {
+                      retry
+                        .then(() => setVideoNeedsTap(false))
+                        .catch(() => setVideoNeedsTap(true));
+                    }
+                  }}
+                  data-testid="fair-video-tap-start"
+                >
+                  Tap to start the camera preview
+                </button>
               )}
 
               {cameraMode === 'camera' && (
@@ -1691,6 +1804,11 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
                 {status.detail}
               </p>
             )}
+            {cameraNotice && (
+              <p className="mt-2 rounded-lg border border-amber-400/35 bg-amber-400/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-100" role="status" data-testid="fair-camera-notice">
+                {cameraNotice}
+              </p>
+            )}
 
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
               {cameraMode === 'camera' && (
@@ -1712,8 +1830,14 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
               )}
               {cameraMode === 'camera' && (
                 <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-400">
-                  <span className={`h-2 w-2 rounded-full ${paused ? 'bg-amber-400' : 'bg-accent-400'}`} />
-                  {paused ? 'Paused · camera still on' : 'Camera live · scanning continuously'}
+                  <span className={`h-2 w-2 rounded-full ${paused || videoNeedsTap || trackMuted ? 'bg-amber-400' : 'bg-accent-400'}`} />
+                  {paused
+                    ? 'Paused · camera still on'
+                    : videoNeedsTap
+                      ? 'Camera preview needs a tap'
+                      : trackMuted
+                        ? 'Camera interrupted · waiting to resume'
+                        : 'Camera live · scanning continuously'}
                 </span>
               )}
             </div>
@@ -1750,13 +1874,13 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
                 </p>
               </div>
               <div className="flex flex-wrap gap-1.5">
-                <button type="button" className="btn-secondary h-9 px-3 text-xs" onClick={() => uploadRef.current?.click()}>
+                <button type="button" className="btn-secondary min-h-[44px] px-3 text-xs" onClick={() => uploadRef.current?.click()}>
                   <Upload size={14} />
                   Photo
                 </button>
                 <button
                   type="button"
-                  className="btn-secondary h-9 border-rose-400/40 px-3 text-xs text-rose-200 hover:border-rose-300"
+                  className="btn-secondary min-h-[44px] border-rose-400/40 px-3 text-xs text-rose-200 hover:border-rose-300"
                   onClick={handleNewSession}
                   data-testid="fair-clear-session"
                   title="Start again with an empty scanning session. History and Buying List are not changed."
@@ -1885,7 +2009,7 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
                   <p className="eyebrow text-accent-300">Purchase summary</p>
                   <h2 className="mt-0.5 text-lg font-extrabold text-white">Final buying price</h2>
                 </div>
-                <button type="button" className="btn-secondary h-8 px-2.5 text-[11px] whitespace-nowrap" onClick={handleNewSession} data-testid="fair-new-session">
+                <button type="button" className="btn-secondary min-h-[44px] px-2.5 text-[11px] whitespace-nowrap" onClick={handleNewSession} data-testid="fair-new-session">
                   New session
                 </button>
               </div>

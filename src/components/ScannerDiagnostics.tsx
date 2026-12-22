@@ -1,17 +1,26 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
-import { getPaddleOcrStatus, subscribePaddleOcrStatus, retryPaddleOcr, type PaddleOcrStatus } from '@/lib/paddleOcr';
+import {
+  getPaddleOcrStatus,
+  subscribePaddleOcrStatus,
+  retryPaddleOcr,
+  refreshPaddleModelCacheStatus,
+  type PaddleOcrStatus,
+} from '@/lib/paddleOcr';
 import { getPaddleOcr } from '@/lib/paddleOcr';
 import { isMobileDevice } from '@/lib/deviceProfile';
+import { browserProfileLabel, plainScanError } from '@/lib/diagnosticText';
 
 export interface ScannerDiagnosticsView {
   cameraMode: string;
   cameraReady: boolean;
   paused: boolean;
   cameraError: string | null;
+  cameraNotice?: string | null;
   videoWidth: number;
   videoHeight: number;
   trackState: string;
+  trackMuted?: boolean;
   facingMode: string;
   trackLabel: string;
   stageKind: string;
@@ -27,6 +36,8 @@ export interface ScannerDiagnosticsView {
   lastDuplicateSkipName: string | null;
   frameSkipCount: number;
   lastFrameSkipAt: string | null;
+  /** Timestamp of the last result thrown away because the live view changed. */
+  lastStaleDiscardAt?: string | null;
   /** Last card-analysis or OCR error message shown in the summary. */
   lastScanError: string | null;
   sessionCards: number;
@@ -50,8 +61,15 @@ function engineStateText(status: PaddleOcrStatus): string {
 function modelStateText(status: PaddleOcrStatus): string {
   if (status.state === 'loading') return `Loading ${status.modelLabel}`;
   if (status.state === 'ready') return `${status.modelLabel} loaded`;
-  if (status.state === 'error') return `Model loading failed: ${status.error ?? 'unknown error'}`;
+  if (status.state === 'error') return 'Model failed to load. Free OCR fallback is in use.';
   return `Selected: ${status.modelLabel}`;
+}
+
+function modelCacheText(status: PaddleOcrStatus): string {
+  if (status.state !== 'ready') return 'Model not loaded yet';
+  if (status.modelLoadedFromCache === true) return 'Yes — loaded from browser cache';
+  if (status.modelLoadedFromCache === false) return 'No — downloaded over the network';
+  return 'Not reported by this browser';
 }
 
 function ocrModeText(status: PaddleOcrStatus): string {
@@ -101,6 +119,11 @@ function memoryText(): string {
   return `${(used / (1024 * 1024)).toFixed(1)} MB used of ${(limit / (1024 * 1024)).toFixed(0)} MB limit`;
 }
 
+function browserText(): string {
+  if (typeof navigator === 'undefined') return 'Unknown browser';
+  return browserProfileLabel(navigator.userAgent, navigator.platform, navigator.maxTouchPoints ?? 0);
+}
+
 function Row({ label, value, testId }: { label: string; value: string; testId?: string }) {
   return (
     <div className="flex items-start justify-between gap-3 border-b border-ink-800/70 py-1.5 last:border-b-0">
@@ -124,7 +147,11 @@ export default function ScannerDiagnostics({
   onClose: () => void;
 }) {
   const [engine, setEngine] = useState<PaddleOcrStatus>(() => getPaddleOcrStatus());
+  const [idbAvailable] = useState<boolean>(() => typeof indexedDB !== 'undefined');
   useEffect(() => subscribePaddleOcrStatus(() => setEngine(getPaddleOcrStatus())), []);
+  useEffect(() => {
+    refreshPaddleModelCacheStatus();
+  }, [engine.state, engine.loadedAt]);
 
   const workerSupported = typeof Worker === 'function';
   const wasmSupported = typeof WebAssembly === 'object' && typeof WebAssembly !== 'undefined';
@@ -132,7 +159,7 @@ export default function ScannerDiagnostics({
   const cameraText = view.cameraError
     ? `${view.cameraMode} · ${view.cameraError}`
     : view.cameraMode === 'camera'
-      ? `${view.cameraMode} · ${view.cameraReady ? 'video ready' : 'starting video'} · ${view.paused ? 'scanning paused' : 'scanning'}`
+      ? `${view.cameraMode} · ${view.cameraReady ? 'video ready' : 'starting video'} · ${view.paused ? 'scanning paused' : 'scanning'}${view.trackMuted ? ' · track muted' : ''}`
       : view.cameraMode;
   const resolutionText =
     view.videoWidth > 0 && view.videoHeight > 0 ? `${view.videoWidth} x ${view.videoHeight}` : 'Not available yet';
@@ -146,14 +173,33 @@ export default function ScannerDiagnostics({
     view.frameSkipCount > 0
       ? `Yes · ${view.frameSkipCount} unchanged ${view.frameSkipCount === 1 ? 'frame' : 'frames'} skipped · last ${timeText(view.lastFrameSkipAt)}`
       : 'No';
+  const staleText = view.lastStaleDiscardAt
+    ? `Yes · last at ${timeText(view.lastStaleDiscardAt)}`
+    : 'No';
   // Concise one-glance summary for iPhone testing. It uses the same local
   // values as the full rows below and never uploads anything.
   const summaryProfile = `${engine.profile === 'mobile' ? 'Compact mobile' : 'Desktop full'} · model ${engine.profile === 'mobile' ? 'tiny' : 'small'} · ${isMobileDevice() ? 'phone device' : 'desktop device'}`;
+  const facingText =
+    view.facingMode === 'environment'
+      ? 'Rear camera'
+      : view.facingMode === 'user'
+        ? 'Front camera'
+        : 'Camera facing unknown';
+  const summaryCamera = view.cameraError
+    ? `Problem: ${view.cameraError}`
+    : view.cameraMode === 'camera'
+      ? `${view.cameraReady ? 'Live' : 'Starting'} · ${facingText}${view.trackMuted ? ' · interrupted' : ''}${view.paused ? ' · paused' : ''}`
+      : view.cameraMode === 'starting'
+        ? 'Starting camera'
+        : view.cameraMode === 'error'
+          ? 'Camera problem'
+          : 'Off';
   const summaryWorker = engineStateText(engine);
   const summaryModel = modelStateText(engine);
+  const summaryModelCache = modelCacheText(engine);
   const summaryDuration =
     view.lastScanMs == null ? 'No scan yet' : `${(view.lastScanMs / 1000).toFixed(2)} s · ${view.lastScanOutcome ?? '—'}`;
-  const summaryError = view.lastScanError || engine.error || 'None';
+  const summaryError = plainScanError(view.lastScanError || engine.error);
 
   return (
     <section className="panel mt-3 p-3" data-testid="scanner-diagnostics" aria-label="Scanner diagnostics">
@@ -166,7 +212,7 @@ export default function ScannerDiagnostics({
         </div>
         <button
           type="button"
-          className="btn-secondary h-8 px-2 text-xs"
+          className="btn-secondary min-h-[44px] min-w-[44px] px-2 text-xs"
           onClick={onClose}
           data-testid="diag-close"
           aria-label="Close diagnostics"
@@ -179,9 +225,12 @@ export default function ScannerDiagnostics({
       <div className="mb-3 rounded-xl border border-ink-700/70 bg-ink-950/50 p-2.5" data-testid="diag-summary">
         <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-accent-300">Summary</p>
         <div className="grid gap-x-6 gap-y-0.5 sm:grid-cols-2">
+          <Row label="Camera status" value={summaryCamera} testId="diag-summary-camera" />
+          <Row label="Device / browser" value={browserText()} testId="diag-summary-browser" />
           <Row label="Active OCR profile" value={summaryProfile} testId="diag-summary-profile" />
           <Row label="Worker status" value={summaryWorker} testId="diag-summary-worker" />
           <Row label="Model status" value={summaryModel} testId="diag-summary-model" />
+          <Row label="Model from cache" value={summaryModelCache} testId="diag-summary-model-cache" />
           <Row label="Last scan duration" value={summaryDuration} testId="diag-summary-duration" />
           <Row label="Last OCR error" value={summaryError} testId="diag-summary-error" />
           <Row
@@ -194,6 +243,7 @@ export default function ScannerDiagnostics({
             value={`${view.sessionReviews} waiting in review`}
             testId="diag-summary-review"
           />
+          <Row label="Last result discarded as stale" value={staleText} testId="diag-summary-stale" />
         </div>
       </div>
 
@@ -202,34 +252,42 @@ export default function ScannerDiagnostics({
           <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-ink-400">Camera</p>
           <Row label="Camera status" value={cameraText} testId="diag-camera-status" />
           <Row label="Resolution" value={resolutionText} testId="diag-camera-resolution" />
-          <Row label="Facing / track" value={`${view.facingMode} · ${view.trackState}`} testId="diag-camera-facing" />
-          <Row label="Camera device" value={view.trackLabel || 'Not available'} testId="diag-camera-device" />
+          <Row label="Selected camera" value={`${facingText} · ${view.trackLabel || 'device name hidden'}`} testId="diag-camera-device" />
+          <Row label="Facing / track" value={`${view.facingMode} · ${view.trackState}${view.trackMuted ? ' · muted' : ''}`} testId="diag-camera-facing" />
+          {view.cameraNotice && <Row label="Camera notice" value={view.cameraNotice} testId="diag-camera-notice" />}
           <Row label="Secure page" value={window.isSecureContext ? 'Yes' : 'No'} />
         </div>
 
         <div>
           <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-ink-400">OCR</p>
+          <Row label="Device / browser" value={browserText()} testId="diag-browser-profile" />
           <Row label="Device profile" value={`${isMobileDevice() ? 'Phone / low memory' : 'Desktop'} · ${engine.profile} model profile`} testId="diag-device-profile" />
           <Row label="OCR worker status" value={engineStateText(engine)} testId="diag-ocr-status" />
           <Row label="Worker attempt" value={workerStateText(engine)} testId="diag-worker-status" />
           <Row label="Runtime / backend" value={ocrModeText(engine)} testId="diag-ocr-mode" />
           <Row label="Model loading" value={modelStateText(engine)} testId="diag-model-status" />
+          <Row label="Model from cache" value={modelCacheText(engine)} testId="diag-model-cache" />
           <Row label="Recovery attempts" value={recoveryText(engine)} testId="diag-ocr-recovery" />
           <Row label="Memory failure detected" value={engine.memoryFailure ? 'Yes — see OCR error' : 'No'} testId="diag-ocr-memory-failure" />
           <Row label="Number OCR reads" value={predictText(engine)} testId="diag-ocr-reads" />
           {engine.error && (
-            <Row label="OCR error" value={engine.error} testId="diag-ocr-error" />
+            <Row label="OCR error details" value={engine.error} testId="diag-ocr-error" />
           )}
           <Row
             label="Browser support"
             value={`Worker ${workerSupported ? 'yes' : 'no'} · WebAssembly ${wasmSupported ? 'yes' : 'no'} · threads ${sharedMemory ? 'yes' : 'no'}`}
             testId="diag-browser-support"
           />
+          <Row
+            label="Local storage (IndexedDB)"
+            value={idbAvailable ? 'Available — History, Buying List and Bulk sessions' : 'Not available in this browser'}
+            testId="diag-local-storage"
+          />
           <Row label="Memory (heap)" value={memoryText()} testId="diag-memory" />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <button
               type="button"
-              className="btn-secondary h-9 px-3 text-xs"
+              className="btn-secondary min-h-[44px] px-3 text-xs"
               disabled={engine.state === 'loading'}
               onClick={() => {
                 retryPaddleOcr();
@@ -257,7 +315,9 @@ export default function ScannerDiagnostics({
           testId="diag-stage"
         />
         <Row label="Last scan duration" value={lastScanText} testId="diag-last-scan" />
+        <Row label="Last scan error" value={plainScanError(view.lastScanError)} testId="diag-last-scan-error" />
         <Row label="Last scan / frame ID" value={`${view.lastScanId ?? '—'} · frame ${view.lastFrameId ?? '—'}`} testId="diag-scan-frame-id" />
+        <Row label="Last result discarded as stale" value={staleText} testId="diag-stale-discard" />
         <Row label="Frame skipped as duplicate" value={duplicateSkipText} testId="diag-duplicate-skip" />
         <Row label="Frame skipped (unchanged view)" value={frameSkipText} testId="diag-frame-skip" />
         <Row

@@ -18,6 +18,7 @@
  */
 import type { ImageSource, OcrResult } from '@paddleocr/paddleocr-js';
 import { getOcrModelProfile, type OcrModelProfile } from '@/lib/deviceProfile';
+import { modelCacheFromEntries } from '@/lib/diagnosticText';
 
 type PaddleOcrInstance = { predict(input: unknown): Promise<OcrResult[]> };
 
@@ -65,6 +66,8 @@ export interface PaddleOcrStatus {
   /** Ordered list of loading/recovery attempts in this page. */
   attempts: string[];
   loadedAt: string | null;
+  /** True when browser timing shows the model archives came from cache; null when not reported. */
+  modelLoadedFromCache: boolean | null;
   lastReadMs: number | null;
   lastBackend: string | null;
   predictCount: number;
@@ -115,6 +118,7 @@ function initialStatus(profile: OcrModelProfile): PaddleOcrStatus {
     memoryFailure: false,
     attempts: [],
     loadedAt: null,
+    modelLoadedFromCache: null,
     lastReadMs: null,
     lastBackend: null,
     predictCount: 0,
@@ -163,6 +167,30 @@ export function subscribePaddleOcrStatus(listener: () => void): () => void {
 function assetUrl(path: string): string {
   const base = typeof document !== 'undefined' ? document.baseURI : 'http://localhost/';
   return new URL(path, base).href;
+}
+
+function detectModelCache(): boolean | null {
+  if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') return null;
+  try {
+    const entries = performance.getEntriesByType('resource') as Array<{
+      name?: string;
+      transferSize?: number;
+      encodedBodySize?: number;
+      decodedBodySize?: number;
+    }>;
+    return modelCacheFromEntries(entries);
+  } catch {
+    return null;
+  }
+}
+
+/** Refresh the cached/network model state when Diagnostics opens. */
+export function refreshPaddleModelCacheStatus(): void {
+  if (engineStatus.state !== 'ready') return;
+  const detected = detectModelCache();
+  if (detected !== null && detected !== engineStatus.modelLoadedFromCache) {
+    setEngineStatus({ modelLoadedFromCache: detected });
+  }
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string, onTimeout?: () => void): Promise<T> {
@@ -250,6 +278,7 @@ export async function getPaddleOcr(): Promise<PaddleOcrInstance> {
     workerState: 'loading',
     workerError: null,
     lastBackend: null,
+    modelLoadedFromCache: null,
   });
 
   const pending = (async (): Promise<PaddleOcrInstance> => {
@@ -278,6 +307,7 @@ export async function getPaddleOcr(): Promise<PaddleOcrInstance> {
         workerError: null,
         error: null,
         loadedAt: new Date().toISOString(),
+        modelLoadedFromCache: detectModelCache(),
       });
       return engine;
     } catch (workerError) {
@@ -307,6 +337,7 @@ export async function getPaddleOcr(): Promise<PaddleOcrInstance> {
           mode: 'main',
           error: null,
           loadedAt: new Date().toISOString(),
+          modelLoadedFromCache: detectModelCache(),
         });
         return engine;
       } catch (mainError) {

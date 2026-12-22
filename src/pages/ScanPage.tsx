@@ -18,6 +18,7 @@ import { warmPaddleOcr } from '@/lib/paddleOcr';
 import { warmVisualCatalogue } from '@/lib/visualEngine';
 import {
   cameraErrorMessage,
+  cameraSelectionNotice,
   cameraSupportError,
   getLiveCameraStream,
   openCameraStream,
@@ -126,6 +127,7 @@ export default function ScanPage({
   const [busyUpload, setBusyUpload] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
   const [needsTap, setNeedsTap] = useState(false);
+  const [cameraNotice, setCameraNotice] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -199,6 +201,7 @@ export default function ScanPage({
     streamRef.current = null;
     stopCameraStream();
     setCameraReady(false);
+    setCameraNotice(null);
   }, []);
 
   useEffect(() => {
@@ -243,6 +246,7 @@ export default function ScanPage({
     const live = getLiveCameraStream();
     if (live) {
       streamRef.current = live;
+      setCameraNotice(cameraSelectionNotice(live));
       setMode('camera');
       if (videoRef.current) attachStream(videoRef.current, live);
       warmOcr();
@@ -256,6 +260,7 @@ export default function ScanPage({
       const stream = await openCameraStream();
       if (requestId !== cameraRequestRef.current) return;
       streamRef.current = stream;
+      setCameraNotice(cameraSelectionNotice(stream));
       setMode('camera');
       if (videoRef.current) attachStream(videoRef.current, stream);
       warmOcr();
@@ -266,10 +271,45 @@ export default function ScanPage({
       if (cameraError instanceof DOMException && cameraError.name === 'AbortError') return;
       stopCameraStream();
       streamRef.current = null;
+      setCameraNotice(null);
       setMode('idle');
       setCameraReady(false);
       setError(cameraErrorMessage(cameraError));
     }
+  }, [attachStream]);
+
+  // If the tab returns from the background with a dead or muted track, show a
+  // clear recovery message instead of a frozen preview. A healthy stream just
+  // resumes playback.
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden || modeRef.current !== 'camera') return;
+      const stream = streamRef.current ?? getLiveCameraStream();
+      const track = stream?.getVideoTracks()[0];
+      if (!stream || !track || track.readyState !== 'live' || track.muted) {
+        streamRef.current = null;
+        setCameraReady(false);
+        setCameraNotice(null);
+        setMode('idle');
+        setError('The camera stopped while the tab was away. Tap Start camera to scan again.');
+        return;
+      }
+      const video = videoRef.current;
+      if (video) {
+        if (video.srcObject !== stream) attachStream(video, stream);
+        else {
+          const playResult = video.play();
+          if (playResult) playResult.catch(() => setNeedsTap(true));
+        }
+      }
+      setCameraNotice(cameraSelectionNotice(stream));
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pageshow', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pageshow', onVisibility);
+    };
   }, [attachStream]);
 
   // After "Scan Next Card" or "Start bulk scan", open or reuse the camera once.
@@ -393,7 +433,7 @@ export default function ScanPage({
             <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-white sm:text-3xl">Place the cards in the frame</h1>
             <p className="mt-2 text-sm text-ink-300">One photo can contain 1–10 cards. Keep them flat, sharp and as evenly lit as you can; PokeScan finds each card.</p>
           </div>
-          <button type="button" className="btn-ghost shrink-0" onClick={cancelCamera} data-testid="camera-cancel">
+          <button type="button" className="btn-ghost min-h-[44px] shrink-0" onClick={cancelCamera} data-testid="camera-cancel">
             <X size={16} />
             Cancel
           </button>
@@ -440,6 +480,12 @@ export default function ScanPage({
             ) : null}
           </div>
 
+          {cameraNotice && (
+            <p className="mt-3 rounded-lg border border-amber-400/35 bg-amber-400/10 px-3 py-2 text-xs leading-relaxed text-amber-100" role="status" data-testid="camera-notice">
+              {cameraNotice}
+            </p>
+          )}
+
           <div className="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
             <p className="text-xs text-ink-400">
               {keepCameraAlive
@@ -447,13 +493,13 @@ export default function ScanPage({
                 : 'The photo stays on this device. Nothing is uploaded to a server.'}
             </p>
             <div className="flex w-full gap-2 sm:w-auto">
-              <button type="button" className="btn-secondary flex-1 sm:flex-none" onClick={openUpload}>
+              <button type="button" className="btn-secondary min-h-[44px] flex-1 sm:flex-none" onClick={openUpload}>
                 <Upload size={16} />
                 Upload instead
               </button>
               <button
                 type="button"
-                className="btn-primary flex-1 sm:flex-none"
+                className="btn-primary min-h-[44px] flex-1 sm:flex-none"
                 onClick={capture}
                 disabled={mode !== 'camera' || !cameraReady}
                 data-testid="camera-capture"
