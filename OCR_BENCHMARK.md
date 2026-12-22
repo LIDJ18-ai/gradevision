@@ -635,3 +635,164 @@ Synthetic tests (`src/tests/bulkBatch.test.ts`, 12 tests): one card, two side by
 Preview checks:
 - `composite-multi-3.jpg` (synthetic catalogue collage, 3 cards): detected 3, identified 3 (Charizard Base Set 2 4/130, Blastoise 2/130, Mewtwo 10/130), 0 auto-added (all Uncertain), 3 left for review, each with its own crop. Processing time about 48 s in the VM cloud browser with three real OCR passes. The detected names/numbers match the collage cards.
 - Real-photo and iPhone checks: see final report. Desktop tests do not verify iPhone camera behaviour.
+
+## Phase 8 — Bulk Scan speed and accuracy audit (2026-12-22)
+
+### Profiling method
+
+Profiled the production pipeline modules in the cloud VM browser through the Vite dev
+server (`analyzeSinglePhoto`, with per-card `passTimingsMs` and direct PaddleOCR
+pass timings). Times below are browser wall time in this VM, not an iPhone.
+The Preview UI numbers are from the deployed Preview in the same cloud browser.
+
+### Where the 48 s / 3-card time was spent (before)
+
+`composite-multi-3.jpg` (synthetic catalogue collage), same VM browser, before any
+Phase 8 change:
+
+| Stage | Measurement |
+| --- | --- |
+| Card detection | 502 ms for 3 cards (debug `DETECT_MS`) |
+| Perspective / crops | 311–343 ms per card (built unused single-card scan zones) |
+| OCR | 3.40 s, 10.78 s, 13.13 s per card (3-card total 15.4 s cold / 15.6 s warm) |
+| Catalogue + artwork | 0.57–1.28 s per card when warm; 2.6–4.6 s per card after a cold page reload |
+| Verification / Cardmarket enrichment | under 0.3 s in the profile runs |
+| Result rendering | not separately measurable; results render in the same UI update after the last card |
+| PaddleOCR passes | corner band 1.0–1.4 s, tight deep-right 0.4 s, full bottom band 2.2–3.1 s, serialized on one engine queue |
+| Tesseract number fallback | about 5–10 s per card when PaddleOCR did not accept a number |
+
+The actual bottleneck was **OCR, not detection or rendering**: PaddleOCR read the
+composite numbers as `4130*`, `20130*` and `101130*` (slash missing or read as `0`/`1`,
+trailing `*`). The compact slash-less parser only matched digits at the end of the
+line, so it rejected these reads, and every card that missed ran the full Tesseract
+number fallback. One card also accepted a bogus bare `766` from `76 6`, which stopped
+the later Paddle crops early.
+
+### Changes
+
+- `collectorNumber.ts` / `cardReader.ts`: compact slash-less parser strips trailing
+decoration (`*`, `★`) and splits at the printed 3-digit set total. When the slash was
+read as `0` or `1`, both plausible local numbers are kept (`localId` plus
+`alternatives`, e.g. `101130` -> `101` or `10`). Low confidence is still rejected.
+- `ocrParse.ts` / `identify.ts` / `collectorNumber.ts`: alternative local numbers are
+used in number search, candidate scoring, total checks and slash-less agreement, so
+catalogue + name + artwork evidence must resolve the ambiguity. The verifier still
+requires a high-confidence, matching name, matching number + total and artwork.
+- `cardReader.ts`: pure-digit bare numbers without a set total no longer enter the
+accept/conflict pool (they were always rejected later). PaddleOCR stages only stop
+when a complete number (with total) is accepted, so a bare fragment cannot hide a
+better deep crop.
+- `multiScan.ts`: removed the unused `prepareCardCanvas` work from multi-card crops
+(light finish hint only). Concurrency is now 3 cards on desktop and 1 card on phones
+(was up to 4 on all devices; PaddleOCR predictions are serialized). Per-card OCR
+cache keys stay `reading-v3:<index>:<detectionId>`; no card reuses another card's
+reading. Added `AbortSignal` support so a cancelled batch stops scheduling cards.
+- `paddleOcr.ts` / `ScanPage.tsx`: `warmPaddleOcr()` preloads the shared engine when
+the camera starts; a failed load still stays failed until the Diagnostics retry.
+- `BulkScanPage.tsx` / `BulkBatchResults.tsx`: cancel button during processing, the
+same `AbortController` cancels the batch, and "Session cards" shows the real session
+entry count even when the duplicate guard blocks an auto-add.
+- Tests: `src/tests/bulkPerformance.test.ts` (6 pure regression tests for compact
+slash-less numbers, alternative resolution and concurrency limits). Total suite:
+231 tests in 22 files.
+
+### Before / after (same VM browser, `composite-multi-3.jpg`, 3 cards)
+
+| | Before | After |
+| --- | --- | --- |
+| Total, warm | 15.6 s (15.4 s cold) | 7.7–7.9 s |
+| Total after cold page reload (catalogue cold) | not measured | 10.2 s |
+| Card 1 OCR | 3.06–3.40 s | 2.7 s |
+| Card 2 OCR | 10.71–10.78 s | 5.1–6.2 s (shared Paddle queue) |
+| Card 3 OCR | 13.13–13.57 s | 4.4–5.1 s |
+| Crop prep per card | 311–343 ms | 147–205 ms |
+| Result | 0 verified, 3 uncertain | 3 verified |
+| Exact top-1 printing | 3/3 top names matched, no number accepted | 3/3 verified (Charizard 4/130, Blastoise 2/130, Mewtwo 10/130) |
+
+Deployed Preview UI (upload through Bulk Scan, cloud browser):
+- `composite-multi-3.jpg`: 15.9 s from upload to results, 3 detected, 3 identified,
+  3 added as Verified, 0 left for review. Previously about 48 s and 0 added.
+- `real-charizard-binder.jpg`: first upload 15.0 s (cold page), 1 detected, 1 Verified,
+  1 added; duplicate re-upload after Retake 4.3 s, 1 detected, 0 auto-added, button
+  "Add verified Charizard" shown, session kept 1 card.
+
+### Real single-card photos (physical photographs, dev VM browser, warm)
+
+All six labelled physical photos in `public/benchmark/real/manifest.json`:
+
+| Photo | Expected | Result | Time |
+| --- | --- | --- | --- |
+| real-charizard-binder.jpg | base4-4 | verified Charizard, Base Set 2 4/130 | 5.05 s |
+| real-blastoise-case.jpg | base4-2 | verified Blastoise, Base Set 2 2/130 | 3.35 s |
+| real-blastoise-dark.jpg | base4-2 | verified Blastoise, Base Set 2 2/130 | 3.03 s |
+| real-mewtwo-figurine.jpg | base4-10 | verified Mewtwo, Base Set 2 10/130 | 3.34 s |
+| real-pikachu-neo-genesis.jpg | neo1-70 | verified Pikachu, Neo Genesis 70/111 (slash-less `70111`) | 2.07 s |
+| real-charizard-upside-down.png | base4-4 | verified Charizard, Base Set 2 4/130 | 3.65 s |
+
+Exact top-1 printing: 6/6. Verified: 6/6. In this run the corner band read `70111`
+for Pikachu and the compact parser accepted it because the name, total and artwork
+agree. Pikachu 70/111 was in Needs Review in the earlier Phase 6 table.
+
+### Synthetic multi-card catalogue composites (not real photos)
+
+| Image | Layout | Detected | Exact top-1 | Verified | Uncertain / review / unidentified | Time |
+| --- | --- | --- | --- | --- | --- | --- |
+| composite-multi-3.jpg | 1 row, 3 cards | 3/3 | 3/3 | 3 | 0 / 0 / 0 | 7.9 s |
+| composite-multi-4.jpg | 2x2 grid | 4/4 | 3/4 | 2 | 2 / 0 / 0 | 18.8 s |
+| composite-multi-5.jpg | 5 cards, mixed eras | 5/5 | 5/5 | 2 | 1 / 2 / 0 | 16.6 s |
+| composite-multi-6.jpg | 6 cards, mixed eras | 6/6 | 6/6 | 3 | 3 / 0 / 0 | 20.0 s |
+| composite-multi-8.jpg | 3+3+2 grid | 8/8 | 8/8 | 5 | 2 / 1 / 0 | 20.3 s |
+| composite-ten-cards.jpg | 2 rows of 5 | 10/10 | 9/10 | 6 | 3 / 0 / 1 | 36.7 s |
+
+Notes: `composite-multi-4` card 2 is expected `lc-3` but the top candidate was
+`base4-4` (same Charizard artwork, Base Set 2) and stayed Uncertain, not verified.
+`composite-ten-cards` card 2 (expected Blastoise `base4-2`) was Unidentified with a
+wrong top candidate; it was not verified. No wrong printing was verified in these
+runs. All composites are catalogue images on plain backgrounds, not physical photos.
+
+### Real multi-card photographs (unlabelled stress set)
+
+These are real physical photographs in `public/benchmark/real/stress`, but they are
+unlabelled, heavily overlapped, rotated, in sleeves/cases, with glare and hands in
+frame. Exact expected printing counts are not labelled.
+
+| Photo | What is visible | Detected | Result | Time |
+| --- | --- | --- | --- | --- |
+| px-8811594.jpg | 2 cards on a shelf, strong glare | 2 | 1 Uncertain Charizard-GX, 1 Unidentified | 17.3 s |
+| px-9343494.jpg | 2 cards in hand, rotated | 3 | all Unidentified (1 extra detection) | 17.1 s |
+| px-9661252.jpg | about 4 fanned cards in hand | 2 | 1 Needs review, 1 Unidentified (2 fanned cards missed) | 13.4 s |
+| px-9661254.jpg | 4 overlapping cards on wood table | 3 | 1 verified Base Set 2 Charizard 4/130, 2 Unidentified | 22.4 s |
+| px-9661256.jpg | cards in sleeves on white table | 2 | all Unidentified (overlapped cards missed) | 14.9 s |
+| px-37743085.png | pile of card backs | 0 (fallback one whole-frame check) | Unidentified, no card guessed | 12.2 s |
+
+These results show the remaining real-world gap: heavily overlapped, rotated or
+glared physical cards are often missed by detection or not read by OCR. They stay
+visible for manual correction and are never auto-verified by guesswork.
+
+### Remaining limitations
+
+- No physical iPhone or Android test was done. Mobile concurrency, memory, camera
+  responsiveness and real phone speed are unverified on hardware; the desktop VM
+  browser timings above are not iPhone timings.
+- Composite images are synthetic catalogue collages and are not proof of physical
+  multi-card performance. Real multi-card photos in this workspace are the hard
+  unlabelled stress set only.
+- Fanned/overlapping cards can be missed by detection, and rotated cards in hand can
+  get wrong crops or extra detections. Nine of the ten cards in the synthetic
+  ten-card composite were exact top-1; one was wrong.
+- When PaddleOCR misses a tiny collector number, the Tesseract number fallback is still
+  slow (several seconds per card). Cards where PaddleOCR reads the number take about
+  1.5–3 s for the OCR stage; fallback cards take longer.
+- Slash-less numbers can be ambiguous (`101130` -> `10/130` or `101/130`). The scanner
+  keeps both and requires catalogue + name + artwork to resolve; it does not guess
+  when evidence disagrees.
+- Symbol recognition remains a weak supporting check. Catalogue data is still TCGdex;
+  no BoosterLab dataset was available in this workspace.
+
+### Verification
+
+- TypeScript (`tsc --noEmit -p tsconfig.app.json`): pass.
+- Lint (`eslint .`): pass.
+- Tests (`vitest run`): 231 passed in 22 files (new `bulkPerformance.test.ts` has 6 tests).
+- Production build (`vite build`): pass, normal large-chunk warning only.
+- Preview deployment only; Production was not deployed.

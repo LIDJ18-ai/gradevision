@@ -66,6 +66,15 @@ export function normalizeLocalId(value: string): string {
   return upper.replace(/^([A-Z-]*?)0+(\d)/, '$1$2');
 }
 
+/** All plausible local collector numbers for a reading (primary first). */
+export function numberLocalIds(number: ParsedNumber | null | undefined): string[] {
+  if (!number) return [];
+  const values = [number.localId, ...(number.alternatives ?? [])].filter(
+    (value): value is string => typeof value === 'string' && value.length > 0
+  );
+  return values.filter((value, index) => values.indexOf(value) === index);
+}
+
 export function localIdMatches(a: string, b: string): boolean {
   return normalizeLocalId(a) === normalizeLocalId(b);
 }
@@ -797,7 +806,9 @@ export function scoreCandidate(
   let partialNumber = false;
   let localIdMatchesCard = false;
   if (parse.number) {
-    localIdMatchesCard = localIdMatches(parse.number.localId, candidate.localId);
+    localIdMatchesCard = numberLocalIds(parse.number).some((localId) =>
+      localIdMatches(localId, candidate.localId)
+    );
     if (localIdMatchesCard) {
       if (totalRead != null && !totalMatches) {
         // Same collector number in a different set with another printed total:

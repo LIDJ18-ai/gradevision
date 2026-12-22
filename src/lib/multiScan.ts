@@ -9,7 +9,8 @@ import type {
   PhotoInput,
 } from '@/types';
 import { detectCardsInCanvas, rotateCanvas180, warpCardToCanvas, type CardDetectionResult } from '@/lib/cardDetect';
-import { dataUrlToCanvas, prepareCardCanvas, type PreparedPhoto } from '@/lib/image';
+import { dataUrlToCanvas, finishHintForCard } from '@/lib/image';
+import { isMobileDevice } from '@/lib/deviceProfile';
 import { identifyCardFromReading, prefilterCardVisual, type VisualPrefilter } from '@/lib/identify';
 import { readCardText, type CardTextReading } from '@/lib/cardReader';
 import { enrichCardsWithCardmarket } from '@/lib/cardmarketEnrich';
@@ -207,6 +208,16 @@ function expandCornersForVisual(
 
 type CardProgress = (fraction: number, stage: MultiScanProgress['stage'], message: string) => void;
 
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new DOMException('Bulk scan cancelled.', 'AbortError');
+}
+
+/** Cards processed at the same time. Phones use one to protect memory. */
+export function cardProcessingConcurrency(cardCount: number, mobile: boolean): number {
+  if (cardCount <= 1) return 1;
+  return mobile ? 1 : Math.min(3, cardCount);
+}
+
 function readingToOcrReading(reading: CardTextReading): OcrReading {
   return {
     topText: reading.topText,
@@ -227,8 +238,10 @@ async function analyzeDetectedCard(
   cardCount: number,
   ocrCache: Map<string, OcrReading>,
   emit: CardProgress,
-  skipCardmarket = false
+  skipCardmarket = false,
+  signal?: AbortSignal
 ): Promise<MultiScanCard> {
+  throwIfAborted(signal);
   const startedAt = performance.now();
   const passLog: MultiScanPassLog = {
     detection: [
@@ -249,6 +262,7 @@ async function analyzeDetectedCard(
   };
 
   emit(0.08, 'enhance', `Card ${cardIndex + 1}: correcting perspective and rotation…`);
+  throwIfAborted(signal);
   const enhanceStart = performance.now();
   const cropCanvas = warpCardToCanvas(source, detection.corners, 900);
   // The collector-number reader needs more pixels than the display crop:
@@ -265,15 +279,22 @@ async function analyzeDetectedCard(
     expandCornersForVisual(detection.corners, 1.25, source.width, source.height),
     600
   );
-  const prepared: PreparedPhoto = prepareCardCanvas(cropCanvas);
+  const finishHint = finishHintForCard(cropCanvas);
   const enhanceMs = performance.now() - enhanceStart;
   passLog.enhancement.push(
     logLine(cardIndex, `Perspective correction into a ${cropCanvas.width}×${cropCanvas.height} upright card crop.`)
   );
-  passLog.enhancement.push(...prepared.debug.map((line) => logLine(cardIndex, line)));
+  passLog.enhancement.push(
+    logLine(
+      cardIndex,
+      `Crops prepared: display ${cropCanvas.width}×${cropCanvas.height}, number ${numberCanvas.width}×${numberCanvas.height}, visual ${visualCrop.width}×${visualCrop.height}. Unused single-card scan zones were not built.`
+    )
+  );
+  throwIfAborted(signal);
 
   // Reading-first stages: name and collector number are read before matching.
   // Artwork retrieval starts in parallel only as a later verification signal.
+  throwIfAborted(signal);
   emit(0.16, 'ocr', `Card ${cardIndex + 1}: reading the card name and collector number…`);
   const readingStart = performance.now();
   const prefilterPromise: Promise<VisualPrefilter | null> = prefilterCardVisual(cropCanvas, visualCrop).catch(() => null);
@@ -344,6 +365,7 @@ async function analyzeDetectedCard(
     }
     ocrCache.set(cacheKey, readingToOcrReading(textReading));
   }
+  throwIfAborted(signal);
   const ocrMs = performance.now() - readingStart;
   const reading = readingToOcrReading(textReading);
   const layout = profileForNumberSide(textReading.numberSide ?? null);
@@ -411,7 +433,7 @@ async function analyzeDetectedCard(
       ],
       conflicts: [],
       ocrError: null,
-      finishHint: prepared.finishHint,
+      finishHint,
       processingMs: Math.round(performance.now() - startedAt),
       passTimingsMs: {
         detect: 0,
@@ -436,16 +458,18 @@ async function analyzeDetectedCard(
     )
   );
 
+  throwIfAborted(signal);
   emit(0.62, 'artwork', `Card ${cardIndex + 1}: searching the catalogue with the name and number…`);
   const matchStart = performance.now();
   const result = await identifyCardFromReading(reading, activeCrop, {
-    finishHint: prepared.finishHint,
+    finishHint,
     language: null,
     preferArtwork: false,
     visualAlternative: visualCrop,
     prefilter,
     symbolCanvas: numberCanvas,
   });
+  throwIfAborted(signal);
   const matchMs = performance.now() - matchStart + prefilterMs;
 
   const candidates = result.candidates.map((candidate) => ({ ...candidate }));
@@ -521,8 +545,10 @@ async function analyzeDetectedCard(
     warnings.push('The card was rotated 180° in the photo; the upright orientation was recovered from the same image.');
   }
 
+  throwIfAborted(signal);
   const enrichTargets = outcome.status === 'verified' || outcome.status === 'uncertain' ? candidates.slice(0, 1) : candidates.slice(0, 5);
   const enriched = skipCardmarket ? enrichTargets : await enrichCardsWithCardmarket(enrichTargets).catch(() => enrichTargets);
+  throwIfAborted(signal);
   const byKey = new Map(enriched.map((candidate) => [candidate.key, candidate]));
   const pricedCandidates = candidates.map((candidate) => byKey.get(candidate.key) ?? candidate);
   const verifyMs = performance.now() - verifyStart;
@@ -573,7 +599,7 @@ async function analyzeDetectedCard(
     warnings,
     conflicts,
     ocrError: null,
-    finishHint: prepared.finishHint,
+    finishHint,
     symbolEvidence: result.symbolEvidence ?? null,
     processingMs: Math.round(performance.now() - startedAt),
     passTimingsMs: {
@@ -604,8 +630,10 @@ export async function analyzeSinglePhoto(
     skipCardmarket?: boolean;
     sourceCanvas?: HTMLCanvasElement;
     overlay?: boolean;
+    signal?: AbortSignal;
   } = {}
 ): Promise<MultiScanResult> {
+  throwIfAborted(options.signal);
   const startedAt = performance.now();
   const onProgress = options.onProgress ?? (() => {});
   const source = options.sourceCanvas ?? (await dataUrlToCanvas(photo.dataUrl));
@@ -651,10 +679,11 @@ export async function analyzeSinglePhoto(
 
   const ocrCache = new Map<string, OcrReading>();
   const results: MultiScanCard[] = new Array(cardCount);
-  const concurrency = cardCount <= 1 ? 1 : Math.min(4, cardCount);
+  const concurrency = cardProcessingConcurrency(cardCount, isMobileDevice());
   let nextIndex = 0;
   const worker = async () => {
     for (;;) {
+      throwIfAborted(options.signal);
       const current = nextIndex++;
       if (current >= cardCount) return;
       results[current] = await analyzeDetectedCard(
@@ -664,7 +693,8 @@ export async function analyzeSinglePhoto(
         cardCount,
         ocrCache,
         (fraction, stage, message) => emitProgress(current, fraction, stage, message),
-        options.skipCardmarket === true
+        options.skipCardmarket === true,
+        options.signal
       );
     }
   };

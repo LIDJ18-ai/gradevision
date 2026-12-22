@@ -452,6 +452,11 @@ function analyseFinishHint(card: HTMLCanvasElement): FinishHint | null {
   return null;
 }
 
+/** Lightweight finish hint for multi-card crops that do not need PreparedPhoto zones. */
+export function finishHintForCard(card: HTMLCanvasElement): FinishHint | null {
+  return analyseFinishHint(card);
+}
+
 /**
  * Crop the card and the two OCR strips once, so OCR and matching use the same
  * pixels. Extra title and number fallback zones are prepared lazily: a normal

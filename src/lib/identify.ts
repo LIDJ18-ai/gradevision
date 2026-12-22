@@ -17,6 +17,7 @@ import {
   localIdSearchVariants,
   nameSimilarity,
   normalizeSetCode,
+  numberLocalIds,
   parseOcr,
   scoreCandidate,
 } from '@/lib/ocrParse';
@@ -134,7 +135,9 @@ async function searchLanguage(language: LanguageCode, parse: OcrParse): Promise<
   // lines can precede the real name, and the exact name+number lookup must not
   // miss it (otherwise only the limited number-only pool remains).
   const queries = parse.nameQueries.slice(0, 10);
-  const numberVariants = parse.number ? localIdSearchVariants(parse.number.localId) : [];
+  const numberVariants = parse.number
+    ? [...new Set(numberLocalIds(parse.number).flatMap((localId) => localIdSearchVariants(localId)))]
+    : [];
   const hypotheses = [...parse.cleanedLines, ...parse.nameQueries.slice(0, 2)];
 
   const exact: TcgCardBrief[] = [];
@@ -151,7 +154,9 @@ async function searchLanguage(language: LanguageCode, parse: OcrParse): Promise<
     localCards = null;
   }
   if (localCards) {
-    const numbered = parse.number ? filterCardsByNumber(localCards, parse.number.localId) : [];
+    const numbered = parse.number
+      ? dedupeBriefs(numberLocalIds(parse.number).flatMap((localId) => filterCardsByNumber(localCards, localId)))
+      : [];
     if (numbered.length > 0 && queries.length > 0) {
       const scored: ScoredBrief[] = [];
       for (const brief of numbered) {
@@ -334,7 +339,7 @@ async function shortlistByArtwork(
 
 function numberTotalMatches(parse: OcrParse, candidate: IdentifiedCard): boolean {
   if (!parse.number?.total) return false;
-  if (!localIdMatches(parse.number.localId, candidate.localId)) return false;
+  if (!numberLocalIds(parse.number).some((localId) => localIdMatches(localId, candidate.localId))) return false;
   const total = Number(parse.number.total);
   return Number(candidate.setOfficial) === total || Number(candidate.setTotal) === total;
 }
@@ -749,7 +754,7 @@ export async function identifyCardFromReading(
   const numberReliable =
     scoreParse.number != null &&
     [...candidateMap.values()].some((candidate) => {
-      if (!localIdMatches(scoreParse.number!.localId, candidate.localId)) return false;
+      if (!numberLocalIds(scoreParse.number!).some((localId) => localIdMatches(localId, candidate.localId))) return false;
       if (nameSimilarity(scoreHypotheses, candidate.name) < 0.8) return false;
       if (scoreParse.number!.total == null) return true;
       const total = Number(scoreParse.number!.total);
@@ -1004,7 +1009,7 @@ export async function identifyCardFromReading(
     const compactNumber = parse.number;
     const agrees = ranked.some(
       (candidate) =>
-        localIdMatches(candidate.localId, compactNumber.localId) &&
+        numberLocalIds(compactNumber).some((localId) => localIdMatches(candidate.localId, localId)) &&
         numberTotalMatches(parse, candidate)
     );
     if (!agrees) {

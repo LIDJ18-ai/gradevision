@@ -2,6 +2,7 @@ import {
   collectorNumberCrops,
   decideCollectorNumber,
   parseCollectorNumberText,
+  parseCompactSlashlessNumber,
   type CollectorNumberReading,
 } from '@/lib/collectorNumber';
 import { cleanTitleLine, extractCardNumber, extractNameQueries, normalizeLocalId } from '@/lib/ocrParse';
@@ -485,37 +486,11 @@ function addNumberReading(
   const clean = text.replace(/\s+/g, ' ').trim();
   let parsed = parseCollectorNumberText(clean) ?? extractCardNumber(clean);
   // Tiny vintage numbers often lose only the thin slash: "2/130" is read as
-  // "2130", "70/111" as "70111" and "87/130" as "871130". Keep the raw text
-  // and interpret a compact slash-less read only when its final digits form a
-  // plausible set total. A trailing hyphen or other punctuation noise is
-  // rejected so a damaged read cannot become a fake fraction.
-  if ((!parsed || parsed.total == null) && /\d\s*$/.test(clean)) {
-    const compact = clean.match(/(?:^|\D)(\d{4,6})\s*$/);
-    if (compact) {
-      const digits = compact[1];
-      const totalDigits = digits.slice(-3);
-      let localDigits = digits.slice(0, -3);
-      if (localDigits.length === 3 && localDigits[0] === '1' && digits.length === 6) {
-        // "871130" -> "87" + "130": one noise digit before the number.
-        localDigits = localDigits.slice(1);
-      }
-      const total = Number(totalDigits);
-      if (localDigits.length === 3 && Number(localDigits) > total + 60 && localDigits[2] === '1') {
-        // "871130" -> prefix "871" is too large; drop the noise "1".
-        localDigits = localDigits.slice(0, 2);
-      }
-      const local = Number(localDigits);
-      const neededConfidence = digits.length >= 6 ? 65 : 55;
-      if (total >= 50 && total <= 400 && local >= 1 && local <= total + 60 && confidence >= neededConfidence) {
-        parsed = {
-          localId: String(local),
-          total: totalDigits,
-          raw: clean,
-          trimmed: true,
-          slashless: true,
-        };
-      }
-    }
+  // "2130"/"4130*", "70/111" as "70111" and "87/130" as "871130". Trailing
+  // decoration such as "*" or "★" is stripped before the compact split so a
+  // correct PaddleOCR read is not thrown away.
+  if (!parsed || parsed.total == null) {
+    parsed = parseCompactSlashlessNumber(clean, confidence) ?? parsed;
   }
   debug.push({
     label,
@@ -524,14 +499,20 @@ function addNumberReading(
     parsed: parsed ? `${parsed.localId}${parsed.total ? `/${parsed.total}` : ''}` : null,
   });
   if (parsed) {
-    readings.push({
-      label,
-      text: clean,
-      confidence: Math.round(confidence),
-      parsed,
-      side: info?.side ?? null,
-      box: info?.box ?? null,
-    });
+    // A bare pure-digit number without a set total is never accepted (it is
+    // usually HP, level or flavour text) and would only conflict with a real
+    // fraction from the same pass. Keep it in the debug list, not in readings.
+    const uselessBare = parsed.total == null && /^\d+$/.test(parsed.localId);
+    if (!uselessBare) {
+      readings.push({
+        label,
+        text: clean,
+        confidence: Math.round(confidence),
+        parsed,
+        side: info?.side ?? null,
+        box: info?.box ?? null,
+      });
+    }
   }
 }
 
@@ -743,6 +724,9 @@ export async function readCardNumber(
     return { side: picked.side ?? null, box: picked.box ?? null };
   };
 
+  const hasCompleteNumber = (decision: CollectorNumberReading): boolean =>
+    decision.accepted && decision.number != null && decision.number.total != null;
+
   const acceptStrongGroup = (base: CollectorNumberReading): CollectorNumberReading | null => {
     const groups = new Map<string, { parsed: ParsedNumber; max: number; support: number }>();
     for (const reading of readings) {
@@ -863,7 +847,9 @@ export async function readCardNumber(
     }
     let cornerDecision = decideCollectorNumber(readings);
     if (!cornerDecision.accepted) cornerDecision = acceptStrongGroup(cornerDecision) ?? cornerDecision;
-    if (cornerDecision.accepted) return finalize(cornerDecision);
+    // A bare number without a set total is not a complete collector number.
+    // Keep trying the cheaper follow-up crops instead of stopping early.
+    if (hasCompleteNumber(cornerDecision)) return finalize(cornerDecision);
 
     // Stage 0a2: tight contrast-stretched bottom-right corner. Small vintage
     // collector numbers are often missed in the wide corner band but read
@@ -888,7 +874,7 @@ export async function readCardNumber(
         }
         let deepDecision = decideCollectorNumber(readings);
         if (!deepDecision.accepted) deepDecision = acceptStrongGroup(deepDecision) ?? deepDecision;
-        if (deepDecision.accepted) return finalize(deepDecision);
+        if (hasCompleteNumber(deepDecision)) return finalize(deepDecision);
       }
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);

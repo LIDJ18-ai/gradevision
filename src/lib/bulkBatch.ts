@@ -80,7 +80,7 @@ export function summarizeBulkBatch(items: BulkBatchItem[]): BulkBatchCounts {
 }
 
 /** A failed card never cancels the other cards in the batch. */
-export function bulkCardErrorText(card: Pick<MultiScanCard, 'ocrError' | 'warnings' | 'status'>): string | null {
+export function bulkCardErrorText(card: Pick<MultiScanCard, 'ocrError' | 'warnings' | 'status' | 'conflicts'>): string | null {
   if (card.ocrError) return `This card could not be read: ${card.ocrError}`;
   if (card.status === 'unidentified') {
     return card.warnings[0] ?? 'No reliable printing was found for this card.';

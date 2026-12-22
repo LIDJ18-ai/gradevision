@@ -1,4 +1,4 @@
-import { localIdMatches, normalizeLocalId } from '@/lib/ocrParse';
+import { localIdMatches, normalizeLocalId, numberLocalIds } from '@/lib/ocrParse';
 import type { IdentifiedCard, ParsedNumber } from '@/types';
 
 /**
@@ -66,6 +66,63 @@ function validLocalAgainstTotal(localId: string, total: number | null): boolean 
  * Parse one short OCR string from a collector-number crop. Leading zeros are
  * preserved in `localId`. Unrelated text (HP, level, damage, years) is rejected.
  */
+/**
+ * Interpret a slash-less compact collector-number read. PaddleOCR sometimes
+ * omits the slash ("4130" for 4/130, "20130" for 20/130) or reads it as "1"
+ * ("101130" for 10/130), and adds trailing decoration such as "*".
+ *
+ * The digits are only split at the printed set total; no digit is invented.
+ * When two local numbers are both plausible, the shorter one is primary and
+ * the other is kept in `alternatives` so catalogue and artwork evidence must
+ * resolve the ambiguity. Low-confidence reads are rejected.
+ */
+export function parseCompactSlashlessNumber(rawText: string, confidence: number): ParsedNumber | null {
+  const cleaned = rawText.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return null;
+  const token = cleaned.replace(/^[^0-9A-Za-z]+/, '').replace(/[^0-9A-Za-z]+$/, '');
+  const compact = token.match(/(?:^|\D)(\d{4,6})$/);
+  if (!compact) return null;
+  const digits = compact[1];
+  const totalDigits = digits.slice(-3);
+  const localDigits = digits.slice(0, -3);
+  const total = Number(totalDigits);
+  if (!Number.isInteger(total) || total < 50 || total > 400) return null;
+  const neededConfidence = digits.length >= 6 ? 65 : 55;
+  if (confidence < neededConfidence) return null;
+  const maxLocal = Math.max(total + 60, Math.round(total * 1.35));
+  const plausible = (value: string): boolean => {
+    if (!/^\d{1,3}$/.test(value)) return false;
+    const valueNumber = Number(value);
+    return valueNumber >= 1 && valueNumber <= maxLocal;
+  };
+  let primary = localDigits;
+  const alternatives: string[] = [];
+  if (localDigits.length >= 2) {
+    // PaddleOCR can turn the thin slash into "0" or "1": "2/130" becomes
+    // "20130*", "10/130" becomes "101130*". Keep the direct split as primary
+    // and add the shorter local as an alternative when both are plausible.
+    const last = localDigits[localDigits.length - 1];
+    const shorter = localDigits.slice(0, -1);
+    if ((last === '0' || last === '1') && plausible(shorter)) {
+      if (plausible(localDigits)) {
+        alternatives.push(shorter);
+      } else {
+        // "871130" cannot be 871/130; the last digit was the slash.
+        primary = shorter;
+      }
+    }
+  }
+  if (!plausible(primary)) return null;
+  return {
+    localId: primary,
+    total: totalDigits,
+    raw: cleaned,
+    trimmed: true,
+    slashless: true,
+    ...(alternatives.length > 0 ? { alternatives } : {}),
+  };
+}
+
 export function parseCollectorNumberText(text: string): ParsedNumber | null {
   if (!text) return null;
   const raw = text.replace(/[ \t]+/g, ' ').trim();
@@ -407,7 +464,7 @@ export function validateCollectorNumberForCandidate(
   if (!observed) {
     return { verdict: 'unknown', localIdMatches: null, totalMatches: null, reason: 'No reliable collector number.' };
   }
-  const localMatch = localIdMatches(observed.localId, candidate.localId);
+  const localMatch = numberLocalIds(observed).some((localId) => localIdMatches(localId, candidate.localId));
   let totalMatch: boolean | null = null;
   if (observed.total != null) {
     const observedTotal = Number(observed.total);

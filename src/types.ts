@@ -126,6 +126,10 @@ export interface ParsedNumber {
   /** True for a slash-less compact read ("70111" for 70/111). Must be
    * checked against catalogue candidates before it is trusted. */
   slashless?: boolean;
+  /** Other plausible local numbers for the same compact digit string. For
+   * example "101130" can be 10/130 with the slash read as "1", or 101/130
+   * with the slash dropped. Catalogue and artwork evidence must resolve it. */
+  alternatives?: string[];
 }
 
 export interface OcrReading {

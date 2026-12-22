@@ -346,6 +346,18 @@ export async function getPaddleOcr(): Promise<PaddleOcrInstance> {
   return enginePromise;
 }
 
+/**
+ * Start loading the shared number OCR engine while the camera opens. A failed
+ * load stays failed until the user taps the explicit retry in Diagnostics.
+ */
+export function warmPaddleOcr(): void {
+  if (!isPaddleOcrConfigured()) return;
+  if (enginePromise || engineStatus.state !== 'idle') return;
+  void getPaddleOcr().catch(() => {
+    // The normal scan path reports the real error or uses free OCR fallback.
+  });
+}
+
 /** True while scanning may try the number OCR engine (idle, loading or ready). */
 export function isPaddleOcrUsable(): boolean {
   return engineStatus.state !== 'error';

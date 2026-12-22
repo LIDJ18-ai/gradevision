@@ -262,6 +262,7 @@ export default function BulkBatchResults({
   photo,
   result,
   items,
+  sessionCardCount,
   defaultLanguage,
   busy,
   progress,
@@ -276,6 +277,7 @@ export default function BulkBatchResults({
   photo: { dataUrl: string; width: number; height: number };
   result: MultiScanResult | null;
   items: BulkBatchItem[];
+  sessionCardCount: number;
   defaultLanguage: LanguageCode;
   busy: boolean;
   progress: { message: string; percent: number };
@@ -309,7 +311,7 @@ export default function BulkBatchResults({
               <ImagePlus size={14} /> Another photo
             </button>
             <button type="button" className="btn-secondary h-11 px-3 text-xs" onClick={onOpenCards} data-testid="bulk-batch-open-cards">
-              Session cards ({counts.added})
+              Session cards ({sessionCardCount})
             </button>
           </div>
         </div>
@@ -330,8 +332,16 @@ export default function BulkBatchResults({
               <div className="h-full rounded-full bg-accent-400 transition-all" style={{ width: `${Math.max(3, Math.min(100, progress.percent))}%` }} />
             </div>
             <p className="mt-1 text-[11px] text-ink-400">
-              Cards are processed one at a time. Keep this page open; the camera is not needed for this step.
+              Cards are processed in a small batch. Keep this page open; the camera is not needed for this step.
             </p>
+            <button
+              type="button"
+              className="btn-secondary mt-2 h-9 px-3 text-xs"
+              onClick={onRetake}
+              data-testid="bulk-batch-cancel"
+            >
+              Cancel processing
+            </button>
           </div>
         )}
 

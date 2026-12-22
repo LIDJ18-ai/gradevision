@@ -14,6 +14,7 @@ import {
 import type { PhotoInput } from '@/types';
 import { captureVideoFrame, fileToPhoto } from '@/lib/image';
 import { warmOcr } from '@/lib/ocr';
+import { warmPaddleOcr } from '@/lib/paddleOcr';
 import { warmVisualCatalogue } from '@/lib/visualEngine';
 import {
   cameraErrorMessage,
@@ -245,6 +246,7 @@ export default function ScanPage({
       setMode('camera');
       if (videoRef.current) attachStream(videoRef.current, live);
       warmOcr();
+      warmPaddleOcr();
       warmVisualCatalogue(['en', 'ja']);
       return;
     }
@@ -257,6 +259,7 @@ export default function ScanPage({
       setMode('camera');
       if (videoRef.current) attachStream(videoRef.current, stream);
       warmOcr();
+      warmPaddleOcr();
       warmVisualCatalogue(['en', 'ja']);
     } catch (cameraError) {
       if (requestId !== cameraRequestRef.current) return;

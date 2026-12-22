@@ -141,6 +141,7 @@ export default function BulkScanPage() {
   const [batchProgress, setBatchProgress] = useState({ message: '', percent: 0 });
   const [batchError, setBatchError] = useState<string | null>(null);
   const batchGenerationRef = useRef(0);
+  const batchAbortRef = useRef<AbortController | null>(null);
   const batchFingerprintRef = useRef('');
   const autoAddedKeysRef = useRef<Set<string>>(new Set());
 
@@ -309,6 +310,8 @@ export default function BulkScanPage() {
 
   const resetBatch = () => {
     batchGenerationRef.current += 1;
+    batchAbortRef.current?.abort();
+    batchAbortRef.current = null;
     batchFingerprintRef.current = '';
     setBatchResult(null);
     setBatchItems([]);
@@ -322,6 +325,8 @@ export default function BulkScanPage() {
   useEffect(() => {
     if (stage !== 'identify' || !photo) return;
     const generation = ++batchGenerationRef.current;
+    const controller = new AbortController();
+    batchAbortRef.current = controller;
     const fingerprint = hashPhotoFingerprint(photo);
     batchFingerprintRef.current = fingerprint;
     setBatchBusy(true);
@@ -336,6 +341,7 @@ export default function BulkScanPage() {
           maxCards: 10,
           skipCardmarket: false,
           overlay: true,
+          signal: controller.signal,
           onProgress: (progress) => {
             if (!active || batchGenerationRef.current !== generation) return;
             setBatchProgress({ message: progress.message, percent: progress.percent });
@@ -389,10 +395,12 @@ export default function BulkScanPage() {
         setBatchItems(nextItems);
       } catch (batchFailure) {
         if (!active || batchGenerationRef.current !== generation) return;
+        if (batchFailure instanceof DOMException && batchFailure.name === 'AbortError') return;
         setBatchError(
           batchFailure instanceof Error ? batchFailure.message : 'This photo could not be processed. Try another photo.'
         );
       } finally {
+        if (batchAbortRef.current === controller) batchAbortRef.current = null;
         if (active && batchGenerationRef.current === generation) {
           setBatchBusy(false);
         }
@@ -400,6 +408,7 @@ export default function BulkScanPage() {
     })();
     return () => {
       active = false;
+      controller.abort();
       batchGenerationRef.current += 1;
     };
     // commitSession is stable; photo and stage drive each batch run.
@@ -1121,6 +1130,7 @@ export default function BulkScanPage() {
           photo={photo}
           result={batchResult}
           items={batchItems}
+          sessionCardCount={session.entries.length}
           defaultLanguage={session.language}
           busy={batchBusy}
           progress={batchProgress}
