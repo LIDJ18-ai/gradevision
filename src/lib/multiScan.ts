@@ -76,6 +76,13 @@ export function verifyIdentification(candidates: IdentifiedCard[], parse: OcrPar
     }.`
   );
 
+  const nameWasRead =
+    (parse?.cleanedLines?.length ?? 0) > 0 || (parse?.nameQueries?.length ?? 0) > 0;
+  if (nameWasRead && topName < 0.6) {
+    conflicts.push(
+      `The card name read does not agree with this printing (${top.name}). It is not auto-verified; check the match in Needs Review.`
+    );
+  }
   if (parse?.number && topNumber < 0.5) {
     conflicts.push(
       `Collector number ${parse.number.localId}${parse.number.total ? `/${parse.number.total}` : ''} does not agree with this printing (${top.localId}).`
@@ -155,10 +162,14 @@ export function verifyIdentification(candidates: IdentifiedCard[], parse: OcrPar
   const exactNumberFound = topNumberValue >= 0.9 && top.matchTotalMatched === true;
   const numberAbsent = parse?.number == null;
   const artworkAgrees = topArtworkValue != null && topArtworkValue >= 0.55;
+  // If a card name was read, it must agree with the candidate for automatic
+  // addition. A different Pokémon's exact-number match cannot override the
+  // name that is printed on the card.
+  const nameAgreesOrNoName = readableName || (!nameWasRead && exactNumberFound);
   if (
     (top.confidence === 'high' || top.confidence === 'medium') &&
     hardConflicts.length === 0 &&
-    (readableName || exactNumberFound) &&
+    nameAgreesOrNoName &&
     (numberAbsent || numberConfirmed) &&
     artworkAgrees
   ) {

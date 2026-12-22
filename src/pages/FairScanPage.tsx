@@ -792,11 +792,14 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
   // Signature of the last frame sent to OCR. An unchanged view is skipped so
   // the same card is not read again and again while it stays in the frame.
   const lastFrameSignatureRef = useRef<Uint8Array | null>(null);
+  const frameIdRef = useRef(0);
   const diagRef = useRef({
     lastScanMs: null as number | null,
     lastScanAt: null as string | null,
     lastScanOutcome: null as string | null,
     lastScanSource: null as string | null,
+    lastScanId: null as string | null,
+    lastFrameId: null as number | null,
     lastDuplicateSkipAt: null as string | null,
     lastDuplicateSkipName: null as string | null,
     frameSkipCount: 0,
@@ -978,7 +981,9 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
       scanId: string,
       generation: number,
       sourceCanvas?: HTMLCanvasElement,
-      source: FairScanSource = 'camera'
+      source: FairScanSource = 'camera',
+      scanSignature?: Uint8Array,
+      frameId?: number
     ) => {
       const scanStartedAt = performance.now();
       const recordScan = (outcome: string) => {
@@ -986,6 +991,8 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
         diagRef.current.lastScanAt = new Date().toISOString();
         diagRef.current.lastScanOutcome = outcome;
         diagRef.current.lastScanSource = source;
+        diagRef.current.lastScanId = scanId;
+        diagRef.current.lastFrameId = frameId ?? null;
       };
       setStatus({ kind: 'identifying', message: 'Detecting card and identifying…' });
       let run: MultiScanResult;
@@ -1017,6 +1024,27 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
         return;
       }
       if (!mountedRef.current || scanGenerationRef.current !== generation) return;
+
+      // Stale-frame guard: a result belongs only to the captured frame. If the
+      // live camera view has changed a lot while OCR was running, a new card
+      // (or an empty view) is in front of the camera now. Discard this result
+      // instead of adding the old card after the new one arrived.
+      if (source === 'camera' && scanSignature) {
+        const video = videoRef.current;
+        if (video && video.videoWidth > 0) {
+          try {
+            const liveSignature = frameSignature(video);
+            if (!framesLookSame(scanSignature, liveSignature, 12)) {
+              lastFrameSignatureRef.current = null;
+              recordScan('stale frame discarded');
+              setStatus({ kind: 'detecting', message: 'Detecting card. Hold the new card inside the frame.' });
+              return;
+            }
+          } catch {
+            // If the live frame cannot be checked, keep the captured-frame flow.
+          }
+        }
+      }
 
       const card = run.cards[0];
       const noUsableCard =
@@ -1265,7 +1293,10 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
         { dataUrl: '', width: chosenFrame.canvas.width, height: chosenFrame.canvas.height },
         scanId,
         generation,
-        chosenFrame.canvas
+        chosenFrame.canvas,
+        'camera',
+        signature,
+        ++frameIdRef.current
       );
       if (cancelled || scanGenerationRef.current !== generation) return;
       timer = window.setTimeout(() => void tick(), NEXT_FRAME_DELAY_MS);
@@ -1301,7 +1332,7 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
       scanGenerationRef.current += 1;
       const generation = scanGenerationRef.current;
       lastFrameSignatureRef.current = null;
-      await processFrame(photo, makeFairScanId(), generation, undefined, 'upload');
+      await processFrame(photo, makeFairScanId(), generation, undefined, 'upload', undefined, ++frameIdRef.current);
       if (cameraMode === 'camera') setLoopNonce((value) => value + 1);
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : 'The image could not be opened.');

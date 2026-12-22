@@ -938,6 +938,11 @@ export function scoreCandidate(
   // A different collector number or set code must not win on name or artwork alone.
   if (numberDiffersHard) score = Math.min(score, 0.5);
   if (partialNumber) score = Math.min(score, 0.78);
+  // A visually similar card with no real name or number agreement must not
+  // become the strongest candidate. Artwork alone is not an identification.
+  if (hasVisual && visual >= 0.55 && nameScore < 0.45 && !(numberScore >= 0.9 && !numberDiffersHard)) {
+    score = Math.min(score, 0.62);
+  }
   if (parse.number && localIdMatchesCard && totalRead != null && !totalMatches) score = Math.min(score, 0.8);
   if (parsedCodes.length > 0 && !matchedCandidate && !setNameMatch && candidateCodes.length > 0) {
     score = Math.min(score, 0.68);
@@ -1003,8 +1008,9 @@ export function confidenceFor(
     return 'high';
   }
   if (topScore >= 0.62 && (topNameScore >= 0.55 || topNumberScore >= 0.9)) return 'medium';
-  // Strong independent visual evidence can identify a card when OCR text is
-  // unreadable. It is shown for review, never auto-verified without text/number.
+  // A strong visual candidate can be shown for review when OCR text is
+  // unreadable. It is never verified and never auto-added from artwork alone:
+  // the multi-scan verifier requires name or exact-number support for that.
   if (visualScore != null && visualScore >= 0.72 && (topNameScore >= 0.45 || topNumberScore >= 0.9 || visualScore >= 0.78)) {
     return 'medium';
   }

@@ -21,6 +21,8 @@ export interface ScannerDiagnosticsView {
   lastScanAt: string | null;
   lastScanOutcome: string | null;
   lastScanSource: string | null;
+  lastScanId: string | null;
+  lastFrameId: number | null;
   lastDuplicateSkipAt: string | null;
   lastDuplicateSkipName: string | null;
   frameSkipCount: number;
@@ -224,6 +226,7 @@ export default function ScannerDiagnostics({
           testId="diag-stage"
         />
         <Row label="Last scan duration" value={lastScanText} testId="diag-last-scan" />
+        <Row label="Last scan / frame ID" value={`${view.lastScanId ?? '—'} · frame ${view.lastFrameId ?? '—'}`} testId="diag-scan-frame-id" />
         <Row label="Frame skipped as duplicate" value={duplicateSkipText} testId="diag-duplicate-skip" />
         <Row label="Frame skipped (unchanged view)" value={frameSkipText} testId="diag-frame-skip" />
         <Row

@@ -570,3 +570,50 @@ Tested on the deployed Preview in the cloud desktop browser with
 ### Real iPhone results
 None measured in this environment. Follow the OCR section in
 MOBILE_TEST_PROCEDURE.md on your iPhone and record the Diagnostics rows.
+
+## Phase 6 — stale-frame guard and stricter candidate evidence (2026-12-22)
+
+### Pipeline audit findings
+- Scan flow: camera frame -> detect/warp -> OCR (Paddle number + Tesseract
+  name/number) -> TCGdex catalogue lookup -> ranking/verification -> auto-add.
+- Each continuous scan already ran one at a time, but a result could be added
+  after the presented card had changed while OCR was running. The old frame's
+  result then looked like a stale card.
+- Candidate scoring gave visual similarity a large weight. A visual-only
+  candidate could be medium confidence and could be shown as best in review
+  (for example an unrelated card such as Erika's Maids against a Ninetales
+  photo).
+- Automatic uncertain additions allowed an exact-number match even when the
+  OCR name disagreed.
+- Catalogue is TCGdex live data with full per-language lists cached in memory
+  and card details/sets cached. There is no separate local full-card database.
+  BoosterLab data was not accessible in this workspace, so it was not reused or
+  compared. TCGdex remains the source of truth.
+- Bulk Scan still analyzes one photo as one card. Multi-card photo analysis
+  exists in Multi-card Scan (1-10 cards, separate crops) but was not merged
+  into Bulk Scan in this phase.
+- Detection of digital game interfaces/screens as cards was not solved. It
+  remains a known gap.
+
+### Changes
+- Every scan now carries a unique scan id and frame id (shown in Local
+  Diagnostics as "Last scan / frame ID").
+- Stale-frame guard: after OCR finishes, the live camera image is compared
+  with the captured frame. If the view changed a lot (new card or empty view),
+  the result is discarded and the new frame is scanned. No old card is added
+  after a new card appears.
+- Visual-only candidates cannot outrank name/number evidence: candidate score
+  is capped when a visual match has low name score and no strong number match.
+- Automatic uncertain add no longer accepts an exact number when a card name
+  was read and disagrees with the candidate.
+- A clearly read name that disagrees with the top candidate adds a hard
+  conflict, so the card goes to Needs Review and is not verified.
+- The scan/frame id and the stricter checks are active on Preview.
+
+### Measured checks (desktop Preview, uploads, not iPhone)
+- Physical Charizard binder photo -> Charizard, Base Set 2 4/130, verified
+  (frame 1, Ready Web Worker).
+- Composite c11 -> Pikachu, Base Set 2 87/130, verified in 2.43 s (frame 2).
+- No real-iPhone run was available. Recognition of the reported iPhone cases
+  (Fletchling, Riolu, Quilava, Ninetales, Reshiram) was not re-tested here.
+- Typecheck, lint, 213 tests and production build pass.
