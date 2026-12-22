@@ -494,3 +494,24 @@ Combined symbol result (26 images): 4 correct supporting, 0 incorrect forced,
 - No real mobile device was available in this environment. Rear-camera
   selection, continuous loop reuse, duplicate prevention, focus/exposure
   recovery and real phone speed remain untested on hardware.
+
+## Phase 4 — mobile camera preparation (2026-12-22)
+
+No physical phone was available in this environment. No mobile camera results
+were measured, so none are reported here. Desktop, physical-photo and composite
+results above are unchanged and separate.
+
+Code changes for phone reliability (not measured on a phone):
+- Added an exact rear-camera (`facingMode: environment`) fallback before the
+  basic camera fallback.
+- Scanner now stops the camera stream on unmount. When the tab goes to the
+  background, the in-flight scan is cancelled; returning uses the same live
+  stream.
+- A timed-out or failed scan clears the unchanged-frame signature so the same
+  view can be retried.
+- Reused one small canvas and lowered the quality sample from 480 px to 320 px
+  for the live frame check, to reduce work per camera frame.
+- Mobile preview uses a taller 3:4 frame; the Review count opens Needs review;
+  the status badge shows a spinner while identifying.
+
+Manual phone test procedure: [MOBILE_TEST_PROCEDURE.md](MOBILE_TEST_PROCEDURE.md).

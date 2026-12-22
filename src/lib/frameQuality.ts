@@ -28,6 +28,10 @@ function makeCanvas(width: number, height: number): HTMLCanvasElement {
   return canvas;
 }
 
+// Reuse one small work canvas so the live camera loop does not allocate a new
+// canvas and image buffer for every quality check.
+let sampleCanvas: HTMLCanvasElement | null = null;
+
 export function assessFrameQuality(source: HTMLCanvasElement | HTMLVideoElement, sourceWidth?: number, sourceHeight?: number): FrameQuality {
   const width = sourceWidth ?? (source instanceof HTMLVideoElement ? source.videoWidth : source.width);
   const height = sourceHeight ?? (source instanceof HTMLVideoElement ? source.videoHeight : source.height);
@@ -42,9 +46,12 @@ export function assessFrameQuality(source: HTMLCanvasElement | HTMLVideoElement,
       issues: ['No camera frame is available.'],
     };
   }
-  const sampleW = Math.min(480, Math.max(160, width));
+  const sampleW = Math.min(320, Math.max(160, width));
   const sampleH = Math.max(1, Math.round((sampleW * height) / width));
-  const canvas = makeCanvas(sampleW, sampleH);
+  if (!sampleCanvas) sampleCanvas = makeCanvas(sampleW, sampleH);
+  if (sampleCanvas.width !== sampleW) sampleCanvas.width = sampleW;
+  if (sampleCanvas.height !== sampleH) sampleCanvas.height = sampleH;
+  const canvas = sampleCanvas;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) {
     return { sharpness: 0, brightness: 0, contrast: 0, glare: 0, score: 0, usable: false, issues: ['Canvas is not available.'] };

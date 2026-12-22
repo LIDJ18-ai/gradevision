@@ -820,8 +820,40 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
     return () => {
       mountedRef.current = false;
       scanGenerationRef.current += 1;
+      lastFrameSignatureRef.current = null;
+      streamRef.current = null;
+      // Leaving the scanner must release the camera and its hardware indicator.
+      stopCameraStream();
     };
   }, []);
+
+  // Mobile browsers suspend or stop camera tracks when the tab goes to the
+  // background. Cancel any in-flight scan; on return, keep using the same
+  // live stream (no permission prompt and no new start request).
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) {
+        scanGenerationRef.current += 1;
+        lastFrameSignatureRef.current = null;
+        return;
+      }
+      lastFrameSignatureRef.current = null;
+      if (cameraMode !== 'camera' || pausedRef.current) return;
+      const stream = streamRef.current ?? getLiveCameraStream();
+      const live = stream?.getVideoTracks().some((track) => track.readyState === 'live') ?? false;
+      if (!live) return;
+      const video = videoRef.current;
+      if (video) {
+        if (video.srcObject !== stream) video.srcObject = stream;
+        void video.play().catch(() => {
+          // The existing stream stays ready; the loop retries when frames arrive.
+        });
+      }
+      setStatus({ kind: 'detecting', message: 'Detecting card. Hold one card inside the frame.' });
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [cameraMode]);
 
   useEffect(
     () =>
@@ -970,6 +1002,8 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
       } catch (analysisError) {
         const timedOut = analysisError instanceof Error && analysisError.name === 'TimeoutError';
         recordScan(timedOut ? 'timed out' : 'error');
+        // Let the same view be tried again instead of skipping it as unchanged.
+        lastFrameSignatureRef.current = null;
         if (mountedRef.current && scanGenerationRef.current === generation) {
           setStatus({
             kind: 'error',
@@ -1542,7 +1576,7 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         <div className="min-w-0">
           <section className="panel overflow-hidden p-2.5 sm:p-3" data-testid="fair-camera-panel">
-            <div className="relative aspect-[4/3] max-h-[56vh] w-full overflow-hidden rounded-xl border border-ink-700 bg-black">
+            <div className="relative aspect-[3/4] max-h-[62vh] w-full overflow-hidden rounded-xl border border-ink-700 bg-black sm:aspect-[4/3] sm:max-h-[56vh]">
               {cameraMode === 'camera' ? (
                 <video
                   ref={videoRef}
@@ -1582,15 +1616,19 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
                     <span className="absolute bottom-0 right-0 h-6 w-6 border-b-2 border-r-2 border-accent-400" />
                   </div>
                   <div
-                    className={`absolute left-2.5 top-2.5 max-w-[calc(100%-1.25rem)] rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold backdrop-blur ${statusTone}`}
+                    className={`absolute left-2.5 top-2.5 inline-flex max-w-[calc(100%-1.25rem)] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold backdrop-blur ${statusTone}`}
                     data-testid="fair-status-message"
+                    role="status"
+                    aria-live="polite"
                   >
+                    {status.kind === 'identifying' && <Loader2 size={12} className="animate-spin" />}
                     {status.message}
                   </div>
                 </>
               )}
               {cameraMode !== 'camera' && (
-                <div className={`absolute left-2.5 top-2.5 max-w-[calc(100%-1.25rem)] rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold backdrop-blur ${statusTone}`} data-testid="fair-status-message">
+                <div className={`absolute left-2.5 top-2.5 inline-flex max-w-[calc(100%-1.25rem)] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold backdrop-blur ${statusTone}`} data-testid="fair-status-message" role="status" aria-live="polite">
+                  {status.kind === 'identifying' && <Loader2 size={12} className="animate-spin" />}
                   {status.message}
                 </div>
               )}
@@ -1686,10 +1724,16 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
                 <p className="num text-xl font-extrabold text-accent-300">{session.entries.length}</p>
                 <p className="text-[10px] text-ink-400">Added</p>
               </div>
-              <div className="rounded-lg border border-ink-700 bg-ink-950/50 px-2 py-2" data-testid="fair-count-review">
+              <button
+                type="button"
+                className="rounded-lg border border-ink-700 bg-ink-950/50 px-2 py-2 text-center"
+                onClick={() => document.querySelector('[data-testid="fair-review-queue"]')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })}
+                data-testid="fair-count-review"
+                aria-label={`${reviews.length} cards waiting in Needs review. Go to Needs review.`}
+              >
                 <p className="num text-xl font-extrabold text-amber-300">{reviews.length}</p>
                 <p className="text-[10px] text-ink-400">Review</p>
-              </div>
+              </button>
             </div>
 
             <div className="mt-3 rounded-lg border border-ink-700 bg-ink-950/40 p-2.5">

@@ -100,6 +100,10 @@ const CAMERA_ATTEMPTS: MediaStreamConstraints[] = [
   },
   {
     audio: false,
+    video: { facingMode: { exact: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+  },
+  {
+    audio: false,
     video: { facingMode: { ideal: 'environment' } },
   },
   {
