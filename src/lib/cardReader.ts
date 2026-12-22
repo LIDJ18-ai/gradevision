@@ -368,18 +368,22 @@ export async function readCardName(
   card: HTMLCanvasElement,
   profile: OcrProfile = 'latin'
 ): Promise<NameReading> {
-  const variants: typeof TITLE_VARIANTS =
-    profile === 'japanese'
-      ? [
-          ...TITLE_VARIANTS,
-          // Japanese titles sit under the stage stamp; a tighter band avoids
-          // reading stamp noise from the far left and neighbour text at the edge.
-          { label: 'title-jp-tight-gray', region: { x0: 0.18, y0: 0.08, x1: 0.98, y1: 0.22 }, mode: 'gray', psm: 'block', pad: 0 },
-          { label: 'title-jp-tight-invert', region: { x0: 0.18, y0: 0.08, x1: 0.98, y1: 0.22 }, mode: 'invert', psm: 'block', pad: 0 },
-        ]
-      : TITLE_VARIANTS;
-  const results = await Promise.all(
-    variants.map(async (variant) => {
+  const japaneseProfile = profile === 'japanese';
+  // Stage the title variants: the upper title bands are enough for most
+  // cards. The lower bands exist to skip a vintage "Stage / Evolves from"
+  // line, and Japanese tight bands exist for Japanese titles. They still run
+  // when the first stage found no valid title (or only a very weak read), so
+  // accuracy is kept while clear cards and mobile workers do less work.
+  const primaryVariants: typeof TITLE_VARIANTS = japaneseProfile
+    ? [
+        { label: 'title-jp-tight-gray', region: { x0: 0.18, y0: 0.08, x1: 0.98, y1: 0.22 }, mode: 'gray', psm: 'block', pad: 0 },
+        { label: 'title-jp-tight-invert', region: { x0: 0.18, y0: 0.08, x1: 0.98, y1: 0.22 }, mode: 'invert', psm: 'block', pad: 0 },
+      ]
+    : TITLE_VARIANTS.slice(0, 2);
+  const fallbackVariants: typeof TITLE_VARIANTS = japaneseProfile ? TITLE_VARIANTS.slice(0, 2) : TITLE_VARIANTS.slice(2);
+  const runVariants = async (variants: typeof TITLE_VARIANTS) =>
+    Promise.all(
+      variants.map(async (variant) => {
       const canvas = drawCrop(card, variant.region, variant.psm === 'line' ? 1500 : 1400, variant.mode, variant.pad);
       let ocr: DetailedOcrResult;
       try {
@@ -412,8 +416,15 @@ export async function readCardName(
       }
       candidates.sort((a, b) => b.score - a.score);
       return { debug, candidates };
-    })
-  );
+      })
+    );
+  const results = await runVariants(primaryVariants);
+  const primaryAccepted = results.some((result) => result.candidates.length > 0);
+  const primaryConfidence = results.reduce((max, result) => Math.max(max, result.debug.confidence), 0);
+  if (!primaryAccepted || primaryConfidence < 35) {
+    const fallback = await runVariants(fallbackVariants);
+    results.push(...fallback);
+  }
 
   const bestByLine = new Map<string, number>();
   const debug: NameVariantDebug[] = [];
@@ -801,6 +812,35 @@ async function readPaddleTitle(card: HTMLCanvasElement): Promise<{
   }
 }
 
+/**
+ * Decide whether an OCR line deserves a tight high-resolution retry. This
+ * keeps only short, number-shaped lines (a fraction with a misread slash, a
+ * compact slash-less digit run, or the slash-like letters W/I/U/O) so attack
+ * sentences and flavour text do not trigger extra PaddleOCR calls.
+ */
+export function looksLikeTightNumberCandidate(text: string, fromCorner = false): boolean {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (!clean || !/\d/.test(clean)) return false;
+  const compact = clean.replace(/[^0-9A-Za-z/*%|.-]/g, '');
+  if (fromCorner) {
+    // Corner-band lines are single tokens. Accept a fraction-looking token with
+    // a slash, percent sign or a slash-like letter.
+    if (/\s/.test(clean)) return false;
+    return compact.length >= 3 && compact.length <= 16 && /(?:\/|%|[WIUwiu])/.test(clean);
+  }
+  if (compact.length === 0 || compact.length > 14) return false;
+  if (/[/%]/.test(compact)) return true;
+  const trimmed = compact.replace(/[★*]+$/g, '');
+  // Compact slash-less digits, for example the mobile read "41130" or "4130*".
+  if (/^\d{4,6}$/.test(trimmed)) return true;
+  // Slash-less compact read with digit-like/slash-like letters only ("4WI30").
+  if (trimmed.length >= 4 && trimmed.length <= 8) {
+    const letters = trimmed.replace(/[^A-Za-z]/g, '');
+    if (letters.length > 0 && letters.length <= 2 && /^[WIUwiuOoIl]+$/.test(letters)) return true;
+  }
+  return false;
+}
+
 const CORNER_WIDTH = 640;
 const CORNER_GAP = 36;
 const CORNER_TOP = 0.85;
@@ -963,9 +1003,17 @@ export async function readCardNumber(
   options: {
     paddleCanvas?: HTMLCanvasElement;
     tightCanvas?: HTMLCanvasElement;
+    /** Lazy alternative to tightCanvas: built only when a tight retry is needed. */
+    getTightCanvas?: () => HTMLCanvasElement | undefined;
     allowBareNumber?: boolean;
   } = {}
 ): Promise<NumberReading> {
+  let tightCanvasResolved: HTMLCanvasElement | undefined;
+  const resolveTightCanvas = (fallback: HTMLCanvasElement): HTMLCanvasElement => {
+    if (tightCanvasResolved) return tightCanvasResolved;
+    tightCanvasResolved = options.getTightCanvas?.() ?? options.tightCanvas ?? fallback;
+    return tightCanvasResolved;
+  };
   const debug: NumberVariantDebug[] = [];
   const readings: NumberRead[] = [];
   let timingLast = performance.now();
@@ -1095,6 +1143,11 @@ export async function readCardNumber(
   // Stage 0: PaddleOCR (PP-OCRv6 small, on-device).
   //  0a: fast combined left+right number corners (handles every era layout).
   //  0b: full bottom band when the corners did not give a reliable number.
+  // When the dedicated PaddleOCR reader completed at least one read, the old
+  // fixed Tesseract layout-band and compact-corner retries are redundant after
+  // the coarse Tesseract pass. They still run in full when PaddleOCR is not
+  // usable (offline fallback or engine failure).
+  let paddleReadCompleted = false;
   if (isPaddleOcrConfigured() && isPaddleOcrUsable()) {
     const paddleCard = options.paddleCanvas ?? card;
     const cornerLines: Array<{
@@ -1105,6 +1158,7 @@ export async function readCardNumber(
     try {
       const corners = makePaddleCornerBand(paddleCard);
       const paddle = await recognizeWithPaddle(corners.canvas);
+      paddleReadCompleted = true;
       paddle.lines.forEach((line, index) => {
         addContext(line.text);
         const info = corners.infoFor(line.polygon) ?? undefined;
@@ -1246,30 +1300,29 @@ export async function readCardNumber(
     // Stage 0d: tight crop around a number-like line from the wide band or
     // number corners. This uses the same model (the compact one on phones)
     // and fixes reads where a band loses digits or reads "/" as "W"/"U".
-    const numberLike = (text: string) => {
-      if (!/[0-9]/.test(text)) return false;
-      if (/(?:\/|%|\.)/.test(text)) return true;
-      return text.length <= 10 && /^[0-9A-Za-z★*|]+$/.test(text) && /[A-Za-z]/.test(text);
-    };
     const tightCandidates: Array<{ text: string; box?: NormalizedBox }> = [];
     for (const line of wideLines) {
-      if (!numberLike(line.text)) continue;
+      if (!looksLikeTightNumberCandidate(line.text, false)) continue;
       tightCandidates.push({
         text: line.text,
         box: wideBottomBandInfo(line.polygon, wideSize.width, wideSize.height)?.box ?? undefined,
       });
     }
     for (const line of cornerLines) {
-      if (!numberLike(line.text)) continue;
-      // Only corner lines that look like a fraction with a misread slash.
-      if (!/(?:\/|%|\.|[WIUwiu])/.test(line.text)) continue;
+      if (!looksLikeTightNumberCandidate(line.text, true)) continue;
       tightCandidates.push({ text: line.text, box: line.info?.box ?? undefined });
     }
     let tightAttempts = 0;
+    const triedTightBoxes = new Set<string>();
     for (const candidate of tightCandidates) {
       if (tightAttempts >= 3) break;
       const info = candidate;
       if (!info.box) continue;
+      // The same line can be reported by more than one stage. Do not read the
+      // same tight box twice.
+      const boxKey = [info.box.x0, info.box.y0, info.box.x1, info.box.y1].map((v) => v.toFixed(3)).join(',');
+      if (triedTightBoxes.has(boxKey)) continue;
+      triedTightBoxes.add(boxKey);
       tightAttempts += 1;
       debug.push({
         label: `paddle-tight-${tightAttempts}-box`,
@@ -1278,7 +1331,7 @@ export async function readCardNumber(
         parsed: null,
       });
       try {
-        const tight = makePaddleTightNumberCrop(options.tightCanvas ?? paddleCard, info.box);
+        const tight = makePaddleTightNumberCrop(resolveTightCanvas(paddleCard), info.box);
         const paddle = await recognizeWithPaddle(tight.canvas);
         paddle.lines.forEach((tightLine, index) => {
           addContext(tightLine.text);
@@ -1392,8 +1445,9 @@ export async function readCardNumber(
   if (!decision.accepted) decision = acceptStrongGroup(decision) ?? decision;
   markTiming('coarse-stage');
 
-  // Stage 2: predefined layout-band candidates only when stage 1 did not settle.
-  if (!decision.accepted) {
+  // Stage 2: predefined layout-band candidates only when stage 1 did not settle
+  // and the dedicated PaddleOCR reads did not complete.
+  if (!decision.accepted && !paddleReadCompleted) {
     const crops = collectorNumberCrops(card);
     await Promise.all(
       crops.map(async (crop) => {
@@ -1419,7 +1473,7 @@ export async function readCardNumber(
 
   // Last compact-corner pass: a tight vintage bottom-right crop read in raw
   // colour and inverted, so a very small number keeps its original strokes.
-  if (!decision.accepted) {
+  if (!decision.accepted && !paddleReadCompleted) {
     const compactRegion: Box = { x0: 0.87, y0: 0.955, x1: 0.997, y1: 0.999 };
     await Promise.all(
       (['raw', 'invert'] as CropMode[]).map(async (mode) => {
@@ -1452,8 +1506,12 @@ export async function readCardText(
   card: HTMLCanvasElement,
   options: {
     nameCanvas?: HTMLCanvasElement;
+    /** Lazy alternative to nameCanvas: built only when the title fallback is needed. */
+    getNameCanvas?: () => HTMLCanvasElement | undefined;
     numberCanvas?: HTMLCanvasElement;
     tightCanvas?: HTMLCanvasElement;
+    /** Lazy alternative to tightCanvas: built only when a tight retry is needed. */
+    getTightCanvas?: () => HTMLCanvasElement | undefined;
     profile?: OcrProfile;
     /** Reuse a collector-number reading already computed for the same card crop. */
     numberReading?: NumberReading;
@@ -1468,6 +1526,7 @@ export async function readCardText(
     : readCardNumber(card, {
         paddleCanvas: options.numberCanvas,
         tightCanvas: options.tightCanvas,
+        getTightCanvas: options.getTightCanvas,
         allowBareNumber: profile === 'japanese',
       }).then((value) => ({ value, ms: performance.now() - numberStart }));
   const nameStart = performance.now();
@@ -1475,8 +1534,9 @@ export async function readCardText(
   const log: string[] = [];
   // A detected box can cut off the top of a tilted card or case. If no valid
   // name was found, try the slightly expanded card crop as a second frame.
-  if (!name.accepted && options.nameCanvas && options.nameCanvas !== card) {
-    const expanded = await readCardName(options.nameCanvas, profile);
+  const expandedNameCanvas = !name.accepted ? options.getNameCanvas?.() ?? options.nameCanvas : undefined;
+  if (!name.accepted && expandedNameCanvas && expandedNameCanvas !== card) {
+    const expanded = await readCardName(expandedNameCanvas, profile);
     log.push(
       `Expanded title fallback: ${expanded.accepted ? `read ${expanded.lines.slice(0, 2).join(' / ')}` : 'no valid title line'}.`
     );

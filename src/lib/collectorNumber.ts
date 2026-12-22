@@ -77,7 +77,9 @@ function validLocalAgainstTotal(localId: string, total: number | null): boolean 
  * resolve the ambiguity. Low-confidence reads are rejected.
  */
 export function parseCompactSlashlessNumber(rawText: string, confidence: number): ParsedNumber | null {
-  const cleaned = rawText.replace(/\s+/g, ' ').trim();
+  // NFKC turns full-width digits and slashes (common in Japanese OCR output)
+  // into ASCII before the compact split. No digit is invented.
+  const cleaned = rawText.normalize('NFKC').replace(/\s+/g, ' ').trim();
   if (!cleaned) return null;
   const token = cleaned.replace(/^[^0-9A-Za-z]+/, '').replace(/[^0-9A-Za-z]+$/, '');
   const compact = token.match(/(?:^|\D)(\d{4,6})$/);
@@ -125,7 +127,8 @@ export function parseCompactSlashlessNumber(rawText: string, confidence: number)
 
 export function parseCollectorNumberText(text: string): ParsedNumber | null {
   if (!text) return null;
-  const raw = text.replace(/[ \t]+/g, ' ').trim();
+  // Full-width Japanese digits/slashes (０１５／０６５) become ASCII first.
+  const raw = text.normalize('NFKC').replace(/[ \t]+/g, ' ').trim();
   if (!raw) return null;
   if (/©|copyright|\b(?:19|20)\d{2}\b/i.test(raw)) return null;
   if (/\b(?:HP|LV\.?|LEVEL)\b/i.test(raw)) return null;

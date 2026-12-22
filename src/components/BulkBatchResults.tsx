@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { AlertTriangle, Check, CheckCircle2, ImagePlus, Loader2, Pencil, Search, Trash2, Undo2 } from 'lucide-react';
 import type { IdentifiedCard, LanguageCode, MultiScanResult } from '@/types';
 import { LANGUAGES, languageLabel } from '@/data/languages';
@@ -7,9 +7,12 @@ import { searchCatalogueManual } from '@/lib/identify';
 import {
   bulkCardDisposition,
   bulkCardErrorText,
+  bulkConfidenceExplanation,
+  bulkFilterItems,
   bulkSuggestedCandidate,
   summarizeBulkBatch,
   type BulkBatchItem,
+  type BulkReviewFilter,
 } from '@/lib/bulkBatch';
 import CardImage from '@/components/CardImage';
 
@@ -37,10 +40,19 @@ function BulkBatchCard({ item, defaultLanguage, onAdd, onDismiss, onRemoveAdded 
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [results, setResults] = useState<IdentifiedCard[]>([]);
+  const [correctOpen, setCorrectOpen] = useState(false);
+  const cardRef = useRef<HTMLElement | null>(null);
   const errorLine = bulkCardErrorText(card);
   const added = item.state === 'added';
   const isCardBack = card.status === 'card-back' || card.cardKind === 'back';
   const isManual = card.detectionSource === 'manual';
+  const printingConfirmed = added ? !item.uncertain : disposition === 'verified';
+  const confidenceText =
+    added && !item.uncertain ? 'Printing confirmed by your selection.' : bulkConfidenceExplanation(card);
+  const openReview = () => {
+    setCorrectOpen(true);
+    window.setTimeout(() => cardRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
+  };
 
   const runSearch = async () => {
     if (!query.trim() && !number.trim()) {
@@ -89,7 +101,7 @@ function BulkBatchCard({ item, defaultLanguage, onAdd, onDismiss, onRemoveAdded 
   );
 
   return (
-    <article className="panel p-3.5 sm:p-4" data-testid={`bulk-card-${item.id}`} data-card-index={item.index}>
+    <article ref={cardRef} className="panel p-3.5 sm:p-4" data-testid={`bulk-card-${item.id}`} data-card-index={item.index}>
       <div className="flex flex-wrap gap-3 sm:flex-nowrap">
         <div className="flex shrink-0 gap-2">
           <img
@@ -130,6 +142,14 @@ function BulkBatchCard({ item, defaultLanguage, onAdd, onDismiss, onRemoveAdded 
               {errorLine}
             </p>
           )}
+          <p
+            className={`mt-1.5 text-[11px] leading-relaxed ${
+              printingConfirmed ? 'text-accent-200' : 'text-amber-100/90'
+            }`}
+            data-testid={`bulk-card-printing-${item.id}`}
+          >
+            {confidenceText}
+          </p>
           {disposition === 'uncertain' && !added && (
             <p className="mt-1 text-[11px] leading-relaxed text-amber-200">
               Incomplete evidence. This card is not verified. Check the collector number, then add it with the Uncertain marker or correct it below.
@@ -166,6 +186,16 @@ function BulkBatchCard({ item, defaultLanguage, onAdd, onDismiss, onRemoveAdded 
                 <Undo2 size={14} /> Remove from session
               </button>
             )}
+            {!isCardBack && !added && (
+              <button
+                type="button"
+                className="btn-secondary h-10 px-3 text-xs"
+                onClick={openReview}
+                data-testid={`bulk-card-open-${item.id}`}
+              >
+                <Pencil size={14} /> {disposition === 'verified' ? 'Replace printing' : 'Open uncertain card'}
+              </button>
+            )}
             {!added && (
               <button
                 type="button"
@@ -199,7 +229,11 @@ function BulkBatchCard({ item, defaultLanguage, onAdd, onDismiss, onRemoveAdded 
           )}
 
           {!isCardBack && !added && (
-            <details className="mt-2.5 border-t border-ink-800 pt-2">
+            <details
+              className="mt-2.5 border-t border-ink-800 pt-2"
+              open={correctOpen}
+              onToggle={(event) => setCorrectOpen(event.currentTarget.open)}
+            >
               <summary className="cursor-pointer text-xs font-semibold text-ink-300">Correct this card</summary>
               <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_6rem_8rem_auto]">
                 <input
@@ -302,11 +336,15 @@ export default function BulkBatchResults({
   onOpenCards: () => void;
   onOpenManualCrop: () => void;
 }) {
+  const [filter, setFilter] = useState<BulkReviewFilter>('all');
   const counts = summarizeBulkBatch(items);
   const pendingVerified = items.filter(
     (item) => item.state === 'pending' && bulkCardDisposition(item.card.status) === 'verified'
   ).length;
-  const visible = items.filter((item) => item.state !== 'dismissed');
+  const visible = bulkFilterItems(items, filter);
+  const activeItems = bulkFilterItems(items, 'all');
+  const reviewCount = activeItems.filter((item) => bulkCardDisposition(item.card.status) !== 'verified').length;
+  const verifiedCount = activeItems.filter((item) => bulkCardDisposition(item.card.status) === 'verified').length;
 
   return (
     <div className="mx-auto max-w-7xl px-3 py-4 sm:px-6" data-testid="bulk-batch-view">
@@ -418,6 +456,44 @@ export default function BulkBatchResults({
             <Pencil size={14} /> Crop a card manually
           </button>
         </div>
+      )}
+
+      {!busy && activeItems.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Filter detected cards" data-testid="bulk-batch-filters">
+          <button
+            type="button"
+            aria-pressed={filter === 'all'}
+            className={`btn-secondary h-10 px-3 text-xs ${filter === 'all' ? 'border-accent-400 text-white' : ''}`}
+            onClick={() => setFilter('all')}
+            data-testid="bulk-filter-all"
+          >
+            All cards ({activeItems.length})
+          </button>
+          <button
+            type="button"
+            aria-pressed={filter === 'review'}
+            className={`btn-secondary h-10 px-3 text-xs ${filter === 'review' ? 'border-accent-400 text-white' : ''}`}
+            onClick={() => setFilter('review')}
+            data-testid="bulk-filter-review"
+          >
+            <AlertTriangle size={14} /> Review uncertain cards together ({reviewCount})
+          </button>
+          <button
+            type="button"
+            aria-pressed={filter === 'verified'}
+            className={`btn-secondary h-10 px-3 text-xs ${filter === 'verified' ? 'border-accent-400 text-white' : ''}`}
+            onClick={() => setFilter('verified')}
+            data-testid="bulk-filter-verified"
+          >
+            <CheckCircle2 size={14} /> Verified ({verifiedCount})
+          </button>
+        </div>
+      )}
+
+      {!busy && activeItems.length > 0 && visible.length === 0 && (
+        <p className="panel mt-3 px-4 py-3 text-sm text-ink-300" data-testid="bulk-batch-filter-empty">
+          No cards in this group. Choose another filter to see the rest of the photo.
+        </p>
       )}
 
       {!busy && visible.length > 0 && (

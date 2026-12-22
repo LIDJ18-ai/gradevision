@@ -166,3 +166,18 @@ export function framesLookSame(
 ): boolean {
   return frameSignatureDifference(a, b) <= threshold;
 }
+
+/**
+ * True when an in-flight OCR result belongs to an old camera frame. If the
+ * live view changed while OCR was running, the result must be discarded so an
+ * old card name or price never appears under a newly presented card. When a
+ * signature is missing the caller keeps the captured-frame flow.
+ */
+export function isStaleCameraResult(
+  capturedSignature: Uint8Array,
+  liveSignature: Uint8Array,
+  threshold = 12
+): boolean {
+  if (capturedSignature.length === 0 || liveSignature.length === 0) return false;
+  return !framesLookSame(capturedSignature, liveSignature, threshold);
+}

@@ -1347,3 +1347,231 @@ Per-photo desktop result (full profile):
 - iOS Safari IndexedDB Tesseract language cache, first-load time and model re-use after reload.
 - Japanese OCR with the iPhone camera on a physical card whose collector number is visible, to confirm exact Japanese printing (not testable from this photo set).
 - Camera permission flows, safe-area/layout, rotation/background interruptions, Diagnostics log visibility and share/save behaviour on iOS.
+
+## Phase 15 — real-world quality, Japanese candidates, mobile readiness (2026-12-22)
+
+Baseline: Phase 14 commit `0bd82b9`. No verification threshold was lowered;
+no ground-truth file was changed (`public/benchmark/real/phase12-test-set.json`
+and `japanese-phase14-test-set.json` are untouched). All measurements below use
+the same physical photos on the same cloud VM, through the browser module API
+(`analyzeSinglePhoto`, warm models, `skipCardmarket: true`) unless stated.
+Desktop = desktop profile. “Mobile” = desktop Chromium with a forced iPhone user
+agent and `?ocrProfile=mobile` (one-worker compact profile). **No physical
+iPhone was tested.**
+
+### Root causes investigated and changes
+
+1. **Japanese title/noise handling** — the old Latin-first title reader tried
+too many variants on every card, and meaningful Japanese lines could be mixed
+with neighbour text or a noisy pass. `src/lib/cardReader.ts` now stages title
+variants: Latin `title-gray` + `title-invert` first, with lower variants only
+when no accepted title exists or maximum confidence is below 35; Japanese runs
+tight gray/invert bands first and generic upper bands only if needed. A noisy
+Japanese pass cannot overwrite a clean Latin title. Tight Paddle number retries
+now accept only number-shaped lines (`looksLikeTightNumberCandidate`) and
+dedupe repeated boxes. `src/lib/ocrParse.ts` and `src/lib/collectorNumber.ts`
+normalise full-width Japanese digits and slash with NFKC. Lazy warp getters in
+`src/lib/cardReader.ts` / `src/lib/multiScan.ts` avoid building unused 2000 px
+and expanded-title warps.
+2. **Repeated OCR work** — after a completed PaddleOCR corner read, the old
+fixed Tesseract layout-band and compact-corner retries ran even when the
+coarse Tesseract pass had already failed to find a number. Those two retries
+now run only when PaddleOCR did not complete a read (Paddle unavailable,
+offline fallback, or engine failure), while the coarse Tesseract pass and full
+fallback remain. Japanese second-pass number reading was already reused from
+Phase 14. Per-card cache keys, OCR worker isolation, cancellation and
+stale-result protection are unchanged. No parallel OCR was added.
+3. **Continuous scanning** — `isStaleCameraResult` is extracted in
+`src/lib/frameQuality.ts` and used in `FairScanPage.tsx`. The capture loop wraps
+`processFrame` in try/catch, records the error and clears the skipped-frame
+signature so an OCR failure never stops the loop; `lastScanError` is tracked in
+Diagnostics. The stale guard discards an OCR result when the live frame changed
+substantially while OCR was running.
+4. **Bulk Scan clarity** — `src/lib/bulkBatch.ts` adds `bulkFilterItems` (All /
+Review uncertain cards together / Verified) and `bulkConfidenceExplanation`
+(plain-language name/number/artwork evidence, explicit printing-confirmed
+state, named tie between printings). `src/components/BulkBatchResults.tsx` shows
+filter chips, an explicit Printing confirmed / Printing not confirmed line, a
+confidence explanation, an “Open uncertain card” button that opens correction
+and search, remove/dismiss false detections, and add/accept controls. Added
+verified and uncertain cards stay visibly distinct (`Added · Verified` vs
+`Added · Uncertain`).
+5. **iPhone readiness** — `index.html` adds `viewport-fit=cover`; `src/index.css`
+adds safe-area padding; `src/components/Header.tsx` nav targets are 44 px high;
+Needs Review confirm/delete buttons in `FairScanPage.tsx` are 44 px high.
+`src/components/ScannerDiagnostics.tsx` adds a concise summary: active OCR
+profile/device, worker status, model status, last scan duration/outcome, last
+OCR error, successful identifications in this session and Needs Review count.
+
+Files changed: `src/lib/cardReader.ts`, `src/lib/multiScan.ts`,
+`src/lib/ocrParse.ts`, `src/lib/collectorNumber.ts`, `src/lib/frameQuality.ts`,
+`src/lib/bulkBatch.ts`, `src/pages/FairScanPage.tsx`,
+`src/components/ScannerDiagnostics.tsx`, `src/components/BulkBatchResults.tsx`,
+`src/components/Header.tsx`, `index.html`, `src/index.css`,
+`src/tests/phase15.test.ts` (11 new tests), `OCR_BENCHMARK.md` (this section).
+
+### Japanese identification results (same 2 physical faces)
+
+| Photo | Japanese face | Detected | Evidence | Desktop result | Mobile compact result |
+| --- | --- | --- | --- | --- | --- |
+| `px-9661252.jpg` | inner Dark Charizard | yes (correct inner quad; desktop also surfaces the known misaligned neighbour-including quad) | partial title evidence; top `ja:PMCG4-015 わるいリザード` tied with `ja:PMCG4-017 わるいリザードン`; no collector number | `needs-review`, top `ja:PMCG4-015`, both tied candidates kept, **not verified**, no English substituted | `needs-review` on inner card, same `ja:PMCG4-015`/`017` candidate, **not verified** |
+| `px-9661256.jpg` | overexposed left card | partial face | OCR still garbage (`cv esse`/no usable title); no number | `unidentified`, **not verified** | `unidentified`, **not verified** |
+
+- Japanese exact verified **0/2**; Japanese auto-added **0/2**; Japanese wrong
+  English auto-added **0**; a useful Japanese family candidate is surfaced in
+  Needs Review for **1/2** faces on both profiles.
+- The Japanese tie between `PMCG4-015` and `PMCG4-017` is preserved in the
+  candidate list because the visible partial title cannot separate them. TCGdex
+  has no artwork for these old printings, so no visual tie-break exists. No
+  new Japanese benchmark ground truth was created: no additional physical
+  Japanese card with a confirmed identity and visible collector number exists.
+- A clean English title is still kept on English cards; Japanese candidates are
+  never converted into an English guess.
+
+### Single-card results (same 6 English physical photos)
+
+| Profile | Verified | Uncertain | Needs Review / Unid | Name | Number | Top-1 exact printing | Cold first scan | Warm average (range) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Desktop full | **5/6** | 1/6 (Pikachu) | 0 / 0 | 6/6 | 5/6 | **6/6** | **8.18 s** | **4.52 s** (3.07–5.50 s) |
+| Mobile compact | **5/6** | 1/6 (Pikachu) | 0 / 0 | 6/6 | 5/6 | **6/6** | **4.46 s** | **5.37 s** (3.01–8.16 s) |
+
+- Pikachu `70/111` still stays uncertain because the tiny blurred number is not
+  accepted; no fake slash or digit is inserted. Verified correctness remains
+  **100%** (no wrong printing automatically verified or added).
+- Phase 14 comparison: desktop single cold 8.68 s → 8.18 s, warm avg 4.52 s →
+  4.52 s (unchanged); mobile compact cold 9.16 s → 4.46 s (first scan after fresh
+  page load with HTTP-cached models; VM/cache variance affects cold), warm avg
+  6.04 s → 5.37 s (−11.1%).
+
+### Multi-card performance before and after (same photos)
+
+All four multi photos were measured warm on the desktop profile (after page
+warm-up) and on the mobile compact profile. “2-card” is `px-8811594.jpg`;
+“4-card” are `px-9661252`, `1254`, `1256` (1256 detects 3 faces).
+
+| Photo | Cards detected | Desktop Phase 14 | Desktop Phase 15 | Change | Mobile compact Phase 15 |
+| --- | --- | --- | --- | --- | --- |
+| `px-8811594.jpg` | 2/2 | 14.77 s | **14.65 s** | −0.8% | **10.85 s** |
+| `px-9661252.jpg` | 4/4 | 36.41 s | **29.45 s** | **−19.1%** | **25.24 s** |
+| `px-9661254.jpg` | 4/4 | 29.65 s | **26.00 s** | **−12.3%** | **19.14 s** |
+| `px-9661256.jpg` | 3/4 | 34.24 s | **33.13 s** | −3.2% | **18.04 s** |
+| Four-photo average | — | 28.77 s (same four photos) | **25.81 s** | **−10.3%** | **18.32 s** |
+| Four-photo median | — | 31.95 s (same four photos) | **27.73 s** | — | **18.59 s** |
+
+- Phase 14 report average for its wider set was 27.01 s desktop and 26.34 s
+  mobile (median 25.90 s). On the same four multi photos now measured, mobile
+  compact average is **18.32 s vs 26.34 s (−30.4%)** and median **18.59 s vs
+  25.90 s (−28.2%)**. Desktop same-photo average is 25.81 s vs 28.77 s
+  (−10.3%). VM load varies between runs; repeated `1252` desktop runs in this
+  phase were 29.45 s, 32.14 s and 35.89 s against a same-VM pre-change baseline
+  of 38.98 s, so the direction is consistent but exact times are not phone
+  times.
+- Per-crop OCR times (illustrative, mobile compact `px-9661252`): card 1 5.22 s,
+  card 2 6.74 s, card 3 4.87 s, card 4 4.04 s (total 25.24 s). Desktop
+  `px-9661252`: card 1 19.54 s, card 2 18.37 s (number reused), card 3 21.15 s,
+  card 4 7.65 s (total 29.45 s; cards overlap in the desktop pool). The largest
+  remaining costs are PaddleOCR number stages on unreadable inner cards; the
+  gains come from skipping redundant Tesseract layout/compact retries after a
+  completed Paddle read, lazy warps, and fewer title variants.
+- Desktop multi detection preserved: **13/14 true detected faces** across the
+  four multi photos, **0 false detections**, **0 duplicate crops**, 1 missed
+  face (`1256` middle). Status counts across detected cards: verified 2, Needs
+  Review 5, unidentified 6. Confirmed ground-truth faces: top-1 **3/3**
+  (`881` right `en:sma-SV49 SV49/SV94` verified, `1254` front `en:base4-4
+  4/130` verified, `1252` front `en:base4-4` Needs Review top-1);
+  automatically verified correctness **2/2 = 100%**.
+- Mobile compact multi preserved the same detection counts (13/14, 0 false,
+  0 duplicate; `1256` middle missed), same two verified cards (`881` right,
+  `1254` front `4/130`), and surfaced the Japanese `ja:PMCG4-015`/`017` tie in
+  Needs Review on `1252`. No wrong printing was auto-added on either profile.
+- Cold vs warm: single cold is first scan after a fresh page load (models
+  already HTTP-cached; worker/model compile/init included). First scan after a
+  completely cold browser cache also downloads models/WASM and was not
+  re-measured on mobile.
+
+### Continuous scanning — synthetic camera simulation (NOT a physical iPhone)
+
+Headless Chromium with a fake canvas video stream (1200×1800 portrait, 12 fps,
+real card photos drawn into the frame); a synthetic stream, not a real camera
+or phone. Same desktop profile and dev build.
+
+- Camera stayed live during all steps; After the dev-server StrictMode mount
+  cancelled the first auto-open, clicking Start camera recovered and the video
+track stayed live.
+- Card A (`real-blastoise-dark.jpg`) stayed in view: auto-detected and added as
+  **verified Blastoise, Base Set 2 2/130 in 5.99 s**; kept in view for 5 more
+  seconds → still **1 added**, 0 review, no duplicate add, camera still live.
+- Fast replace / in-flight scan: card B (`real-charizard-binder.jpg`) began
+  identifying 1.19 s after presentation; card C (`real-mewtwo-figurine.jpg`)
+  replaced it 0.25 s later. The in-flight B result was discarded (status returned
+  to “Detecting card. Hold the new card inside the frame.”), then C was
+  auto-detected and added as **verified Mewtwo, Base Set 2 10/130 in 7.78 s**
+  after the swap. Session entries were Blastoise + Mewtwo only; **Charizard was
+  not added under Mewtwo**, review stayed 0, camera stayed live.
+- Diagnostics summary in the same simulation: profile “Desktop full · model
+  small · desktop device”, worker “Ready (Web Worker)”, model “PP-OCRv6 small
+  (about 31 MB on first use) loaded”, last scan “4.13 s · verified Mewtwo
+  (camera)”, last OCR error “None”, identified “2 cards in this session”,
+  review “0 waiting in review”.
+- Pause/resume, real background/foreground transitions and real OCR engine
+  failure were not exercised in a live browser run; their pure decisions are
+  covered by tests (`phase15.test.ts`, `fairScan.test.ts`) and the loop’s
+  try/catch + error state were verified by unit checks and code inspection.
+
+### Bulk Scan usability — browser check
+
+Uploaded `px-9661254.jpg` (4 cards) to Bulk Scan on the desktop profile. UI
+reported **4 detected · 2 identified · 1 added · 3 left for review**, with the
+new filter chips `All cards (4)`, `Review uncertain cards together (3)`,
+`Verified (1)`. Clicking Review showed 3 cards; clicking Verified showed only
+the verified Charizard; All restored 4 cards. Each card showed its crop,
+name/set/number/language, status chip, confidence explanation and an explicit
+“Printing confirmed” / “Printing not confirmed” line. The verified card said
+“Printing confirmed by your selection.” The ambiguous partial Charizard showed
+the named tie between McDonald’s Collection 2024 and 30th Classic Collection
+with “Printing not confirmed.” The unidentified Clefable showed “Printing not
+confirmed. Best candidate … (name 0%, number 50%, artwork 53%)” and remained
+out of the session. “Open uncertain card” opened the correction/search input;
+remove/dismiss and add/accept controls were present. No uncertainty was hidden
+behind a green success state.
+
+### Test and build results
+
+- `npx tsc --noEmit -p tsconfig.app.json`: passed.
+- `npm run lint`: passed.
+- `npm test -- --run`: **276 passed / 276 tests, 28 files** (includes 11 new
+  Phase 15 tests: full-width Japanese numbers, Japanese tie preservation, clean
+  English title priority, mobile compact alternative, tight-number candidate
+  filter, stale camera guard, duplicate/upload rules, Bulk confidence/tie/filter
+  helpers; all previous 265 tests preserved).
+- `npm run build`: passed (normal large-chunk warnings only).
+- Not run in this phase: physical browser camera, real iPhone, real-background
+  transition, live OCR engine failure injection, and new physical benchmark
+  photos. Those remain open items.
+
+### Remaining limitations
+
+- Japanese exact printing remains unverified 0/2; `1252` only surfaces the
+  tied `PMCG4-015`/`PMCG4-017` family in Needs Review, and `1256` Japanese face
+  remains unreadable. No confirmed Japanese collector number is available.
+- One multi-card face is still missed (`1256` middle). Pikachu `70/111` remains
+  uncertain because the source photo has only ~6 px glyph height.
+- Warm multi-card scan is still ~25.8 s desktop / ~18.3 s mobile compact on the
+  VM; PaddleOCR number stages on unreadable inner cards dominate. No 1–2 s
+  target is claimed.
+- Mobile numbers come from forced mobile UA/profile in desktop Chromium, not a
+  phone. Thermal, memory and Safari behaviour are unknown.
+- No new Japanese benchmark ground truth was added because physical identities
+  could not be confirmed beyond name; existing benchmark JSON was not modified.
+
+### Tests still requiring a physical iPhone
+
+- Real iOS Safari camera permission prompt, rear-camera selection, resolution,
+  autofocus/exposure and continuous live video while scanning and between cards.
+- Real iPhone first-load download/model caching in IndexedDB, worker/model
+  initialization, reload recovery and memory use with the compact model.
+- Real background/foreground interruptions and resume recovery.
+- Safe-area layout, scrolling, touch targets and Diagnostics summary on a real
+  iPhone screen.
+- Physical Japanese card with a visible collector number to test exact Japanese
+  printing identification end to end.

@@ -44,6 +44,7 @@ import {
   assessFrameQuality,
   frameSignature,
   framesLookSame,
+  isStaleCameraResult,
   pickBestFrame,
   type FrameQuality,
 } from '@/lib/frameQuality';
@@ -248,7 +249,7 @@ function FairReviewCard({
             {best && (
               <button
                 type="button"
-                className="btn-primary h-9 px-3 text-xs"
+                className="btn-primary min-h-[44px] px-3 text-xs"
                 onClick={() => onConfirm(review, best)}
                 data-testid={`fair-confirm-best-${review.id}`}
               >
@@ -258,7 +259,7 @@ function FairReviewCard({
             )}
             <button
               type="button"
-              className="btn-secondary h-9 border-rose-400/40 px-3 text-xs text-rose-200 hover:border-rose-300"
+              className="btn-secondary min-h-[44px] border-rose-400/40 px-3 text-xs text-rose-200 hover:border-rose-300"
               onClick={() => onDelete(review)}
               data-testid={`fair-delete-${review.id}`}
               aria-label={`Delete ${best ? best.name : 'this card'} from Needs review`}
@@ -804,6 +805,7 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
     lastDuplicateSkipName: null as string | null,
     frameSkipCount: 0,
     lastFrameSkipAt: null as string | null,
+    lastScanError: null as string | null,
   });
   const priceTokenRef = useRef<Map<string, number>>(new Map());
   pausedRef.current = paused;
@@ -896,6 +898,7 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
         stageMessage: status.message,
         stageDetail: status.detail ?? '',
         ...diagRef.current,
+        lastScanError: diagRef.current.lastScanError,
         sessionCards: session.entries.length,
         sessionReviews: pendingFairReviews(session).length,
       });
@@ -1009,6 +1012,7 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
         );
       } catch (analysisError) {
         const timedOut = analysisError instanceof Error && analysisError.name === 'TimeoutError';
+        diagRef.current.lastScanError = analysisError instanceof Error ? analysisError.message : String(analysisError);
         recordScan(timedOut ? 'timed out' : 'error');
         // Let the same view be tried again instead of skipping it as unchanged.
         lastFrameSignatureRef.current = null;
@@ -1034,7 +1038,7 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
         if (video && video.videoWidth > 0) {
           try {
             const liveSignature = frameSignature(video);
-            if (!framesLookSame(scanSignature, liveSignature, 12)) {
+            if (isStaleCameraResult(scanSignature, liveSignature)) {
               lastFrameSignatureRef.current = null;
               recordScan('stale frame discarded');
               setStatus({ kind: 'detecting', message: 'Detecting card. Hold the new card inside the frame.' });
@@ -1047,6 +1051,7 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
       }
 
       const card = run.cards[0];
+      if (card?.ocrError) diagRef.current.lastScanError = card.ocrError;
       const noUsableCard =
         !card || (card.detectionSource === 'fallback' && card.candidates.length === 0 && card.status !== 'verified');
       if (noUsableCard) {
@@ -1289,15 +1294,28 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
       }
       lastFrameSignatureRef.current = signature;
       const scanId = makeFairScanId();
-      await processFrame(
-        { dataUrl: '', width: chosenFrame.canvas.width, height: chosenFrame.canvas.height },
-        scanId,
-        generation,
-        chosenFrame.canvas,
-        'camera',
-        signature,
-        ++frameIdRef.current
-      );
+      try {
+        await processFrame(
+          { dataUrl: '', width: chosenFrame.canvas.width, height: chosenFrame.canvas.height },
+          scanId,
+          generation,
+          chosenFrame.canvas,
+          'camera',
+          signature,
+          ++frameIdRef.current
+        );
+      } catch (scanError) {
+        // An unexpected scan error must never stop the camera loop. Clear the
+        // skipped-frame signature so the same card can be tried again.
+        lastFrameSignatureRef.current = null;
+        diagRef.current.lastScanError = scanError instanceof Error ? scanError.message : String(scanError);
+        if (!cancelled && mountedRef.current && scanGenerationRef.current === generation) {
+          setStatus({
+            kind: 'error',
+            message: 'The scan failed. The camera stays active and will try again.',
+          });
+        }
+      }
       if (cancelled || scanGenerationRef.current !== generation) return;
       timer = window.setTimeout(() => void tick(), NEXT_FRAME_DELAY_MS);
     };

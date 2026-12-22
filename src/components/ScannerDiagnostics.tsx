@@ -27,6 +27,8 @@ export interface ScannerDiagnosticsView {
   lastDuplicateSkipName: string | null;
   frameSkipCount: number;
   lastFrameSkipAt: string | null;
+  /** Last card-analysis or OCR error message shown in the summary. */
+  lastScanError: string | null;
   sessionCards: number;
   sessionReviews: number;
 }
@@ -144,6 +146,14 @@ export default function ScannerDiagnostics({
     view.frameSkipCount > 0
       ? `Yes · ${view.frameSkipCount} unchanged ${view.frameSkipCount === 1 ? 'frame' : 'frames'} skipped · last ${timeText(view.lastFrameSkipAt)}`
       : 'No';
+  // Concise one-glance summary for iPhone testing. It uses the same local
+  // values as the full rows below and never uploads anything.
+  const summaryProfile = `${engine.profile === 'mobile' ? 'Compact mobile' : 'Desktop full'} · model ${engine.profile === 'mobile' ? 'tiny' : 'small'} · ${isMobileDevice() ? 'phone device' : 'desktop device'}`;
+  const summaryWorker = engineStateText(engine);
+  const summaryModel = modelStateText(engine);
+  const summaryDuration =
+    view.lastScanMs == null ? 'No scan yet' : `${(view.lastScanMs / 1000).toFixed(2)} s · ${view.lastScanOutcome ?? '—'}`;
+  const summaryError = view.lastScanError || engine.error || 'None';
 
   return (
     <section className="panel mt-3 p-3" data-testid="scanner-diagnostics" aria-label="Scanner diagnostics">
@@ -164,6 +174,27 @@ export default function ScannerDiagnostics({
           <X size={14} />
           Close
         </button>
+      </div>
+
+      <div className="mb-3 rounded-xl border border-ink-700/70 bg-ink-950/50 p-2.5" data-testid="diag-summary">
+        <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-accent-300">Summary</p>
+        <div className="grid gap-x-6 gap-y-0.5 sm:grid-cols-2">
+          <Row label="Active OCR profile" value={summaryProfile} testId="diag-summary-profile" />
+          <Row label="Worker status" value={summaryWorker} testId="diag-summary-worker" />
+          <Row label="Model status" value={summaryModel} testId="diag-summary-model" />
+          <Row label="Last scan duration" value={summaryDuration} testId="diag-summary-duration" />
+          <Row label="Last OCR error" value={summaryError} testId="diag-summary-error" />
+          <Row
+            label="Successful identifications"
+            value={`${view.sessionCards} ${view.sessionCards === 1 ? 'card' : 'cards'} in this session`}
+            testId="diag-summary-identified"
+          />
+          <Row
+            label="Needs Review results"
+            value={`${view.sessionReviews} waiting in review`}
+            testId="diag-summary-review"
+          />
+        </div>
       </div>
 
       <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">

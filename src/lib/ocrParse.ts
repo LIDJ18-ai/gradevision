@@ -303,6 +303,9 @@ function digitsFromToken(token: string): string {
  * "TG01/TG30" and "#25". Promo numbers without a slash can be typed manually.
  */
 export function extractCardNumber(text: string): ParsedNumber | null {
+  // Japanese OCR can output full-width digits and slashes. NFKC converts them
+  // to ASCII before matching; it never invents digits.
+  text = text.normalize('NFKC');
   // A letter prefix must be attached to its number (TG01/TG30, H1/H32).
   // An ordinary word before the fraction ("retreat cost 58/102") is not a prefix.
   const slashPattern =
@@ -400,6 +403,7 @@ const SET_CODE_STOP_WORDS = new Set([
  * separate reprints with the same name and artwork.
  */
 export function extractSetCodeCandidates(text: string): string[] {
+  text = text.normalize('NFKC');
   const out = new Set<string>();
   const add = (raw: string) => {
     const cleaned = raw.trim().replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '');

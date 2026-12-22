@@ -9,14 +9,14 @@ interface HeaderProps {
 
 export default function Header({ view, onNavigate }: HeaderProps) {
   const navClass = (active: boolean) =>
-    `inline-flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold transition-colors sm:px-3 ${
+    `inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold transition-colors sm:px-3 ${
       active ? 'bg-ink-700 text-white' : 'text-ink-300 hover:bg-ink-800 hover:text-white'
     }`;
 
   return (
     <header className="sticky top-0 z-40 border-b border-ink-800/80 bg-ink-950/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
-        <button type="button" className="flex items-center gap-2.5" onClick={() => onNavigate('scan')} aria-label="PokeScan scanner">
+        <button type="button" className="flex min-h-[44px] shrink-0 items-center gap-2.5" onClick={() => onNavigate('scan')} aria-label="PokeScan scanner">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-accent-500/30 bg-accent-500/10 text-accent-400">
             <ScanLine size={19} strokeWidth={2.2} />
           </span>

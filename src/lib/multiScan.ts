@@ -301,17 +301,32 @@ async function analyzeDetectedCard(
   // The collector-number reader needs more pixels than the display crop:
   // tiny vintage fractions are about 10 px tall in a 900 px warp.
   const numberCanvas = rotateCanvasBy(warpCardToCanvas(source, detection.corners, 1400), rotation);
-  // One sharper warp is used only for the tight mobile/desktop number retry.
-  const numberTightCanvas = rotateCanvasBy(warpCardToCanvas(source, detection.corners, 2000), rotation);
+  // The high-resolution tight number warp and the expanded title warp are
+  // built only when OCR actually needs them. Most cards never use them, so
+  // this saves memory (about 20 MB per 2000 px warp) and prepare time on
+  // phones and on multi-card photos.
+  let numberTightCanvasCache: HTMLCanvasElement | null = null;
+  const getNumberTightCanvas = (): HTMLCanvasElement => {
+    if (!numberTightCanvasCache) {
+      numberTightCanvasCache = rotateCanvasBy(warpCardToCanvas(source, detection.corners, 2000), rotation);
+    }
+    return numberTightCanvasCache;
+  };
+  let expandedWarpCache: HTMLCanvasElement | null = null;
+  const getExpandedWarp = (): HTMLCanvasElement => {
+    if (!expandedWarpCache) {
+      expandedWarpCache = rotateCanvasBy(
+        warpCardToCanvas(
+          source,
+          expandCornersForVisual(detection.corners, 1.15, source.width, source.height),
+          900
+        ),
+        rotation
+      );
+    }
+    return expandedWarpCache;
+  };
   const cropDataUrl = cropCanvas.toDataURL('image/jpeg', 0.93);
-  const expandedWarp = rotateCanvasBy(
-    warpCardToCanvas(
-      source,
-      expandCornersForVisual(detection.corners, 1.15, source.width, source.height),
-      900
-    ),
-    rotation
-  );
   const visualCrop = rotateCanvasBy(
     warpCardToCanvas(
       source,
@@ -328,7 +343,7 @@ async function analyzeDetectedCard(
   passLog.enhancement.push(
     logLine(
       cardIndex,
-      `Crops prepared: display ${cropCanvas.width}×${cropCanvas.height}, number ${numberCanvas.width}×${numberCanvas.height}, tight number ${numberTightCanvas.width}×${numberTightCanvas.height}, visual ${visualCrop.width}×${visualCrop.height}. Unused single-card scan zones were not built.`
+      `Crops prepared: display ${cropCanvas.width}×${cropCanvas.height}, number ${numberCanvas.width}×${numberCanvas.height}, visual ${visualCrop.width}×${visualCrop.height}. High-resolution tight-number and expanded-title warps are built only when OCR needs them; unused single-card scan zones were not built.`
     )
   );
   throwIfAborted(signal);
@@ -427,7 +442,12 @@ async function analyzeDetectedCard(
       log: ['Reused the OCR reading from this photo.'],
     };
   } else {
-    textReading = await readCardText(cropCanvas, { nameCanvas: expandedWarp, numberCanvas, tightCanvas: numberTightCanvas, profile });
+    textReading = await readCardText(cropCanvas, {
+      getNameCanvas: getExpandedWarp,
+      numberCanvas,
+      getTightCanvas: getNumberTightCanvas,
+      profile,
+    });
     const latinHasJapanese = japaneseLetterCount(`${textReading.topText} ${textReading.name.lines.join(' ')}`) > 0;
     // A Japanese card can produce a Latin-profile line with Japanese glyphs
     // (or no accepted text at all). Run the Japanese reader for both cases so
@@ -446,9 +466,9 @@ async function analyzeDetectedCard(
       // rejected a bare number, which Japanese title/number format may accept.
       const numberRejectedBare = /bare number/i.test(textReading.number.reason);
       const japanese = await readCardText(cropCanvas, {
-        nameCanvas: expandedWarp,
+        getNameCanvas: getExpandedWarp,
         numberCanvas,
-        tightCanvas: numberTightCanvas,
+        getTightCanvas: getNumberTightCanvas,
         profile: 'japanese',
         numberReading: numberRejectedBare ? undefined : textReading.number,
       });
@@ -473,11 +493,18 @@ async function analyzeDetectedCard(
     if (!textReading.name.accepted && !textReading.number.accepted) {
       emit(0.42, 'ocr', `Card ${cardIndex + 1}: checking the opposite card orientation…`);
       const rotated = rotateCanvas180(cropCanvas);
-      const rotatedExpanded = rotateCanvas180(expandedWarp);
+      let rotatedExpandedCache: HTMLCanvasElement | null = null;
+      let rotatedTightCache: HTMLCanvasElement | null = null;
       const rotatedReading = await readCardText(rotated, {
-        nameCanvas: rotatedExpanded,
+        getNameCanvas: () => {
+          if (!rotatedExpandedCache) rotatedExpandedCache = rotateCanvas180(getExpandedWarp());
+          return rotatedExpandedCache;
+        },
         numberCanvas: rotateCanvas180(numberCanvas),
-        tightCanvas: rotateCanvas180(numberTightCanvas),
+        getTightCanvas: () => {
+          if (!rotatedTightCache) rotatedTightCache = rotateCanvas180(getNumberTightCanvas());
+          return rotatedTightCache;
+        },
         profile: 'latin',
       });
       if (rotatedReading.name.accepted || rotatedReading.number.accepted) {
