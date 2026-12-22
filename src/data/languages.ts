@@ -51,16 +51,30 @@ export function tcgdexLanguageFor(code: LanguageCode): 'en' | NonNullable<Langua
   return LANGUAGE_BY_CODE[code]?.tcgdex ?? 'en';
 }
 
+/** Conditions the user can select for a card. */
 export const CONDITIONS: ConditionDef[] = [
   { code: 'NM', label: 'Near Mint', name: 'NM', description: 'Almost no visible wear. Clean edges and surface.' },
   { code: 'EX', label: 'Excellent', name: 'EX', description: 'Minor wear. Small edge or corner marks.' },
   { code: 'GD', label: 'Good', name: 'GD', description: 'Light edge wear or light surface marks.' },
   { code: 'LP', label: 'Light Played', name: 'LP', description: 'Noticeable edge wear, scratches or whitening.' },
-  { code: 'PL', label: 'Played', name: 'PL', description: 'Heavy wear, creases or strong edge damage.' },
+  { code: 'MP', label: 'Played', name: 'MP', description: 'Heavy wear, creases or strong edge damage.' },
   { code: 'PO', label: 'Poor', name: 'PO', description: 'Major damage, tears, heavy creasing or missing pieces.' },
 ];
 
-export const CONDITION_BY_CODE = Object.fromEntries(CONDITIONS.map((c) => [c.code, c])) as Record<
-  ConditionDef['code'],
-  ConditionDef
->;
+/** Old saved cards used PL for the played condition. Show them as Played. */
+export const LEGACY_CONDITION_CODE: ConditionDef = {
+  code: 'PL',
+  label: 'Played',
+  name: 'MP',
+  description: 'Old label for Played.',
+};
+
+export const CONDITION_BY_CODE = {
+  ...(Object.fromEntries(CONDITIONS.map((c) => [c.code, c])) as Record<string, ConditionDef>),
+  PL: LEGACY_CONDITION_CODE,
+} as Record<ConditionDef['code'], ConditionDef>;
+
+/** Selectable conditions, plus the old PL entry when an old saved card uses it. */
+export function conditionOptionsFor(value: string | null | undefined): ConditionDef[] {
+  return value === 'PL' ? [...CONDITIONS, LEGACY_CONDITION_CODE] : CONDITIONS;
+}

@@ -630,8 +630,12 @@ export function parseOcr(reading: OcrReading): OcrParse {
   const nameQueries = extractNameQueries(cleanedLines);
   const number =
     reading.numberOverride !== undefined ? reading.numberOverride : extractCardNumber(reading.bottomText);
-  const setCodeCandidates = extractSetCodeCandidates(reading.bottomText);
-  const rarityHints = extractRarityHints(reading.bottomText);
+  // Printed set codes (for example MEG, OBF, SVI) sit next to the collector
+  // number on modern cards. They are extracted from the full bottom line
+  // context, not only from the accepted number token.
+  const bottomContext = reading.bottomContext ?? reading.bottomText;
+  const setCodeCandidates = extractSetCodeCandidates(bottomContext);
+  const rarityHints = extractRarityHints(bottomContext);
   // Use the title strip for script detection. The multi-language OCR model can
   // emit stray kana from noisy rules text on an English card; the title is the
   // reliable signal for Japanese, Korean, Chinese and Cyrillic cards.
@@ -683,16 +687,59 @@ function scoresMax(scores: Partial<Record<LanguageCode, number>>): number | null
   return values.length ? Math.max(...values) : null;
 }
 
+function nameTokens(value: string): string[] {
+  return foldText(value)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+}
+
 function pairNameSimilarity(hypothesis: string, candidateName: string): number {
   const a = compactName(hypothesis);
   const b = compactName(candidateName);
   if (!a || !b) return 0;
   if (a === b) return 1;
+
+  // All real words of the candidate name appear as complete words in the OCR
+  // title. This accepts extra OCR noise ("Pikachu 50 HP") without letting a
+  // four-letter fragment inside another name ("Re Db", "ASIN") look like a
+  // strong match just because it is a substring of the compact name.
+  const hypTokens = nameTokens(hypothesis);
+  const candTokens = nameTokens(candidateName);
+  if (candTokens.length > 0 && hypTokens.length > 0) {
+    let from = 0;
+    let allCandidateWords = true;
+    for (const token of candTokens) {
+      let found = -1;
+      for (let i = from; i < hypTokens.length; i++) {
+        if (hypTokens[i] === token) {
+          found = i;
+          break;
+        }
+      }
+      if (found < 0) {
+        allCandidateWords = false;
+        break;
+      }
+      from = found + 1;
+    }
+    if (allCandidateWords) return candTokens.length === 1 ? 0.96 : 0.95;
+  }
+
   const shorter = Math.min(a.length, b.length);
-  if (shorter >= 4 && (b.startsWith(a) || a.startsWith(b))) return 0.92;
-  if (shorter >= 4 && (b.includes(a) || a.includes(b))) return 0.86;
+  const longer = Math.max(a.length, b.length);
+  // One name is a prefix of the other ("Pikachu" vs "Pikachu ex", or
+  // "Charizard" vs "Charizard ex"). Require a real prefix of reasonable length
+  // and overlap so a random 4-letter fragment cannot get a near-perfect score.
+  if (shorter >= 5 && shorter / longer >= 0.62 && (b.startsWith(a) || a.startsWith(b))) return 0.92;
+  // A shorter title fragment is allowed only when it equals a whole word of
+  // the candidate (for example "Erika" for "Erika's Invitation").
+  if (hypTokens.length === 1 && hypTokens[0].length >= 4 && candTokens.includes(hypTokens[0])) return 0.9;
+
   const distance = levenshtein(a, b);
   const ratio = 1 - distance / Math.max(a.length, b.length);
+  // Short strings produce accidental high edit ratios ("ASIN" is a small edit
+  // from many names). Require a meaningful length before typo matching.
+  if (shorter < 4 || shorter / longer < 0.7) return 0;
   return Math.max(0, Math.min(0.84, ratio * 0.9));
 }
 
@@ -735,7 +782,7 @@ export function scoreCandidate(
   // Use the cleaned title lines and the two most specific queries. Single-word
   // fallback queries (the third/fourth query) must not make a shorter card name
   // look like an exact title match.
-  const hypotheses = [...parse.cleanedLines, ...parse.nameQueries.slice(0, 2)];
+  const hypotheses = [...parse.cleanedLines, ...parse.nameQueries.slice(0, 6)];
   const nameScore = nameSimilarity(hypotheses, candidate.name);
 
   const totalRead = parse.number?.total != null ? Number(parse.number.total) : null;
@@ -938,6 +985,20 @@ export function confidenceFor(
     topNumberScore >= 0.9 &&
     totalMatched &&
     topScore - secondScore >= 0.1
+  ) {
+    return 'high';
+  }
+  // A strongly matching unique artwork plus a clearly read name can identify
+  // an ordinary card even when the tiny collector number is unreadable. The
+  // verifier still downgrades this if a same-artwork reprint is close behind,
+  // or if any number/name/visual evidence conflicts.
+  if (
+    visualScore != null &&
+    visualScore >= 0.8 &&
+    topNameScore >= 0.8 &&
+    topNumberScore >= 0.45 &&
+    topScore >= 0.82 &&
+    topScore - secondScore >= 0.08
   ) {
     return 'high';
   }

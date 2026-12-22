@@ -1,0 +1,43 @@
+{
+  "note": "Physical photographs only. Catalogue composites are in public/benchmark/composite and are never counted as physical photos.",
+  "categories": {
+    "physical_labelled_single_card": [
+      { "file": "real-blastoise-case.jpg", "expected": "base4-2", "generation": "Base Set 2 (vintage)", "setup": "hard case", "number": "2/130" },
+      { "file": "real-blastoise-dark.jpg", "expected": "base4-2", "generation": "Base Set 2 (vintage)", "setup": "dark lighting", "number": "2/130" },
+      { "file": "real-charizard-binder.jpg", "expected": "base4-4", "generation": "Base Set 2 (vintage)", "setup": "binder page", "number": "4/130" },
+      { "file": "real-charizard-upside-down.png", "expected": "base4-4", "generation": "Base Set 2 (vintage)", "setup": "upside-down photo", "number": "4/130" },
+      { "file": "real-mewtwo-figurine.jpg", "expected": "base4-10", "generation": "Base Set 2 (vintage)", "setup": "next to figurine, cluttered background", "number": "10/130" },
+      { "file": "real-pikachu-neo-genesis.jpg", "expected": "neo1-70", "generation": "Neo Genesis (vintage)", "setup": "physical photo", "number": "70/111" }
+    ],
+    "physical_unlabelled_stress": [
+      "stress/px-37743085.png",
+      "stress/px-8811594.jpg",
+      "stress/px-9343494.jpg",
+      "stress/px-9661252.jpg",
+      "stress/px-9661254.jpg",
+      "stress/px-9661256.jpg"
+    ],
+    "catalogue_composites_separate": "public/benchmark/composite (not physical photographs)"
+  },
+  "missing_physical_coverage": {
+    "target_photos": 50,
+    "available_labelled_photos": 6,
+    "generations_with_no_physical_photo": [
+      "Diamond & Pearl",
+      "Platinum",
+      "HeartGold & SoulSilver",
+      "Black & White",
+      "XY",
+      "Sun & Moon",
+      "Sword & Shield",
+      "Scarlet & Violet",
+      "Mega Evolution"
+    ],
+    "other_missing": [
+      "Japanese physical cards",
+      "sleeves and toploaders other than the Blastoise hard case",
+      "formal lighting/angle matrix",
+      "newer-era holos, full arts and secret rares"
+    ]
+  }
+}

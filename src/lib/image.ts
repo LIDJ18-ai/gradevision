@@ -117,15 +117,21 @@ export async function fileToPhoto(file: File): Promise<PhotoInput> {
   }
 }
 
-/** Capture one video frame into a downscaled JPEG data URL. */
-export function captureVideoFrame(video: HTMLVideoElement): PhotoInput {
+/** Capture one video frame into a downscaled canvas (no JPEG encode/decode round trip). */
+export function captureVideoCanvas(video: HTMLVideoElement): HTMLCanvasElement {
   if (!video.videoWidth || !video.videoHeight) throw new Error('The camera has not produced a frame yet.');
   const scale = Math.min(1, MAX_PHOTO_SIDE / Math.max(video.videoWidth, video.videoHeight));
   const width = Math.round(video.videoWidth * scale);
   const height = Math.round(video.videoHeight * scale);
   const canvas = makeCanvas(width, height);
   get2d(canvas).drawImage(video, 0, 0, width, height);
-  return { dataUrl: canvas.toDataURL('image/jpeg', 0.9), width, height };
+  return canvas;
+}
+
+/** Capture one video frame into a downscaled JPEG data URL. */
+export function captureVideoFrame(video: HTMLVideoElement): PhotoInput {
+  const canvas = captureVideoCanvas(video);
+  return { dataUrl: canvas.toDataURL('image/jpeg', 0.9), width: canvas.width, height: canvas.height };
 }
 
 interface CropBox {

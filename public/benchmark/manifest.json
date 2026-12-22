@@ -449,23 +449,39 @@
       "id": "real-pikachu-neo-genesis",
       "file": "real/real-pikachu-neo-genesis.jpg",
       "kind": "real-photo",
+      "split": "single",
       "cards": [
         {
           "language": "en",
-          "id": "neo1-70"
+          "id": "neo1-70",
+          "name": "Pikachu",
+          "setName": "Neo Genesis",
+          "collectorNumber": "70/111",
+          "rarity": "Common",
+          "finish": "normal",
+          "languageLabel": "English",
+          "scenarios": ["sleeved", "dark-surface", "angled", "small-number"]
         }
       ],
       "expectedCardCount": 1,
-      "notes": "Real photo: Pikachu, Neo Genesis 70/111, in sleeve on dark surface."
+      "notes": "Real photo: Pikachu, Neo Genesis 70/111, in sleeve on dark surface. Card is small and angled in the frame."
     },
     {
       "id": "real-blastoise-case",
       "file": "real/real-blastoise-case.jpg",
       "kind": "real-photo",
+      "split": "single",
       "cards": [
         {
           "language": "en",
-          "id": "base4-2"
+          "id": "base4-2",
+          "name": "Blastoise",
+          "setName": "Base Set 2",
+          "collectorNumber": "2/130",
+          "rarity": "Rare",
+          "finish": "holo",
+          "languageLabel": "English",
+          "scenarios": ["cased", "tilted", "cut-edge", "same-art-reprint-risk"]
         }
       ],
       "expectedCardCount": 1,
@@ -475,10 +491,18 @@
       "id": "real-blastoise-dark",
       "file": "real/real-blastoise-dark.jpg",
       "kind": "real-photo",
+      "split": "single",
       "cards": [
         {
           "language": "en",
-          "id": "base4-2"
+          "id": "base4-2",
+          "name": "Blastoise",
+          "setName": "Base Set 2",
+          "collectorNumber": "2/130",
+          "rarity": "Rare",
+          "finish": "holo",
+          "languageLabel": "English",
+          "scenarios": ["dark", "same-art-reprint-risk"]
         }
       ],
       "expectedCardCount": 1,
@@ -488,10 +512,18 @@
       "id": "real-mewtwo-figurine",
       "file": "real/real-mewtwo-figurine.jpg",
       "kind": "real-photo",
+      "split": "single",
       "cards": [
         {
           "language": "en",
-          "id": "base4-10"
+          "id": "base4-10",
+          "name": "Mewtwo",
+          "setName": "Base Set 2",
+          "collectorNumber": "10/130",
+          "rarity": "Rare",
+          "finish": "holo",
+          "languageLabel": "English",
+          "scenarios": ["distractor-object", "small-number", "same-art-reprint-risk"]
         }
       ],
       "expectedCardCount": 1,
@@ -501,10 +533,18 @@
       "id": "real-charizard-binder",
       "file": "real/real-charizard-binder.jpg",
       "kind": "real-photo",
+      "split": "single",
       "cards": [
         {
           "language": "en",
-          "id": "base4-4"
+          "id": "base4-4",
+          "name": "Charizard",
+          "setName": "Base Set 2",
+          "collectorNumber": "4/130",
+          "rarity": "Rare",
+          "finish": "holo",
+          "languageLabel": "English",
+          "scenarios": ["binder-page", "sleeved", "holo-glare", "same-art-reprint-risk"]
         }
       ],
       "expectedCardCount": 1,
@@ -514,10 +554,18 @@
       "id": "real-charizard-upside-down",
       "file": "real/real-charizard-upside-down.png",
       "kind": "real-photo",
+      "split": "single",
       "cards": [
         {
           "language": "en",
-          "id": "base4-4"
+          "id": "base4-4",
+          "name": "Charizard",
+          "setName": "Base Set 2",
+          "collectorNumber": "4/130",
+          "rarity": "Rare",
+          "finish": "holo",
+          "languageLabel": "English",
+          "scenarios": ["cased", "rotated-upside-down", "card-back-pile", "same-art-reprint-risk"]
         }
       ],
       "expectedCardCount": 1,

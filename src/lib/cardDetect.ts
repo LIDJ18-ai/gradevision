@@ -1275,19 +1275,45 @@ function dedupeDetected(cards: DetectedCard[]): DetectedCard[] {
       const otherAreaPrecheck = other.box.width * other.box.height;
       const smallerArea = Math.min(cardAreaPrecheck, otherAreaPrecheck);
       if (smallerArea > 0 && inter / smallerArea > 0.6) {
-        const cardIsCleanForeground = card.source === 'foreground' && card.fillRatio >= 0.62;
         const otherIsCleanForeground = other.source === 'foreground' && other.fillRatio >= 0.62;
         if (cardAreaPrecheck > otherAreaPrecheck * 1.15) {
-          // The new candidate contains the kept one. Prefer the larger card
-          // region (a whole card, not a fragment inside it); a clean
-          // foreground component wins even when a partial edge quad has a
-          // higher shape score.
-          if (cardIsCleanForeground || card.detectionScore >= other.detectionScore - 0.15) {
+          // The new candidate contains the kept one. Do not let a loose
+          // component that merged a card with a case, shelf or reflection
+          // replace a tight, card-filling candidate just because it is larger.
+          // Prefer the candidate with the clearly better card shape; only keep
+          // a larger foreground box when its fill and detection score are at
+          // least as good (or when it replaces a hough fragment of itself).
+          const largerIsTightForeground = card.source === 'foreground' && card.fillRatio >= 0.82;
+          const keptIsHoughFragment = other.source === 'hough-split' && card.source === 'foreground';
+          const bothEdgeQuads =
+            card.source === 'hough-split' &&
+            other.source === 'hough-split' &&
+            card.detectionScore >= other.detectionScore - 0.08 &&
+            card.fillRatio >= other.fillRatio - 0.05;
+          const clearlyBetterShape = card.detectionScore >= other.detectionScore + 0.05 && card.fillRatio >= other.fillRatio - 0.03;
+          if (
+            keptIsHoughFragment ||
+            clearlyBetterShape ||
+            bothEdgeQuads ||
+            (largerIsTightForeground && card.fillRatio >= other.fillRatio)
+          ) {
             kept.splice(k, 1);
           } else {
             duplicate = true;
             break;
           }
+          continue;
+        }
+        // A clean foreground component is the whole card; an inset edge quad
+        // sitting almost entirely inside it is its inner artwork frame. Keep
+        // the foreground card rather than a smaller Hough rectangle.
+        if (
+          card.source === 'foreground' &&
+          card.fillRatio >= 0.62 &&
+          other.source !== 'foreground' &&
+          otherAreaPrecheck <= cardAreaPrecheck * 1.1
+        ) {
+          kept.splice(k, 1);
           continue;
         }
         if (otherIsCleanForeground || other.detectionScore >= card.detectionScore - 0.15) {
@@ -1328,6 +1354,39 @@ function dedupeDetected(cards: DetectedCard[]): DetectedCard[] {
     if (!duplicate) kept.push(card);
   }
   return kept;
+}
+
+/**
+ * Pick the card the user is holding in the central scanning area. Background
+ * cards on a pile, binder page or shelf must not become the scan target.
+ * A card near the frame centre wins; a clearly larger or better detected card
+ * breaks a close tie.
+ */
+export function chooseScanTarget<
+  T extends {
+    center: { x: number; y: number };
+    box: { x: number; y: number; width: number; height: number };
+    detectionScore: number;
+    areaFraction: number;
+  }
+>(cards: T[], sourceWidth: number, sourceHeight: number): T {
+  const frameCenterX = sourceWidth / 2;
+  const frameCenterY = sourceHeight / 2;
+  const halfDiagonal = Math.max(1, Math.hypot(frameCenterX, frameCenterY));
+  const maxArea = Math.max(...cards.map((card) => card.areaFraction), 0.0001);
+  let best = cards[0];
+  let bestScore = -Infinity;
+  for (const card of cards) {
+    const distance = Math.hypot(card.center.x - frameCenterX, card.center.y - frameCenterY) / halfDiagonal;
+    const centerScore = 1 - Math.min(1, distance);
+    const sizeScore = Math.min(1, card.areaFraction / maxArea);
+    const score = 0.55 * centerScore + 0.25 * Math.min(1, Math.max(0, card.detectionScore)) + 0.2 * sizeScore;
+    if (score > bestScore) {
+      bestScore = score;
+      best = card;
+    }
+  }
+  return best;
 }
 
 function sortReadingOrder(cards: DetectedCard[]): DetectedCard[] {
@@ -1439,6 +1498,40 @@ export function detectCardsInCanvas(
     return valid.length;
   };
   addComponents(plainForeground, 'foreground');
+
+  // Fast single-card path. When one-card mode already has a clean, solid
+  // foreground card, the expensive Hough and rectangle passes cannot improve
+  // it. Skip them. Multi-card mode and compound blobs still run every pass.
+  if (maxCards === 1 && detected.length > 0) {
+    const solid = detected.filter(
+      (card) =>
+        card.source === 'foreground' &&
+        card.fillRatio >= 0.72 &&
+        card.detectionScore >= 0.7 &&
+        card.areaFraction <= 0.92
+    );
+    if (solid.length > 0) {
+      let fastCards = sortReadingOrder(dedupeDetected(solid));
+      const target = fastCards.length > 1 ? chooseScanTarget(fastCards, sourceWidth, sourceHeight) : fastCards[0];
+      fastCards = [target];
+      debug.push('FAST_SINGLE=foreground card accepted; edge passes skipped');
+      debug.push(`DETECTED=1`);
+      debug.push(
+        ...fastCards.map((card, i) => `CARD_${i + 1}=${Math.round(card.box.x)},${Math.round(card.box.y)} ${Math.round(card.widthPx)}x${Math.round(card.heightPx)} angle=${card.angleDeg} fill=${card.fillRatio.toFixed(2)} score=${card.detectionScore}`)
+      );
+      return {
+        cards: fastCards,
+        debug,
+        method: 'foreground',
+        workWidth: w,
+        workHeight: h,
+        sourceWidth,
+        sourceHeight,
+        totalFound: fastCards.length,
+        overlayDataUrl: options.overlay === false ? '' : drawOverlay(source, fastCards),
+      };
+    }
+  }
 
   let edges: EdgeField | null = null;
   let lines: HoughLine[] | null = null;
@@ -1762,8 +1855,16 @@ export function detectCardsInCanvas(
   // strip. The fallback path below still handles a photo that is one card.
   detected = detected.filter((card) => {
     if (card.source === 'fallback') return true;
-    if (card.areaFraction > 0.85) return false;
-    if (card.box.width > sourceWidth * 0.9 && card.box.height > sourceHeight * 0.45) return false;
+    // A solid, card-proportioned foreground component is a card, even when it
+    // sits close to the frame edges. Its fitted-ellipse areaFraction can be
+    // slightly above 0.85 while the actual component covers less of the frame.
+    const solidCardForeground =
+      card.source === 'foreground' &&
+      card.fillRatio >= 0.8 &&
+      card.aspect >= 0.55 &&
+      card.aspect <= 0.85;
+    if (card.areaFraction > 0.85 && !solidCardForeground) return false;
+    if (!solidCardForeground && card.box.width > sourceWidth * 0.9 && card.box.height > sourceHeight * 0.45) return false;
     return true;
   });
   let cards = dedupeDetected(detected);
@@ -1822,7 +1923,16 @@ export function detectCardsInCanvas(
   }
 
   cards = sortReadingOrder(dedupeDetected(cards));
-  const limited = cards.slice(0, maxCards);
+  let limited: DetectedCard[];
+  if (maxCards === 1 && cards.length > 1) {
+    // One-card scanner: use the card held in the central scanning area, not a
+    // background card from a pile, binder or shelf.
+    const target = chooseScanTarget(cards, sourceWidth, sourceHeight);
+    limited = [target];
+    debug.push(`CENTRAL_TARGET=${target.id} of ${cards.length} detected`);
+  } else {
+    limited = cards.slice(0, maxCards);
+  }
   debug.push(`DETECTED=${limited.length}`);
   if (totalFound > maxCards) debug.push(`TRUNCATED=${totalFound - maxCards} beyond ${maxCards}-card limit`);
   debug.push(...limited.map((card, i) => `CARD_${i + 1}=${Math.round(card.box.x)},${Math.round(card.box.y)} ${Math.round(card.widthPx)}x${Math.round(card.heightPx)} angle=${card.angleDeg} fill=${card.fillRatio.toFixed(2)} score=${card.detectionScore}`));

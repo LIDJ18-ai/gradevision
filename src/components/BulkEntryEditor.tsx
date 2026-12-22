@@ -9,7 +9,7 @@ import type {
   PriceReference,
   VariantOption,
 } from '@/types';
-import { CONDITIONS, CONDITION_BY_CODE, LANGUAGES, languageLabel } from '@/data/languages';
+import { CONDITION_BY_CODE, LANGUAGES, conditionOptionsFor, languageLabel } from '@/data/languages';
 import { calculateBuyingPrice, parsePercentageInput, parsePriceInput } from '@/lib/calculator';
 import { cardNumberLabel, formatEur, formatPercent } from '@/lib/format';
 import {
@@ -354,7 +354,7 @@ export default function BulkEntryEditor({
             onChange={(event) => handleCondition(event.target.value as ConditionCode)}
             data-testid="bulk-edit-condition"
           >
-            {CONDITIONS.map((option) => (
+            {conditionOptionsFor(condition).map((option) => (
               <option key={option.code} value={option.code}>
                 {option.code} · {option.label}
               </option>

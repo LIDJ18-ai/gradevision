@@ -1,0 +1,18 @@
+{
+  "entrypoint": "preview-worker.mjs",
+  "compatibilityDate": "2026-12-21",
+  "modules": [
+    {
+      "name": "preview-worker.mjs",
+      "type": "esm",
+      "path": "preview-worker.mjs"
+    },
+    {
+      "name": "server/cardmarketListings.mjs",
+      "type": "esm",
+      "path": "server/cardmarketListings.mjs"
+    }
+  ],
+  "assetsDirectory": "dist",
+  "spa": true
+}

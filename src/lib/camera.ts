@@ -71,6 +71,9 @@ function requestStreamWithTimeout(constraints: MediaStreamConstraints): Promise<
  * Every attempt keeps the rear-camera preference until the final basic fallback.
  */
 const CAMERA_ATTEMPTS: MediaStreamConstraints[] = [
+  // 1440p is requested first so tiny collector numbers keep enough pixels.
+  // The browser may return a lower mode; the later attempts step down to 1080p
+  // and 720p so slower devices still start quickly.
   {
     audio: false,
     video: {
@@ -111,6 +114,28 @@ function errorName(error: unknown): string {
   return '';
 }
 
+/** Ask the camera for continuous autofocus and auto exposure when the device exposes them. */
+async function configureCameraTrack(stream: MediaStream): Promise<void> {
+  const track = stream.getVideoTracks()[0];
+  if (!track || typeof track.applyConstraints !== 'function') return;
+  try {
+    const capabilities = (
+      typeof track.getCapabilities === 'function' ? track.getCapabilities() : {}
+    ) as Record<string, unknown>;
+    const advanced: Record<string, string> = {};
+    const focusModes = capabilities.focusMode as string[] | undefined;
+    const exposureModes = capabilities.exposureMode as string[] | undefined;
+    const whiteBalanceModes = capabilities.whiteBalanceMode as string[] | undefined;
+    if (focusModes?.includes('continuous')) advanced.focusMode = 'continuous';
+    if (exposureModes?.includes('continuous')) advanced.exposureMode = 'continuous';
+    if (whiteBalanceModes?.includes('continuous')) advanced.whiteBalanceMode = 'continuous';
+    if (Object.keys(advanced).length === 0) return;
+    await track.applyConstraints({ advanced: [advanced] } as MediaTrackConstraints);
+  } catch {
+    // Autofocus control is optional; the stream still works without it.
+  }
+}
+
 async function tryRearCameraUpgrade(current: MediaStream): Promise<MediaStream> {
   const track = current.getVideoTracks()[0];
   const settings = track?.getSettings?.() ?? {};
@@ -136,8 +161,8 @@ async function tryRearCameraUpgrade(current: MediaStream): Promise<MediaStream> 
         audio: false,
         video: {
           deviceId: { exact: rear.deviceId },
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
+          width: { ideal: 2560 },
+          height: { ideal: 1440 },
         },
       });
     } catch {
@@ -157,6 +182,7 @@ async function tryRearCameraUpgrade(current: MediaStream): Promise<MediaStream> 
     }
     activeStream = upgraded;
     attachEndedListener(upgraded);
+    await configureCameraTrack(upgraded);
     stopTracks(current);
     return upgraded;
   } catch {
@@ -275,6 +301,7 @@ export function openCameraStream(): Promise<MediaStream> {
 
     activeStream = stream;
     attachEndedListener(stream);
+    await configureCameraTrack(stream);
     return tryRearCameraUpgrade(stream);
   })();
 

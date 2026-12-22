@@ -105,11 +105,12 @@ describe('Pass 6 independent verification', () => {
     expect(outcome.conflicts.join(' ')).toMatch(/Visual comparison points to Blastoise/i);
   });
 
-  it('never auto-selects a medium-confidence candidate and never selects a low-confidence one', () => {
+  it('adds a medium-confidence candidate automatically as uncertain, and never selects a low-confidence one', () => {
     const medium = verifyIdentification([candidate({ confidence: 'medium', matchScore: 0.72 })], parse());
-    expect(medium.status).toBe('needs-review');
-    expect(medium.selectedKey).toBeNull();
+    expect(medium.status).toBe('uncertain');
+    expect(medium.selectedKey).toBe('en:base1-4');
     expect(medium.autoKey).toBe('en:base1-4');
+    expect(medium.notes.join(' ')).toMatch(/Added automatically as uncertain/i);
 
     const low = verifyIdentification([candidate({ confidence: 'low', matchScore: 0.41, matchNameScore: 0.3, matchNumberScore: 0.5 })], parse());
     expect(low.status).toBe('unidentified');
@@ -144,5 +145,178 @@ describe('Pass 6 independent verification', () => {
     expect(outcome.status).toBe('needs-review');
     expect(outcome.selectedKey).toBeNull();
     expect(outcome.conflicts.join(' ')).toMatch(/visual match is not strong enough/i);
+  });
+
+  it('verifies a strong artwork match only when the exact printed number and set total also match', () => {
+    const exactByNumber = candidate({
+      matchNameScore: 0,
+      matchNumberScore: 1,
+      artworkScore: 0.82,
+      visualScore: 0.82,
+      matchTotalMatched: true,
+      confidence: 'high',
+    });
+    const outcome = verifyIdentification(
+      [exactByNumber, candidate({ key: 'en:dpp-DP16', id: 'DP16', name: 'Pikachu', confidence: 'low', matchScore: 0.5 })],
+      parse({ nameQueries: [], cleanedLines: [], number: { localId: '70', total: '111', raw: '70/111' } })
+    );
+    expect(outcome.status).toBe('verified');
+    expect(outcome.selectedKey).toBe('en:base1-4');
+
+    // Strong artwork with no reliable collector number stays in review.
+    const visualOnly = verifyIdentification(
+      [candidate({ matchNameScore: 0, matchNumberScore: 0.5, artworkScore: 0.9, visualScore: 0.9, matchTotalMatched: false, confidence: 'high' })],
+      parse({ nameQueries: [], cleanedLines: [], number: null })
+    );
+    expect(visualOnly.status).toBe('needs-review');
+  });
+
+  it('never auto-identifies a Mimikyu photo as Victreebel just because the OCR name is similar', () => {
+    const wrongNameMatch = candidate({
+      key: 'en:sv03-105',
+      id: 'sv03-105',
+      name: 'Victreebel',
+      localId: '105',
+      matchNameScore: 0.84,
+      matchNumberScore: 0.5,
+      artworkScore: 0.22,
+      visualScore: 0.24,
+      matchTotalMatched: false,
+      confidence: 'high',
+    });
+    const realCard = candidate({
+      key: 'en:sv03-106',
+      id: 'sv03-106',
+      name: 'Mimikyu',
+      localId: '106',
+      matchNameScore: 0.95,
+      matchNumberScore: 1,
+      artworkScore: 0.91,
+      visualScore: 0.93,
+      matchTotalMatched: true,
+      confidence: 'high',
+    });
+    const outcome = verifyIdentification([wrongNameMatch, realCard], parse({ nameQueries: ['Mimikyu'], number: null }));
+    expect(outcome.status).not.toBe('verified');
+    expect(outcome.selectedKey).toBeNull();
+    expect(outcome.conflicts.join(' ')).toMatch(/Visual similarity is low/i);
+  });
+
+  it('adds a unique artwork + name match as uncertain (never verified) when the collector number is unreadable', () => {
+    const unique = candidate({
+      key: 'en:neo1-70',
+      id: 'neo1-70',
+      name: 'Pikachu',
+      localId: '70',
+      setId: 'neo1',
+      setName: 'Neo Genesis',
+      setOfficial: 111,
+      setTotal: 111,
+      matchNameScore: 1,
+      matchNumberScore: 0.5,
+      artworkScore: 0.81,
+      visualScore: 0.81,
+      matchTotalMatched: false,
+      confidence: 'high',
+      matchScore: 0.88,
+    });
+    const runnerUp = candidate({
+      key: 'en:dpp-DP16',
+      id: 'DP16',
+      name: 'Pikachu',
+      localId: 'DP16',
+      setId: 'dpp',
+      setName: 'DP Black Star Promos',
+      matchNameScore: 1,
+      matchNumberScore: 0.5,
+      artworkScore: 0.65,
+      visualScore: 0.65,
+      confidence: 'low',
+      matchScore: 0.72,
+    });
+    const outcome = verifyIdentification([unique, runnerUp], parse({ number: null }));
+    // Name and artwork alone are not enough to claim an exact match. The card
+    // is added automatically as uncertain, and the missing number is reported.
+    expect(outcome.status).toBe('uncertain');
+    expect(outcome.status).not.toBe('verified');
+    expect(outcome.selectedKey).toBe('en:neo1-70');
+    expect(outcome.conflicts.some((line) => /collector number was not read/i.test(line))).toBe(true);
+    expect(outcome.notes.join(' ')).toMatch(/uncertain/i);
+  });
+
+  it('adds a same-artwork close reprint as uncertain, never verified, until its collector number is confirmed', () => {
+    const top = candidate({
+      key: 'en:base4-10',
+      id: 'base4-10',
+      name: 'Mewtwo',
+      localId: '10',
+      setId: 'base4',
+      setName: 'Base Set 2',
+      setOfficial: 130,
+      setTotal: 130,
+      matchNameScore: 1,
+      matchNumberScore: 0.5,
+      artworkScore: 0.89,
+      visualScore: 0.89,
+      matchTotalMatched: false,
+      confidence: 'high',
+      matchScore: 0.9,
+    });
+    const reprint = candidate({
+      key: 'en:base1-10',
+      id: 'base1-10',
+      name: 'Mewtwo',
+      localId: '10',
+      setId: 'base1',
+      setName: 'Base Set',
+      setOfficial: 102,
+      setTotal: 102,
+      matchNameScore: 1,
+      matchNumberScore: 0.5,
+      artworkScore: 0.85,
+      visualScore: 0.85,
+      matchTotalMatched: false,
+      confidence: 'medium',
+      matchScore: 0.86,
+    });
+    const noNumber = verifyIdentification([top, reprint], parse({ number: null }));
+    expect(noNumber.status).toBe('uncertain');
+    expect(noNumber.status).not.toBe('verified');
+    expect(noNumber.selectedKey).toBe('en:base4-10');
+    expect(noNumber.conflicts.join(' ')).toMatch(/collector number was not read/i);
+
+    const confirmed = candidate({
+      ...top,
+      matchNumberScore: 1,
+      matchTotalMatched: true,
+      matchScore: 0.94,
+    });
+    const withNumber = verifyIdentification(
+      [confirmed, reprint],
+      parse({ number: { localId: '10', total: '130', raw: '10/130' } })
+    );
+    expect(withNumber.status).toBe('verified');
+    expect(withNumber.selectedKey).toBe('en:base4-10');
+  });
+
+  it('does not auto-select a different printing of the same Pokemon when the collector number disagrees', () => {
+    const wrongPrinting = candidate({
+      key: 'en:base1-4',
+      id: 'base1-4',
+      name: 'Charizard',
+      setId: 'base1',
+      setName: 'Base Set',
+      localId: '4',
+      matchNameScore: 0.97,
+      matchNumberScore: 0.25,
+      artworkScore: 0.44,
+      visualScore: 0.46,
+      matchTotalMatched: false,
+      confidence: 'high',
+    });
+    const outcome = verifyIdentification([wrongPrinting], parse({ number: { localId: '125', total: '197', raw: '125/197' } }));
+    expect(outcome.status).toBe('needs-review');
+    expect(outcome.selectedKey).toBeNull();
+    expect(outcome.conflicts.join(' ')).toMatch(/does not agree/i);
   });
 });

@@ -14,6 +14,8 @@ import type { IdentifiedCard, ParsedNumber } from '@/types';
 export interface NumberCrop {
   canvas: HTMLCanvasElement;
   label: string;
+  /** 'region' reads a whole line/block with no whitelist; 'line' reads one tight number line. */
+  mode?: 'line' | 'region';
 }
 
 export interface NumberOcrResult {
@@ -21,7 +23,7 @@ export interface NumberOcrResult {
   confidence: number;
 }
 
-export type NumberCropReader = (canvas: HTMLCanvasElement) => Promise<NumberOcrResult>;
+export type NumberCropReader = (canvas: HTMLCanvasElement, mode?: 'line' | 'region') => Promise<NumberOcrResult>;
 
 export interface CollectorNumberReading {
   /** Candidate was accepted as a reliable printed number. */
@@ -119,76 +121,162 @@ export function parseCollectorNumberText(text: string): ParsedNumber | null {
   return null;
 }
 
-/** Build focused, enhanced number crops from the upright card geometry. */
+/**
+ * Build focused number crops from the upright card geometry.
+ *
+ * Fixed normalized boxes failed on real photos: a detected crop often keeps a
+ * plastic-case or hand margin, so the printed collector number can sit from
+ * about 85% to 98% of the crop height and anywhere in the bottom corners.
+ * These crops scan overlapping vertical bands on both sides. They use local
+ * contrast (not a global Otsu cut, which erased faint digits next to a bright
+ * border) and add white padding so Tesseract sees complete glyphs.
+ */
 export function collectorNumberCrops(card: HTMLCanvasElement): NumberCrop[] {
   const crops: NumberCrop[] = [];
-  const make = (label: string, x: number, y: number, w: number, h: number, thresholded: boolean) => {
-    const outW = 640;
-    const outH = Math.max(48, Math.min(180, Math.round((outW * h * card.height) / Math.max(1, w * card.width))));
-    const canvas = document.createElement('canvas');
-    canvas.width = outW;
-    canvas.height = outH;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+  const make = (
+    label: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    outW: number,
+    mode: 'adaptive' | 'plain',
+    readMode: 'line' | 'region' = 'line'
+  ) => {
+    const sourceW = Math.max(1, Math.round(card.width * w));
+    const sourceH = Math.max(1, Math.round(card.height * h));
+    const outH = Math.max(48, Math.min(readMode === 'region' ? 680 : 360, Math.round((outW * sourceH) / sourceW)));
+    const inner = document.createElement('canvas');
+    inner.width = outW;
+    inner.height = outH;
+    const ctx = inner.getContext('2d', { willReadFrequently: true });
     if (!ctx) return;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(card, card.width * x, card.height * y, card.width * w, card.height * h, 0, 0, outW, outH);
+    ctx.drawImage(card, card.width * x, card.height * y, sourceW, sourceH, 0, 0, outW, outH);
     const image = ctx.getImageData(0, 0, outW, outH);
     const data = image.data;
-    // Stretch grayscale contrast and optionally binarize. Dark printed digits
-    // on coloured/foil backgrounds become clear black text on white.
-    let min = 255;
-    let max = 0;
-    const gray = new Uint8Array(outW * outH);
-    for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
+    const n = outW * outH;
+    const gray = new Float32Array(n);
+    const hist = new Uint32Array(256);
+    for (let i = 0, p = 0; i < n; i++, p += 4) {
       const g = Math.round(0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2]);
       gray[i] = g;
-      if (g < min) min = g;
-      if (g > max) max = g;
+      hist[g]++;
     }
-    const span = Math.max(24, max - min);
-    let threshold = 128;
-    if (thresholded) {
-      // Otsu threshold over the stretched luminance histogram.
-      const hist = new Array<number>(256).fill(0);
-      for (let i = 0; i < gray.length; i++) hist[Math.round(((gray[i] - min) / span) * 255)]++;
-      let sum = 0;
-      for (let i = 0; i < 256; i++) sum += i * hist[i];
-      let sumB = 0;
-      let wB = 0;
-      let best = -1;
-      for (let i = 0; i < 256; i++) {
-        wB += hist[i];
-        if (wB === 0) continue;
-        const wF = gray.length - wB;
-        if (wF === 0) break;
-        sumB += i * hist[i];
-        const mB = sumB / wB;
-        const mF = (sum - sumB) / wF;
-        const between = wB * wF * (mB - mF) * (mB - mF);
-        if (between > best) {
-          best = between;
-          threshold = i;
-        }
+    // Robust contrast stretch before local thresholding.
+    let acc = 0;
+    let lo = 0;
+    let hi = 255;
+    for (let v = 0; v < 256; v++) {
+      acc += hist[v];
+      if (acc >= n * 0.02) {
+        lo = v;
+        break;
       }
     }
-    for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
-      const stretched = Math.max(0, Math.min(255, ((gray[i] - min) / span) * 255));
-      const value = thresholded ? (stretched < threshold ? 0 : 255) : stretched;
-      data[p] = data[p + 1] = data[p + 2] = value;
+    acc = 0;
+    for (let v = 255; v >= 0; v--) {
+      acc += hist[v];
+      if (acc >= n * 0.02) {
+        hi = v;
+        break;
+      }
+    }
+    const span = Math.max(24, hi - lo);
+    const norm = new Float32Array(n);
+    for (let i = 0; i < n; i++) norm[i] = Math.max(0, Math.min(255, ((gray[i] - lo) / span) * 255));
+
+    if (mode === 'plain') {
+      for (let i = 0, p = 0; i < n; i++, p += 4) {
+        const v = norm[i];
+        data[p] = data[p + 1] = data[p + 2] = v;
+        data[p + 3] = 255;
+      }
+    } else {
+      // Local-mean threshold with automatic polarity. This keeps tiny dark
+      // digits on a coloured/glossy border and light digits on dark full-art
+      // artwork, and removes slow glare/brightness gradients.
+      // Window radius is a little larger than a digit stroke, not a large
+      // fraction of the image. A huge radius follows border/banner gradients
+      // and turns them into solid black blobs that hide the digits.
+      const radius = Math.max(5, Math.round(outH * 0.07));
+      const integral = new Float64Array((outW + 1) * (outH + 1));
+      for (let y = 0; y < outH; y++) {
+        let row = 0;
+        for (let x = 0; x < outW; x++) {
+          row += norm[y * outW + x];
+          integral[(y + 1) * (outW + 1) + (x + 1)] = integral[y * (outW + 1) + (x + 1)] + row;
+        }
+      }
+      const offset = 4.5;
+      const diff = new Float32Array(n);
+      let dark = 0;
+      let bright = 0;
+      for (let y = 0; y < outH; y++) {
+        for (let x = 0; x < outW; x++) {
+          const x0 = Math.max(0, x - radius);
+          const y0 = Math.max(0, y - radius);
+          const x1 = Math.min(outW - 1, x + radius);
+          const y1 = Math.min(outH - 1, y + radius);
+          const area = (x1 - x0 + 1) * (y1 - y0 + 1);
+          const sum =
+            integral[(y1 + 1) * (outW + 1) + (x1 + 1)] -
+            integral[y0 * (outW + 1) + (x1 + 1)] -
+            integral[(y1 + 1) * (outW + 1) + x0] +
+            integral[y0 * (outW + 1) + x0];
+          const mean = sum / area;
+          const d = mean - norm[y * outW + x];
+          diff[y * outW + x] = d;
+          if (d > offset) dark++;
+          else if (d < -offset) bright++;
+        }
+      }
+      const invert = bright > dark * 1.5;
+      for (let i = 0, p = 0; i < n; i++, p += 4) {
+        const isText = invert ? diff[i] < -offset : diff[i] > offset;
+        const value = isText ? 0 : 255;
+        data[p] = data[p + 1] = data[p + 2] = value;
+        data[p + 3] = 255;
+      }
     }
     ctx.putImageData(image, 0, 0);
-    crops.push({ canvas, label });
+
+    // Add a white quiet zone around the crop. Tesseract often drops a line
+    // whose glyphs touch the image border (common in tight corner crops).
+    const pad = Math.max(18, Math.round(outH * 0.16));
+    const canvas = document.createElement('canvas');
+    canvas.width = outW + pad * 2;
+    canvas.height = outH + pad * 2;
+    const octx = canvas.getContext('2d');
+    if (!octx) return;
+    octx.fillStyle = '#ffffff';
+    octx.fillRect(0, 0, canvas.width, canvas.height);
+    octx.drawImage(inner, pad, pad);
+    crops.push({ canvas, label, mode: readMode });
   };
 
-  // Vintage / English cards print the number at bottom-right; many modern
-  // cards print it at bottom-left. Try tight and wide regions for both.
-  make('right-tight', 0.75, 0.935, 0.24, 0.058, true);
-  make('right-tight-plain', 0.75, 0.935, 0.24, 0.058, false);
-  make('right-wide', 0.69, 0.9, 0.305, 0.092, true);
-  make('left-tight', 0.01, 0.935, 0.26, 0.058, true);
-  make('left-tight-plain', 0.01, 0.935, 0.26, 0.058, false);
-  make('left-wide', 0.005, 0.9, 0.31, 0.092, true);
+  // Fast stage: both bottom corners as plain contrast-stretched line regions.
+  // This mirrors the wide OCR strip that already reads larger, clear numbers
+  // (for example "2/130" on dark photos), and handles two-line footer layouts.
+  make('right-wide-region', 0.54, 0.875, 0.455, 0.12, 1400, 'plain', 'region');
+  make('left-wide-region', 0.005, 0.875, 0.455, 0.12, 1400, 'plain', 'region');
+
+  // Narrow overlapping bands cover margin-shifted crops on both sides. Each
+  // band is only one text line high: mixing the collector number with the
+  // copyright or level line above makes single-line OCR fail on both lines.
+  // Right is used by vintage English cards; left by many modern cards.
+  const bandStarts = [0.862, 0.892, 0.922, 0.952];
+  const bandHeight = 0.032;
+  for (let i = 0; i < bandStarts.length; i++) {
+    make(`right-band-${i + 1}`, 0.815, bandStarts[i], 0.145, bandHeight, 900, 'adaptive');
+    make(`left-band-${i + 1}`, 0.015, bandStarts[i], 0.145, bandHeight, 900, 'adaptive');
+  }
+  // Plain contrast-stretch versions of the main vintage/modern line are a
+  // second chance when thresholding removes a very thin slash or digit.
+  make('right-line-plain', 0.815, 0.892, 0.145, bandHeight, 900, 'plain');
+  make('left-line-plain', 0.015, 0.892, 0.145, bandHeight, 900, 'plain');
   return crops;
 }
 
@@ -199,24 +287,34 @@ export function collectorNumberCrops(card: HTMLCanvasElement): NumberCrop[] {
  */
 export async function readCollectorNumber(
   card: HTMLCanvasElement,
-  reader: NumberCropReader
+  reader: NumberCropReader,
+  options: { focused?: boolean } = {}
 ): Promise<CollectorNumberReading> {
   const crops = collectorNumberCrops(card);
-  const results = await Promise.all(
-    crops.map(async (crop) => {
-      try {
-        const result = await reader(crop.canvas);
-        return { label: crop.label, text: result.text.replace(/\s+/g, ' ').trim(), confidence: result.confidence };
-      } catch {
-        return { label: crop.label, text: '', confidence: 0 };
-      }
-    })
-  );
-  const readings = results.map((item) => ({
-    ...item,
-    parsed: parseCollectorNumberText(item.text),
-  }));
-  return decideCollectorNumber(readings);
+  const run = async (list: NumberCrop[]) => {
+    const results = await Promise.all(
+      list.map(async (crop) => {
+        try {
+          const result = await reader(crop.canvas, crop.mode);
+          return { label: crop.label, text: result.text.replace(/\s+/g, ' ').trim(), confidence: result.confidence };
+        } catch {
+          return { label: crop.label, text: '', confidence: 0 };
+        }
+      })
+    );
+    return results.map((item) => ({ ...item, parsed: parseCollectorNumberText(item.text) }));
+  };
+
+  // Stage 1: broad plain-contrast regions in parallel. Most readable cards finish
+  // here with only two OCR jobs. Stage 2: tight adaptive bands only when the
+  // broad regions produced no reliable fraction.
+  const broad = crops.filter((crop) => crop.mode === 'region');
+  const focused = crops.filter((crop) => crop.mode !== 'region');
+  const first = await run(broad);
+  const firstDecision = decideCollectorNumber(first);
+  if (firstDecision.accepted || options.focused === false) return firstDecision;
+  const second = await run(focused);
+  return decideCollectorNumber([...first, ...second]);
 }
 
 /** Combine parsed reads from independent crops into one conservative decision. */

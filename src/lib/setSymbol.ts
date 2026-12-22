@@ -32,11 +32,11 @@ export function resolveSetSymbolEvidence(observations: SymbolObservation[]): Sym
   const top = valid[0];
   const runnerUp = valid[1];
   const margin = runnerUp ? top.score - runnerUp.score : 1;
-  if (top.score < 0.62) {
-    return { setId: null, score: top.score, strength: 'none', reason: 'Set symbol similarity is too low.' };
+  if (top.score < 0.45) {
+    return { setId: null, score: top.score, strength: 'none', reason: 'Set symbol similarity is too low; the symbol stays unknown.' };
   }
-  if (runnerUp && margin < 0.1) {
-    return { setId: null, score: top.score, strength: 'weak', reason: 'Set symbol matches several sets almost equally.' };
+  if (runnerUp && margin < 0.08) {
+    return { setId: null, score: top.score, strength: 'weak', reason: 'Set symbol matches several sets almost equally; the symbol stays unknown.' };
   }
   return {
     setId: top.setId,

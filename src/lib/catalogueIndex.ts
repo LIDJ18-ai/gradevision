@@ -71,14 +71,15 @@ export function nameQueryScore(query: string, candidateName: string): number {
     if (allWords) return 0.94;
   }
 
-  if (n.startsWith(q) || n.includes(q)) {
-    // A substring that cuts a word in half is weaker than a whole word match.
-    const wholeTokens = qTokens.length > 0 && qTokens.every((qToken) => nTokens.some((nToken) => nToken === qToken));
-    return wholeTokens ? 0.92 : 0.86;
-  }
-  if (qTokens.length === 1 && q.length >= 3) {
-    // Query is a partial word, for example "zard" -> "Charizard".
-    if (nTokens.some((token) => token.includes(q))) return 0.82;
+  // Whole-word matches are strong ("Red" for "Red & Blue"). Do not let a
+  // short compact substring that crosses word boundaries ("ASIN" inside
+  // "Erika's Invitation") look like a name match.
+  const wholeTokens = qTokens.length > 0 && qTokens.every((qToken) => nTokens.some((nToken) => nToken === qToken));
+  if (wholeTokens) return 0.92;
+  if (q.length >= 3 && n.startsWith(q)) return q.length >= 4 ? 0.86 : 0.8;
+  if (qTokens.length === 1 && q.length >= 4) {
+    // A partial word, for example "zard" -> "Charizard".
+    if (nTokens.some((token) => token.length >= 4 && token.includes(q))) return 0.82;
   }
 
   if (q.length >= 4) {

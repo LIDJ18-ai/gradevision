@@ -181,8 +181,10 @@ describe('real-photo benchmark evaluation', () => {
 
   it('summarizes single and multi photos separately and uses the latest run per photo', () => {
     const first = evaluateRealPhotoRun(scanResult([scanCard(0, [candidate()])], 1000), label(), 'one.jpg');
+    first.createdAt = '2026-12-21T10:00:00.000Z';
     const latest = evaluateRealPhotoRun(scanResult([scanCard(0, [candidate()])], 2400), label(), 'one.jpg');
     latest.createdAt = '2026-12-21T11:00:00.000Z';
+    // Keep the time ordering fixed so the test does not depend on the clock.
     const multiLabel = label({
       photoId: 'photo-2',
       kind: 'multi',

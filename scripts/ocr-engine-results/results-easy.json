@@ -1,0 +1,4078 @@
+{
+  "engineKey": "easy",
+  "engine": "easyocr 1.7.2 (CRAFT + english_g2, CPU PyTorch)",
+  "generatedAt": "2026-12-21T21:24:35Z",
+  "loadMs": 4760.5,
+  "warmMinMs": 1617.1,
+  "peakRssMb": 2150.0,
+  "screenIds": [
+    "real-blastoise-dark",
+    "real-charizard-binder"
+  ],
+  "numberScreening": {
+    "real-blastoise-dark": {
+      "bottom-full-plain": {
+        "ms": 2984.1,
+        "fractions": [],
+        "correct": false,
+        "wrongFractions": [],
+        "falseAccepted": false,
+        "texts": [
+          "4eakness",
+          "resicance",
+          "retreal (os[",
+          "elnalremon",
+          "Mith presurized wulcr jcts",
+          "on Itshell:",
+          "L",
+          "or",
+          "fer hiehepeed tackles",
+          "LY52",
+          "09",
+          "CNtndAA",
+          "Waiu",
+          "Zisu",
+          "d"
+        ],
+        "lines": [
+          {
+            "text": "4eakness",
+            "score": 0.083,
+            "box": [
+              0,
+              10,
+              122,
+              38
+            ]
+          },
+          {
+            "text": "resicance",
+            "score": 0.509,
+            "box": [
+              346,
+              4,
+              486,
+              34
+            ]
+          },
+          {
+            "text": "retreal (os[",
+            "score": 0.215,
+            "box": [
+              682,
+              4,
+              846,
+              30
+            ]
+          },
+          {
+            "text": "elnalremon",
+            "score": 0.005,
+            "box": [
+              31,
+              107,
+              270,
+              140
+            ]
+          },
+          {
+            "text": "Mith presurized wulcr jcts",
+            "score": 0.113,
+            "box": [
+              279,
+              100,
+              663,
+              137
+            ]
+          },
+          {
+            "text": "on Itshell:",
+            "score": 0.18,
+            "box": [
+              668,
+              96,
+              830,
+              126
+            ]
+          },
+          {
+            "text": "L",
+            "score": 0.182,
+            "box": [
+              0,
+              105,
+              85,
+              189
+            ]
+          },
+          {
+            "text": "or",
+            "score": 0.238,
+            "box": [
+              75,
+              143,
+              133,
+              179
+            ]
+          },
+          {
+            "text": "fer hiehepeed tackles",
+            "score": 0.059,
+            "box": [
+              207,
+              129,
+              527,
+              172
+            ]
+          },
+          {
+            "text": "LY52",
+            "score": 0.407,
+            "box": [
+              546,
+              128,
+              628,
+              160
+            ]
+          },
+          {
+            "text": "09",
+            "score": 0.163,
+            "box": [
+              648,
+              128,
+              692,
+              160
+            ]
+          },
+          {
+            "text": "CNtndAA",
+            "score": 0.005,
+            "box": [
+              465,
+              175,
+              561,
+              195
+            ]
+          },
+          {
+            "text": "Waiu",
+            "score": 0.003,
+            "box": [
+              679,
+              171,
+              747,
+              191
+            ]
+          },
+          {
+            "text": "Zisu",
+            "score": 0.168,
+            "box": [
+              788,
+              164,
+              858,
+              190
+            ]
+          },
+          {
+            "text": "d",
+            "score": 0.211,
+            "box": [
+              131,
+              134,
+              207,
+              173
+            ]
+          }
+        ]
+      },
+      "bottom-full-3x-gray": {
+        "ms": 9759.6,
+        "fractions": [
+          "2/480"
+        ],
+        "correct": false,
+        "wrongFractions": [
+          "2/480"
+        ],
+        "falseAccepted": true,
+        "texts": [
+          "Mlalnekemon",
+          "Mith presurized",
+          "Muler jeu",
+          "on",
+          "Its shell:",
+          "e ured fer hlgh opeed tackles",
+          "LY 52",
+          "A",
+          "Gae",
+          "Gntnda",
+          "Cien",
+          "Mata",
+          "2/480",
+          "09",
+          "L"
+        ],
+        "lines": [
+          {
+            "text": "Mlalnekemon",
+            "score": 0.007,
+            "box": [
+              97,
+              241,
+              814,
+              339
+            ]
+          },
+          {
+            "text": "Mith presurized",
+            "score": 0.303,
+            "box": [
+              833,
+              221,
+              1538,
+              333
+            ]
+          },
+          {
+            "text": "Muler jeu",
+            "score": 0.273,
+            "box": [
+              1560,
+              232,
+              1982,
+              309
+            ]
+          },
+          {
+            "text": "on",
+            "score": 0.372,
+            "box": [
+              2007,
+              235,
+              2118,
+              296
+            ]
+          },
+          {
+            "text": "Its shell:",
+            "score": 0.216,
+            "box": [
+              2143,
+              208,
+              2484,
+              295
+            ]
+          },
+          {
+            "text": "e ured fer hlgh opeed tackles",
+            "score": 0.008,
+            "box": [
+              233,
+              308,
+              1577,
+              429
+            ]
+          },
+          {
+            "text": "LY 52",
+            "score": 0.239,
+            "box": [
+              1638,
+              305,
+              1882,
+              393
+            ]
+          },
+          {
+            "text": "A",
+            "score": 0.008,
+            "box": [
+              1041,
+              477,
+              1083,
+              513
+            ]
+          },
+          {
+            "text": "Gae",
+            "score": 0.12,
+            "box": [
+              1136,
+              454,
+              1365,
+              515
+            ]
+          },
+          {
+            "text": "Gntnda",
+            "score": 0.011,
+            "box": [
+              1393,
+              444,
+              1719,
+              511
+            ]
+          },
+          {
+            "text": "Cien",
+            "score": 0.006,
+            "box": [
+              1735,
+              440,
+              1966,
+              500
+            ]
+          },
+          {
+            "text": "Mata",
+            "score": 0.075,
+            "box": [
+              2043,
+              435,
+              2240,
+              501
+            ]
+          },
+          {
+            "text": "2/480",
+            "score": 0.319,
+            "box": [
+              2373,
+              412,
+              2575,
+              491
+            ]
+          },
+          {
+            "text": "09",
+            "score": 0.258,
+            "box": [
+              1946,
+              296,
+              2071,
+              395
+            ]
+          },
+          {
+            "text": "L",
+            "score": 0.044,
+            "box": [
+              -24,
+              315,
+              236,
+              467
+            ]
+          }
+        ]
+      },
+      "bottom-right-3x-adaptive": {
+        "ms": 11662.2,
+        "fractions": [
+          "2/130"
+        ],
+        "correct": true,
+        "wrongFractions": [],
+        "falseAccepted": false,
+        "texts": [
+          "d  Warer Jets",
+          "011",
+          "Its shell:",
+          "c3:",
+          "LV: 52",
+          "M9",
+          "087",
+          "3",
+          "YsaE",
+          "8is;7-204 Wizdi ",
+          "2/130"
+        ],
+        "lines": [
+          {
+            "text": "d  Warer Jets",
+            "score": 0.231,
+            "box": [
+              0,
+              153,
+              979,
+              317
+            ]
+          },
+          {
+            "text": "011",
+            "score": 0.965,
+            "box": [
+              1042,
+              170,
+              1239,
+              291
+            ]
+          },
+          {
+            "text": "Its shell:",
+            "score": 0.934,
+            "box": [
+              1297,
+              106,
+              1974,
+              287
+            ]
+          },
+          {
+            "text": "c3:",
+            "score": 0.039,
+            "box": [
+              0,
+              362,
+              176,
+              488
+            ]
+          },
+          {
+            "text": "LV: 52",
+            "score": 0.745,
+            "box": [
+              304,
+              310,
+              777,
+              490
+            ]
+          },
+          {
+            "text": "M9",
+            "score": 0.196,
+            "box": [
+              910,
+              304,
+              1157,
+              486
+            ]
+          },
+          {
+            "text": "087",
+            "score": 0.063,
+            "box": [
+              1509,
+              481,
+              1545,
+              495
+            ]
+          },
+          {
+            "text": "3",
+            "score": 0.135,
+            "box": [
+              1549,
+              483,
+              1573,
+              495
+            ]
+          },
+          {
+            "text": "YsaE",
+            "score": 0.426,
+            "box": [
+              0,
+              580,
+              467,
+              713
+            ]
+          },
+          {
+            "text": "8is;7-204 Wizdi ",
+            "score": 0.186,
+            "box": [
+              506,
+              553,
+              1518,
+              698
+            ]
+          },
+          {
+            "text": "2/130",
+            "score": 0.558,
+            "box": [
+              1756,
+              526,
+              2145,
+              677
+            ]
+          }
+        ]
+      },
+      "number-line-3x-gray": {
+        "ms": 6062.0,
+        "fractions": [],
+        "correct": false,
+        "wrongFractions": [],
+        "falseAccepted": false,
+        "texts": [
+          "L",
+          "Lv 52",
+          "Me",
+          "Ka",
+          "F",
+          "Uen",
+          "Ziiju",
+          "R9"
+        ],
+        "lines": [
+          {
+            "text": "L",
+            "score": 0.006,
+            "box": [
+              0,
+              120,
+              164,
+              216
+            ]
+          },
+          {
+            "text": "Lv 52",
+            "score": 0.323,
+            "box": [
+              300,
+              29,
+              790,
+              222
+            ]
+          },
+          {
+            "text": "Me",
+            "score": 0.007,
+            "box": [
+              0,
+              309,
+              455,
+              454
+            ]
+          },
+          {
+            "text": "Ka",
+            "score": 0.005,
+            "box": [
+              504,
+              330,
+              808,
+              432
+            ]
+          },
+          {
+            "text": "F",
+            "score": 0.027,
+            "box": [
+              852,
+              316,
+              1088,
+              420
+            ]
+          },
+          {
+            "text": "Uen",
+            "score": 0.001,
+            "box": [
+              1212,
+              324,
+              1481,
+              411
+            ]
+          },
+          {
+            "text": "Ziiju",
+            "score": 0.131,
+            "box": [
+              1762,
+              263,
+              2146,
+              404
+            ]
+          },
+          {
+            "text": "R9",
+            "score": 0.039,
+            "box": [
+              925,
+              48,
+              1149,
+              215
+            ]
+          }
+        ]
+      },
+      "number-line-3x-raw": {
+        "ms": 6282.6,
+        "fractions": [],
+        "correct": false,
+        "wrongFractions": [],
+        "falseAccepted": false,
+        "texts": [
+          "a",
+          "LY52",
+          "He",
+          "F",
+          "Ziju",
+          "R9"
+        ],
+        "lines": [
+          {
+            "text": "a",
+            "score": 0.022,
+            "box": [
+              0,
+              119,
+              149,
+              207
+            ]
+          },
+          {
+            "text": "LY52",
+            "score": 0.647,
+            "box": [
+              298,
+              38,
+              780,
+              212
+            ]
+          },
+          {
+            "text": "He",
+            "score": 0.01,
+            "box": [
+              56,
+              319,
+              473,
+              441
+            ]
+          },
+          {
+            "text": "F",
+            "score": 0.018,
+            "box": [
+              847,
+              323,
+              1077,
+              415
+            ]
+          },
+          {
+            "text": "Ziju",
+            "score": 0.141,
+            "box": [
+              1758,
+              263,
+              2144,
+              401
+            ]
+          },
+          {
+            "text": "R9",
+            "score": 0.375,
+            "box": [
+              914,
+              27,
+              1152,
+              224
+            ]
+          }
+        ]
+      }
+    },
+    "real-charizard-binder": {
+      "bottom-full-plain": {
+        "ms": 1205.6,
+        "fractions": [],
+        "correct": false,
+        "wrongFractions": [],
+        "falseAccepted": false,
+        "texts": [
+          "Splo fire that i hot enoueh",
+          "t0 melt boulderKotmn",
+          "LP",
+          "unintentionally",
+          "cause foreat fires:",
+          "L%.76",
+          "ro",
+          "Hhtdane",
+          "0u5",
+          "Li Cele @uuea"
+        ],
+        "lines": [
+          {
+            "text": "Splo fire that i hot enoueh",
+            "score": 0.21,
+            "box": [
+              148,
+              0,
+              448,
+              26
+            ]
+          },
+          {
+            "text": "t0 melt boulderKotmn",
+            "score": 0.122,
+            "box": [
+              454,
+              0,
+              706,
+              24
+            ]
+          },
+          {
+            "text": "LP",
+            "score": 0.111,
+            "box": [
+              713,
+              5,
+              735,
+              21
+            ]
+          },
+          {
+            "text": "unintentionally",
+            "score": 0.918,
+            "box": [
+              147,
+              18,
+              304,
+              50
+            ]
+          },
+          {
+            "text": "cause foreat fires:",
+            "score": 0.43,
+            "box": [
+              306,
+              22,
+              480,
+              48
+            ]
+          },
+          {
+            "text": "L%.76",
+            "score": 0.255,
+            "box": [
+              490,
+              20,
+              554,
+              46
+            ]
+          },
+          {
+            "text": "ro",
+            "score": 0.01,
+            "box": [
+              564,
+              22,
+              598,
+              46
+            ]
+          },
+          {
+            "text": "Hhtdane",
+            "score": 0.005,
+            "box": [
+              145,
+              59,
+              217,
+              75
+            ]
+          },
+          {
+            "text": "0u5",
+            "score": 0.072,
+            "box": [
+              271,
+              59,
+              315,
+              75
+            ]
+          },
+          {
+            "text": "Li Cele @uuea",
+            "score": 0.005,
+            "box": [
+              375,
+              55,
+              553,
+              75
+            ]
+          }
+        ]
+      },
+      "bottom-full-3x-gray": {
+        "ms": 6947.7,
+        "fractions": [],
+        "correct": false,
+        "wrongFractions": [],
+        "falseAccepted": false,
+        "texts": [
+          "unintentionally cause foret fires",
+          "Lile",
+          "Fo",
+          "V",
+          "Hhetahe Ana",
+          "9i85,",
+          "REAE",
+          "Cele C178AE nn",
+          "3",
+          "4i30"
+        ],
+        "lines": [
+          {
+            "text": "unintentionally cause foret fires",
+            "score": 0.534,
+            "box": [
+              448,
+              0,
+              1436,
+              67
+            ]
+          },
+          {
+            "text": "Lile",
+            "score": 0.161,
+            "box": [
+              1481,
+              0,
+              1657,
+              52
+            ]
+          },
+          {
+            "text": "Fo",
+            "score": 0.004,
+            "box": [
+              1703,
+              0,
+              1791,
+              57
+            ]
+          },
+          {
+            "text": "V",
+            "score": 0.011,
+            "box": [
+              313,
+              100,
+              410,
+              144
+            ]
+          },
+          {
+            "text": "Hhetahe Ana",
+            "score": 0.011,
+            "box": [
+              432,
+              93,
+              771,
+              149
+            ]
+          },
+          {
+            "text": "9i85,",
+            "score": 0.121,
+            "box": [
+              812,
+              93,
+              942,
+              143
+            ]
+          },
+          {
+            "text": "REAE",
+            "score": 0.018,
+            "box": [
+              1118,
+              105,
+              1225,
+              144
+            ]
+          },
+          {
+            "text": "Cele C178AE nn",
+            "score": 0.001,
+            "box": [
+              1231,
+              87,
+              1939,
+              149
+            ]
+          },
+          {
+            "text": "3",
+            "score": 0.008,
+            "box": [
+              1979,
+              102,
+              2025,
+              138
+            ]
+          },
+          {
+            "text": "4i30",
+            "score": 0.624,
+            "box": [
+              2118,
+              82,
+              2273,
+              143
+            ]
+          }
+        ]
+      },
+      "bottom-right-3x-adaptive": {
+        "ms": 8196.7,
+        "fractions": [],
+        "correct": false,
+        "wrongFractions": [],
+        "falseAccepted": false,
+        "texts": [],
+        "lines": []
+      },
+      "number-line-3x-gray": {
+        "ms": 5154.2,
+        "fractions": [],
+        "correct": false,
+        "wrongFractions": [],
+        "falseAccepted": false,
+        "texts": [],
+        "lines": []
+      },
+      "number-line-3x-raw": {
+        "ms": 5115.0,
+        "fractions": [],
+        "correct": false,
+        "wrongFractions": [],
+        "falseAccepted": false,
+        "texts": [],
+        "lines": []
+      }
+    }
+  },
+  "numberVariantRanking": [
+    "bottom-right-3x-adaptive",
+    "bottom-full-plain",
+    "number-line-3x-gray",
+    "number-line-3x-raw",
+    "bottom-full-3x-gray"
+  ],
+  "selectedNumberVariant": "bottom-right-3x-adaptive",
+  "titleVariants": [
+    "title-band-plain",
+    "title-band-gray"
+  ],
+  "numberVariants": [
+    "bottom-full-plain",
+    "bottom-full-3x-gray",
+    "bottom-right-3x-adaptive",
+    "number-line-3x-gray",
+    "number-line-3x-raw"
+  ],
+  "results": {
+    "real-pikachu-neo-genesis": {
+      "truth": {
+        "name": "Pikachu",
+        "number": "70/111",
+        "localId": "70",
+        "setName": "Neo Genesis",
+        "language": "en"
+      },
+      "title": {
+        "title-band-plain": {
+          "ms": 2003.7,
+          "found": true,
+          "matchedText": [
+            "Pikachu"
+          ],
+          "texts": [
+            "Pikachu",
+            "50 HP"
+          ],
+          "lines": [
+            {
+              "text": "Pikachu",
+              "score": 1.0,
+              "box": [
+                116,
+                94,
+                440,
+                195
+              ]
+            },
+            {
+              "text": "50 HP",
+              "score": 0.215,
+              "box": [
+                934,
+                138,
+                1114,
+                210
+              ]
+            }
+          ]
+        },
+        "title-band-gray": {
+          "ms": 2060.3,
+          "found": true,
+          "matchedText": [
+            "Pikachu"
+          ],
+          "texts": [
+            "Pikachu",
+            "50 HP"
+          ],
+          "lines": [
+            {
+              "text": "Pikachu",
+              "score": 1.0,
+              "box": [
+                117,
+                96,
+                440,
+                197
+              ]
+            },
+            {
+              "text": "50 HP",
+              "score": 0.954,
+              "box": [
+                939,
+                143,
+                1113,
+                209
+              ]
+            }
+          ]
+        }
+      },
+      "number": {
+        "bottom-right-3x-adaptive": {
+          "ms": 8302.8,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "8",
+            "K56",
+            "7N",
+            "7711}",
+            "0",
+            "Eo -"
+          ],
+          "lines": [
+            {
+              "text": "8",
+              "score": 0.088,
+              "box": [
+                506,
+                0,
+                664,
+                90
+              ]
+            },
+            {
+              "text": "K56",
+              "score": 0.046,
+              "box": [
+                768,
+                0,
+                1062,
+                113
+              ]
+            },
+            {
+              "text": "7N",
+              "score": 0.023,
+              "box": [
+                1237,
+                157,
+                1423,
+                265
+              ]
+            },
+            {
+              "text": "7711}",
+              "score": 0.189,
+              "box": [
+                1466,
+                322,
+                1859,
+                486
+              ]
+            },
+            {
+              "text": "0",
+              "score": 1.0,
+              "box": [
+                1909,
+                355,
+                2021,
+                469
+              ]
+            },
+            {
+              "text": "Eo -",
+              "score": 0.022,
+              "box": [
+                364,
+                460,
+                428,
+                485
+              ]
+            }
+          ]
+        },
+        "bottom-full-plain": {
+          "ms": 862.6,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "AAtd"
+          ],
+          "lines": [
+            {
+              "text": "AAtd",
+              "score": 0.005,
+              "box": [
+                673,
+                0,
+                813,
+                19
+              ]
+            }
+          ]
+        },
+        "bottom-full-3x-gray": {
+          "ms": 5936.9,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "2",
+            "4u",
+            "E"
+          ],
+          "lines": [
+            {
+              "text": "2",
+              "score": 0.542,
+              "box": [
+                630,
+                91,
+                1226,
+                327
+              ]
+            },
+            {
+              "text": "4u",
+              "score": 0.155,
+              "box": [
+                2063,
+                215,
+                2208,
+                290
+              ]
+            },
+            {
+              "text": "E",
+              "score": 0.281,
+              "box": [
+                229,
+                44,
+                714,
+                399
+              ]
+            }
+          ]
+        },
+        "number-line-3x-gray": {
+          "ms": 5766.3,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "CE",
+            "37!4"
+          ],
+          "lines": [
+            {
+              "text": "CE",
+              "score": 0.142,
+              "box": [
+                372,
+                12,
+                581,
+                205
+              ]
+            },
+            {
+              "text": "37!4",
+              "score": 0.008,
+              "box": [
+                1401,
+                71,
+                1881,
+                235
+              ]
+            }
+          ]
+        },
+        "number-line-3x-raw": {
+          "ms": 5387.4,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "Fe"
+          ],
+          "lines": [
+            {
+              "text": "Fe",
+              "score": 0.022,
+              "box": [
+                1466,
+                74,
+                1868,
+                222
+              ]
+            }
+          ]
+        }
+      },
+      "selectedNumberVariant": "bottom-right-3x-adaptive"
+    },
+    "real-blastoise-case": {
+      "truth": {
+        "name": "Blastoise",
+        "number": "2/130",
+        "localId": "2",
+        "setName": "Base Set 2",
+        "language": "en"
+      },
+      "title": {
+        "title-band-plain": {
+          "ms": 1924.8,
+          "found": false,
+          "matchedText": [],
+          "texts": [],
+          "lines": []
+        },
+        "title-band-gray": {
+          "ms": 1944.9,
+          "found": false,
+          "matchedText": [],
+          "texts": [],
+          "lines": []
+        }
+      },
+      "number": {
+        "bottom-right-3x-adaptive": {
+          "ms": 8933.3,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "4*",
+            "Sh",
+            "Yer",
+            "4",
+            "Ci",
+            "Fra",
+            "\"c]"
+          ],
+          "lines": [
+            {
+              "text": "4*",
+              "score": 0.097,
+              "box": [
+                1858,
+                196,
+                1902,
+                222
+              ]
+            },
+            {
+              "text": "Sh",
+              "score": 0.298,
+              "box": [
+                54,
+                362,
+                272,
+                466
+              ]
+            },
+            {
+              "text": "Yer",
+              "score": 0.007,
+              "box": [
+                397,
+                433,
+                441,
+                447
+              ]
+            },
+            {
+              "text": "4",
+              "score": 0.164,
+              "box": [
+                634,
+                432,
+                672,
+                458
+              ]
+            },
+            {
+              "text": "Ci",
+              "score": 0.035,
+              "box": [
+                1806,
+                424,
+                1944,
+                472
+              ]
+            },
+            {
+              "text": "Fra",
+              "score": 0.001,
+              "box": [
+                2220,
+                430,
+                2286,
+                462
+              ]
+            },
+            {
+              "text": "\"c]",
+              "score": 0.004,
+              "box": [
+                605,
+                723,
+                637,
+                737
+              ]
+            }
+          ]
+        },
+        "bottom-full-plain": {
+          "ms": 1167.5,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "Iney are Used [or nign-speed [Ociues:",
+            "Li9",
+            "t",
+            "upmen",
+            "9isos 96498 Aantendo Cretue GAHEFREA 91t92-100 Man",
+            "2i3o"
+          ],
+          "lines": [
+            {
+              "text": "Iney are Used [or nign-speed [Ociues:",
+              "score": 0.241,
+              "box": [
+                0,
+                0,
+                452,
+                26
+              ]
+            },
+            {
+              "text": "Li9",
+              "score": 0.175,
+              "box": [
+                471,
+                0,
+                545,
+                17
+              ]
+            },
+            {
+              "text": "t",
+              "score": 0.265,
+              "box": [
+                1,
+                41,
+                23,
+                55
+              ]
+            },
+            {
+              "text": "upmen",
+              "score": 0.527,
+              "box": [
+                24,
+                34,
+                110,
+                58
+              ]
+            },
+            {
+              "text": "9isos 96498 Aantendo Cretue GAHEFREA 91t92-100 Man",
+              "score": 0.002,
+              "box": [
+                140,
+                32,
+                656,
+                58
+              ]
+            },
+            {
+              "text": "2i3o",
+              "score": 0.154,
+              "box": [
+                694,
+                30,
+                760,
+                56
+              ]
+            }
+          ]
+        },
+        "bottom-full-3x-gray": {
+          "ms": 6692.3,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "Eu",
+            "sugimort",
+            "9l995.90498 Mtnteno Cene GAHETRENKSehiAteaa",
+            "ico"
+          ],
+          "lines": [
+            {
+              "text": "Eu",
+              "score": 0.219,
+              "box": [
+                0,
+                41,
+                68,
+                85
+              ]
+            },
+            {
+              "text": "sugimort",
+              "score": 0.159,
+              "box": [
+                76,
+                21,
+                330,
+                107
+              ]
+            },
+            {
+              "text": "9l995.90498 Mtnteno Cene GAHETRENKSehiAteaa",
+              "score": 0.0,
+              "box": [
+                430,
+                23,
+                1962,
+                96
+              ]
+            },
+            {
+              "text": "ico",
+              "score": 0.084,
+              "box": [
+                2084,
+                10,
+                2275,
+                88
+              ]
+            }
+          ]
+        },
+        "number-line-3x-gray": {
+          "ms": 5339.6,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [],
+          "lines": []
+        },
+        "number-line-3x-raw": {
+          "ms": 6125.2,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "O"
+          ],
+          "lines": [
+            {
+              "text": "O",
+              "score": 0.112,
+              "box": [
+                1836,
+                199,
+                2155,
+                478
+              ]
+            }
+          ]
+        }
+      },
+      "selectedNumberVariant": "bottom-right-3x-adaptive"
+    },
+    "real-blastoise-dark": {
+      "truth": {
+        "name": "Blastoise",
+        "number": "2/130",
+        "localId": "2",
+        "setName": "Base Set 2",
+        "language": "en"
+      },
+      "title": {
+        "title-band-plain": {
+          "ms": 2375.5,
+          "found": true,
+          "matchedText": [
+            "Blastoise"
+          ],
+          "texts": [
+            "1",
+            "DOcre",
+            "ard",
+            "Blastoise",
+            "100 HP"
+          ],
+          "lines": [
+            {
+              "text": "1",
+              "score": 0.008,
+              "box": [
+                823,
+                0,
+                925,
+                19
+              ]
+            },
+            {
+              "text": "DOcre",
+              "score": 0.005,
+              "box": [
+                930,
+                0,
+                1078,
+                30
+              ]
+            },
+            {
+              "text": "ard",
+              "score": 0.167,
+              "box": [
+                1112,
+                0,
+                1186,
+                26
+              ]
+            },
+            {
+              "text": "Blastoise",
+              "score": 1.0,
+              "box": [
+                219,
+                0,
+                614,
+                101
+              ]
+            },
+            {
+              "text": "100 HP",
+              "score": 0.832,
+              "box": [
+                796,
+                26,
+                1064,
+                114
+              ]
+            }
+          ]
+        },
+        "title-band-gray": {
+          "ms": 2224.3,
+          "found": true,
+          "matchedText": [
+            "Blastoise"
+          ],
+          "texts": [
+            "1",
+            "Dcre",
+            "Card",
+            "Blastoise",
+            "100 HP"
+          ],
+          "lines": [
+            {
+              "text": "1",
+              "score": 0.009,
+              "box": [
+                929,
+                0,
+                983,
+                15
+              ]
+            },
+            {
+              "text": "Dcre",
+              "score": 0.009,
+              "box": [
+                990,
+                0,
+                1080,
+                28
+              ]
+            },
+            {
+              "text": "Card",
+              "score": 0.461,
+              "box": [
+                1112,
+                0,
+                1186,
+                26
+              ]
+            },
+            {
+              "text": "Blastoise",
+              "score": 1.0,
+              "box": [
+                218,
+                0,
+                615,
+                104
+              ]
+            },
+            {
+              "text": "100 HP",
+              "score": 0.921,
+              "box": [
+                797,
+                26,
+                1064,
+                114
+              ]
+            }
+          ]
+        }
+      },
+      "number": {
+        "bottom-right-3x-adaptive": {
+          "ms": 9062.7,
+          "fractions": [
+            "2/130"
+          ],
+          "correct": true,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "d  Warer Jets",
+            "011",
+            "Its shell:",
+            "c3:",
+            "LV: 52",
+            "M9",
+            "087",
+            "3",
+            "YsaE",
+            "8is;7-204 Wizdi ",
+            "2/130"
+          ],
+          "lines": [
+            {
+              "text": "d  Warer Jets",
+              "score": 0.231,
+              "box": [
+                0,
+                153,
+                979,
+                317
+              ]
+            },
+            {
+              "text": "011",
+              "score": 0.965,
+              "box": [
+                1042,
+                170,
+                1239,
+                291
+              ]
+            },
+            {
+              "text": "Its shell:",
+              "score": 0.934,
+              "box": [
+                1297,
+                106,
+                1974,
+                287
+              ]
+            },
+            {
+              "text": "c3:",
+              "score": 0.039,
+              "box": [
+                0,
+                362,
+                176,
+                488
+              ]
+            },
+            {
+              "text": "LV: 52",
+              "score": 0.745,
+              "box": [
+                304,
+                310,
+                777,
+                490
+              ]
+            },
+            {
+              "text": "M9",
+              "score": 0.196,
+              "box": [
+                910,
+                304,
+                1157,
+                486
+              ]
+            },
+            {
+              "text": "087",
+              "score": 0.063,
+              "box": [
+                1509,
+                481,
+                1545,
+                495
+              ]
+            },
+            {
+              "text": "3",
+              "score": 0.135,
+              "box": [
+                1549,
+                483,
+                1573,
+                495
+              ]
+            },
+            {
+              "text": "YsaE",
+              "score": 0.426,
+              "box": [
+                0,
+                580,
+                467,
+                713
+              ]
+            },
+            {
+              "text": "8is;7-204 Wizdi ",
+              "score": 0.186,
+              "box": [
+                506,
+                553,
+                1518,
+                698
+              ]
+            },
+            {
+              "text": "2/130",
+              "score": 0.558,
+              "box": [
+                1756,
+                526,
+                2145,
+                677
+              ]
+            }
+          ]
+        },
+        "bottom-full-plain": {
+          "ms": 1291.0,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "4eakness",
+            "resicance",
+            "retreal (os[",
+            "elnalremon",
+            "Mith presurized wulcr jcts",
+            "on Itshell:",
+            "L",
+            "or",
+            "fer hiehepeed tackles",
+            "LY52",
+            "09",
+            "CNtndAA",
+            "Waiu",
+            "Zisu",
+            "d"
+          ],
+          "lines": [
+            {
+              "text": "4eakness",
+              "score": 0.083,
+              "box": [
+                0,
+                10,
+                122,
+                38
+              ]
+            },
+            {
+              "text": "resicance",
+              "score": 0.509,
+              "box": [
+                346,
+                4,
+                486,
+                34
+              ]
+            },
+            {
+              "text": "retreal (os[",
+              "score": 0.215,
+              "box": [
+                682,
+                4,
+                846,
+                30
+              ]
+            },
+            {
+              "text": "elnalremon",
+              "score": 0.005,
+              "box": [
+                31,
+                107,
+                270,
+                140
+              ]
+            },
+            {
+              "text": "Mith presurized wulcr jcts",
+              "score": 0.113,
+              "box": [
+                279,
+                100,
+                663,
+                137
+              ]
+            },
+            {
+              "text": "on Itshell:",
+              "score": 0.18,
+              "box": [
+                668,
+                96,
+                830,
+                126
+              ]
+            },
+            {
+              "text": "L",
+              "score": 0.182,
+              "box": [
+                0,
+                105,
+                85,
+                189
+              ]
+            },
+            {
+              "text": "or",
+              "score": 0.238,
+              "box": [
+                75,
+                143,
+                133,
+                179
+              ]
+            },
+            {
+              "text": "fer hiehepeed tackles",
+              "score": 0.059,
+              "box": [
+                207,
+                129,
+                527,
+                172
+              ]
+            },
+            {
+              "text": "LY52",
+              "score": 0.407,
+              "box": [
+                546,
+                128,
+                628,
+                160
+              ]
+            },
+            {
+              "text": "09",
+              "score": 0.163,
+              "box": [
+                648,
+                128,
+                692,
+                160
+              ]
+            },
+            {
+              "text": "CNtndAA",
+              "score": 0.005,
+              "box": [
+                465,
+                175,
+                561,
+                195
+              ]
+            },
+            {
+              "text": "Waiu",
+              "score": 0.003,
+              "box": [
+                679,
+                171,
+                747,
+                191
+              ]
+            },
+            {
+              "text": "Zisu",
+              "score": 0.168,
+              "box": [
+                788,
+                164,
+                858,
+                190
+              ]
+            },
+            {
+              "text": "d",
+              "score": 0.211,
+              "box": [
+                131,
+                134,
+                207,
+                173
+              ]
+            }
+          ]
+        },
+        "bottom-full-3x-gray": {
+          "ms": 7189.0,
+          "fractions": [
+            "2/480"
+          ],
+          "correct": false,
+          "wrongFractions": [
+            "2/480"
+          ],
+          "falseAccepted": true,
+          "texts": [
+            "Mlalnekemon",
+            "Mith presurized",
+            "Muler jeu",
+            "on",
+            "Its shell:",
+            "e ured fer hlgh opeed tackles",
+            "LY 52",
+            "A",
+            "Gae",
+            "Gntnda",
+            "Cien",
+            "Mata",
+            "2/480",
+            "09",
+            "L"
+          ],
+          "lines": [
+            {
+              "text": "Mlalnekemon",
+              "score": 0.007,
+              "box": [
+                97,
+                241,
+                814,
+                339
+              ]
+            },
+            {
+              "text": "Mith presurized",
+              "score": 0.303,
+              "box": [
+                833,
+                221,
+                1538,
+                333
+              ]
+            },
+            {
+              "text": "Muler jeu",
+              "score": 0.273,
+              "box": [
+                1560,
+                232,
+                1982,
+                309
+              ]
+            },
+            {
+              "text": "on",
+              "score": 0.372,
+              "box": [
+                2007,
+                235,
+                2118,
+                296
+              ]
+            },
+            {
+              "text": "Its shell:",
+              "score": 0.216,
+              "box": [
+                2143,
+                208,
+                2484,
+                295
+              ]
+            },
+            {
+              "text": "e ured fer hlgh opeed tackles",
+              "score": 0.008,
+              "box": [
+                233,
+                308,
+                1577,
+                429
+              ]
+            },
+            {
+              "text": "LY 52",
+              "score": 0.239,
+              "box": [
+                1638,
+                305,
+                1882,
+                393
+              ]
+            },
+            {
+              "text": "A",
+              "score": 0.008,
+              "box": [
+                1041,
+                477,
+                1083,
+                513
+              ]
+            },
+            {
+              "text": "Gae",
+              "score": 0.12,
+              "box": [
+                1136,
+                454,
+                1365,
+                515
+              ]
+            },
+            {
+              "text": "Gntnda",
+              "score": 0.011,
+              "box": [
+                1393,
+                444,
+                1719,
+                511
+              ]
+            },
+            {
+              "text": "Cien",
+              "score": 0.006,
+              "box": [
+                1735,
+                440,
+                1966,
+                500
+              ]
+            },
+            {
+              "text": "Mata",
+              "score": 0.075,
+              "box": [
+                2043,
+                435,
+                2240,
+                501
+              ]
+            },
+            {
+              "text": "2/480",
+              "score": 0.319,
+              "box": [
+                2373,
+                412,
+                2575,
+                491
+              ]
+            },
+            {
+              "text": "09",
+              "score": 0.258,
+              "box": [
+                1946,
+                296,
+                2071,
+                395
+              ]
+            },
+            {
+              "text": "L",
+              "score": 0.044,
+              "box": [
+                -24,
+                315,
+                236,
+                467
+              ]
+            }
+          ]
+        },
+        "number-line-3x-gray": {
+          "ms": 5592.8,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "L",
+            "Lv 52",
+            "Me",
+            "Ka",
+            "F",
+            "Uen",
+            "Ziiju",
+            "R9"
+          ],
+          "lines": [
+            {
+              "text": "L",
+              "score": 0.006,
+              "box": [
+                0,
+                120,
+                164,
+                216
+              ]
+            },
+            {
+              "text": "Lv 52",
+              "score": 0.323,
+              "box": [
+                300,
+                29,
+                790,
+                222
+              ]
+            },
+            {
+              "text": "Me",
+              "score": 0.007,
+              "box": [
+                0,
+                309,
+                455,
+                454
+              ]
+            },
+            {
+              "text": "Ka",
+              "score": 0.005,
+              "box": [
+                504,
+                330,
+                808,
+                432
+              ]
+            },
+            {
+              "text": "F",
+              "score": 0.027,
+              "box": [
+                852,
+                316,
+                1088,
+                420
+              ]
+            },
+            {
+              "text": "Uen",
+              "score": 0.001,
+              "box": [
+                1212,
+                324,
+                1481,
+                411
+              ]
+            },
+            {
+              "text": "Ziiju",
+              "score": 0.131,
+              "box": [
+                1762,
+                263,
+                2146,
+                404
+              ]
+            },
+            {
+              "text": "R9",
+              "score": 0.039,
+              "box": [
+                925,
+                48,
+                1149,
+                215
+              ]
+            }
+          ]
+        },
+        "number-line-3x-raw": {
+          "ms": 5344.6,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "a",
+            "LY52",
+            "He",
+            "F",
+            "Ziju",
+            "R9"
+          ],
+          "lines": [
+            {
+              "text": "a",
+              "score": 0.022,
+              "box": [
+                0,
+                119,
+                149,
+                207
+              ]
+            },
+            {
+              "text": "LY52",
+              "score": 0.647,
+              "box": [
+                298,
+                38,
+                780,
+                212
+              ]
+            },
+            {
+              "text": "He",
+              "score": 0.01,
+              "box": [
+                56,
+                319,
+                473,
+                441
+              ]
+            },
+            {
+              "text": "F",
+              "score": 0.018,
+              "box": [
+                847,
+                323,
+                1077,
+                415
+              ]
+            },
+            {
+              "text": "Ziju",
+              "score": 0.141,
+              "box": [
+                1758,
+                263,
+                2144,
+                401
+              ]
+            },
+            {
+              "text": "R9",
+              "score": 0.375,
+              "box": [
+                914,
+                27,
+                1152,
+                224
+              ]
+            }
+          ]
+        }
+      },
+      "selectedNumberVariant": "bottom-right-3x-adaptive"
+    },
+    "real-mewtwo-figurine": {
+      "truth": {
+        "name": "Mewtwo",
+        "number": "10/130",
+        "localId": "10",
+        "setName": "Base Set 2",
+        "language": "en"
+      },
+      "title": {
+        "title-band-plain": {
+          "ms": 2046.4,
+          "found": true,
+          "matchedText": [
+            "Mewtwo"
+          ],
+          "texts": [
+            "Basic Pokemon",
+            "Mewtwo",
+            "60 Ha"
+          ],
+          "lines": [
+            {
+              "text": "Basic Pokemon",
+              "score": 0.52,
+              "box": [
+                182,
+                183,
+                395,
+                216
+              ]
+            },
+            {
+              "text": "Mewtwo",
+              "score": 0.749,
+              "box": [
+                177,
+                205,
+                464,
+                289
+              ]
+            },
+            {
+              "text": "60 Ha",
+              "score": 0.44,
+              "box": [
+                837,
+                213,
+                1025,
+                281
+              ]
+            }
+          ]
+        },
+        "title-band-gray": {
+          "ms": 2205.4,
+          "found": true,
+          "matchedText": [
+            "Mewtwo"
+          ],
+          "texts": [
+            "Basi6 Pobemon",
+            "Mewtwo",
+            "60 HA"
+          ],
+          "lines": [
+            {
+              "text": "Basi6 Pobemon",
+              "score": 0.13,
+              "box": [
+                184,
+                184,
+                396,
+                216
+              ]
+            },
+            {
+              "text": "Mewtwo",
+              "score": 1.0,
+              "box": [
+                177,
+                205,
+                462,
+                289
+              ]
+            },
+            {
+              "text": "60 HA",
+              "score": 0.568,
+              "box": [
+                839,
+                215,
+                1031,
+                283
+              ]
+            }
+          ]
+        }
+      },
+      "number": {
+        "bottom-right-3x-adaptive": {
+          "ms": 8656.8,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "1@heteK{Ei7*3&",
+            "CJiso &",
+            "VBMatl\"",
+            "~ul",
+            "N}l JVF'",
+            "J"
+          ],
+          "lines": [
+            {
+              "text": "1@heteK{Ei7*3&",
+              "score": 0.005,
+              "box": [
+                0,
+                0,
+                1394,
+                112
+              ]
+            },
+            {
+              "text": "CJiso &",
+              "score": 0.597,
+              "box": [
+                1540,
+                0,
+                2022,
+                92
+              ]
+            },
+            {
+              "text": "VBMatl\"",
+              "score": 0.02,
+              "box": [
+                234,
+                432,
+                849,
+                559
+              ]
+            },
+            {
+              "text": "~ul",
+              "score": 0.154,
+              "box": [
+                1394,
+                452,
+                1522,
+                530
+              ]
+            },
+            {
+              "text": "N}l JVF'",
+              "score": 0.066,
+              "box": [
+                0,
+                568,
+                496,
+                747
+              ]
+            },
+            {
+              "text": "J",
+              "score": 0.683,
+              "box": [
+                433,
+                560,
+                608,
+                735
+              ]
+            }
+          ]
+        },
+        "bottom-full-plain": {
+          "ms": 1248.5,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "Mdenust ceuted thl: Pokemon unter Yean of hen",
+            "Ond DNA Emeineening 6APetinenlx",
+            "L",
+            "3iso",
+            "Eatta",
+            "Ial_",
+            "0_-= @nate",
+            "caeg"
+          ],
+          "lines": [
+            {
+              "text": "Mdenust ceuted thl: Pokemon unter Yean of hen",
+              "score": 0.007,
+              "box": [
+                181,
+                15,
+                780,
+                44
+              ]
+            },
+            {
+              "text": "Ond DNA Emeineening 6APetinenlx",
+              "score": 0.021,
+              "box": [
+                245,
+                37,
+                618,
+                68
+              ]
+            },
+            {
+              "text": "L",
+              "score": 0.594,
+              "box": [
+                630,
+                38,
+                696,
+                62
+              ]
+            },
+            {
+              "text": "3iso",
+              "score": 0.013,
+              "box": [
+                710,
+                38,
+                770,
+                62
+              ]
+            },
+            {
+              "text": "Eatta",
+              "score": 0.018,
+              "box": [
+                295,
+                75,
+                339,
+                91
+              ]
+            },
+            {
+              "text": "Ial_",
+              "score": 0.004,
+              "box": [
+                381,
+                77,
+                439,
+                91
+              ]
+            },
+            {
+              "text": "0_-= @nate",
+              "score": 0.007,
+              "box": [
+                441,
+                70,
+                592,
+                94
+              ]
+            },
+            {
+              "text": "caeg",
+              "score": 0.037,
+              "box": [
+                165,
+                33,
+                247,
+                69
+              ]
+            }
+          ]
+        },
+        "bottom-full-3x-gray": {
+          "ms": 6441.0,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "e ca deulee tnoremnon unearean0",
+            "cpldce Ond DNA eubineenng eApetimengs",
+            "L",
+            "UBo",
+            "",
+            "a",
+            "0l-Oar",
+            "I",
+            "Ka"
+          ],
+          "lines": [
+            {
+              "text": "e ca deulee tnoremnon unearean0",
+              "score": 0.001,
+              "box": [
+                493,
+                0,
+                2178,
+                48
+              ]
+            },
+            {
+              "text": "cpldce Ond DNA eubineenng eApetimengs",
+              "score": 0.015,
+              "box": [
+                484,
+                35,
+                1839,
+                123
+              ]
+            },
+            {
+              "text": "L",
+              "score": 0.851,
+              "box": [
+                1897,
+                39,
+                2086,
+                108
+              ]
+            },
+            {
+              "text": "UBo",
+              "score": 0.005,
+              "box": [
+                2131,
+                0,
+                2351,
+                119
+              ]
+            },
+            {
+              "text": "",
+              "score": 0.0,
+              "box": [
+                512,
+                156,
+                567,
+                189
+              ]
+            },
+            {
+              "text": "a",
+              "score": 0.062,
+              "box": [
+                1198,
+                158,
+                1309,
+                187
+              ]
+            },
+            {
+              "text": "0l-Oar",
+              "score": 0.011,
+              "box": [
+                1323,
+                138,
+                1762,
+                206
+              ]
+            },
+            {
+              "text": "I",
+              "score": 0.005,
+              "box": [
+                2263,
+                143,
+                2339,
+                193
+              ]
+            },
+            {
+              "text": "Ka",
+              "score": 0.007,
+              "box": [
+                2372,
+                146,
+                2433,
+                190
+              ]
+            }
+          ]
+        },
+        "number-line-3x-gray": {
+          "ms": 5480.6,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [],
+          "lines": []
+        },
+        "number-line-3x-raw": {
+          "ms": 5562.3,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [],
+          "lines": []
+        }
+      },
+      "selectedNumberVariant": "bottom-right-3x-adaptive"
+    },
+    "real-charizard-binder": {
+      "truth": {
+        "name": "Charizard",
+        "number": "4/130",
+        "localId": "4",
+        "setName": "Base Set 2",
+        "language": "en"
+      },
+      "title": {
+        "title-band-plain": {
+          "ms": 2236.3,
+          "found": true,
+          "matchedText": [
+            "Put Charizard on the",
+            "Charizard"
+          ],
+          "texts": [
+            "Evolves from Charmeleon",
+            "Put Charizard on the",
+            "crd",
+            "ase",
+            "Charizard",
+            "120 HP",
+            "Sade"
+          ],
+          "lines": [
+            {
+              "text": "Evolves from Charmeleon",
+              "score": 0.764,
+              "box": [
+                307,
+                185,
+                637,
+                226
+              ]
+            },
+            {
+              "text": "Put Charizard on the",
+              "score": 0.46,
+              "box": [
+                655,
+                195,
+                908,
+                234
+              ]
+            },
+            {
+              "text": "crd",
+              "score": 0.357,
+              "box": [
+                996,
+                208,
+                1056,
+                234
+              ]
+            },
+            {
+              "text": "ase",
+              "score": 0.189,
+              "box": [
+                175,
+                207,
+                268,
+                249
+              ]
+            },
+            {
+              "text": "Charizard",
+              "score": 0.728,
+              "box": [
+                350,
+                227,
+                656,
+                305
+              ]
+            },
+            {
+              "text": "120 HP",
+              "score": 0.927,
+              "box": [
+                759,
+                241,
+                963,
+                309
+              ]
+            },
+            {
+              "text": "Sade",
+              "score": 0.286,
+              "box": [
+                901,
+                199,
+                976,
+                240
+              ]
+            }
+          ]
+        },
+        "title-band-gray": {
+          "ms": 2439.8,
+          "found": true,
+          "matchedText": [
+            "Put Charizard On the",
+            "Charizard"
+          ],
+          "texts": [
+            "Evolves from Charmeleon",
+            "Put Charizard On the",
+            "crd",
+            "Sce 2",
+            "Charizard",
+            "120 HA",
+            "Sage"
+          ],
+          "lines": [
+            {
+              "text": "Evolves from Charmeleon",
+              "score": 0.853,
+              "box": [
+                308,
+                188,
+                637,
+                226
+              ]
+            },
+            {
+              "text": "Put Charizard On the",
+              "score": 0.557,
+              "box": [
+                655,
+                195,
+                908,
+                234
+              ]
+            },
+            {
+              "text": "crd",
+              "score": 0.37,
+              "box": [
+                998,
+                208,
+                1054,
+                234
+              ]
+            },
+            {
+              "text": "Sce 2",
+              "score": 0.029,
+              "box": [
+                179,
+                211,
+                291,
+                247
+              ]
+            },
+            {
+              "text": "Charizard",
+              "score": 0.99,
+              "box": [
+                350,
+                227,
+                655,
+                305
+              ]
+            },
+            {
+              "text": "120 HA",
+              "score": 0.584,
+              "box": [
+                763,
+                245,
+                965,
+                309
+              ]
+            },
+            {
+              "text": "Sage",
+              "score": 0.36,
+              "box": [
+                902,
+                199,
+                976,
+                239
+              ]
+            }
+          ]
+        }
+      },
+      "number": {
+        "bottom-right-3x-adaptive": {
+          "ms": 8297.3,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [],
+          "lines": []
+        },
+        "bottom-full-plain": {
+          "ms": 1087.9,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "Splo fire that i hot enoueh",
+            "t0 melt boulderKotmn",
+            "LP",
+            "unintentionally",
+            "cause foreat fires:",
+            "L%.76",
+            "ro",
+            "Hhtdane",
+            "0u5",
+            "Li Cele @uuea"
+          ],
+          "lines": [
+            {
+              "text": "Splo fire that i hot enoueh",
+              "score": 0.21,
+              "box": [
+                148,
+                0,
+                448,
+                26
+              ]
+            },
+            {
+              "text": "t0 melt boulderKotmn",
+              "score": 0.122,
+              "box": [
+                454,
+                0,
+                706,
+                24
+              ]
+            },
+            {
+              "text": "LP",
+              "score": 0.111,
+              "box": [
+                713,
+                5,
+                735,
+                21
+              ]
+            },
+            {
+              "text": "unintentionally",
+              "score": 0.918,
+              "box": [
+                147,
+                18,
+                304,
+                50
+              ]
+            },
+            {
+              "text": "cause foreat fires:",
+              "score": 0.43,
+              "box": [
+                306,
+                22,
+                480,
+                48
+              ]
+            },
+            {
+              "text": "L%.76",
+              "score": 0.255,
+              "box": [
+                490,
+                20,
+                554,
+                46
+              ]
+            },
+            {
+              "text": "ro",
+              "score": 0.01,
+              "box": [
+                564,
+                22,
+                598,
+                46
+              ]
+            },
+            {
+              "text": "Hhtdane",
+              "score": 0.005,
+              "box": [
+                145,
+                59,
+                217,
+                75
+              ]
+            },
+            {
+              "text": "0u5",
+              "score": 0.072,
+              "box": [
+                271,
+                59,
+                315,
+                75
+              ]
+            },
+            {
+              "text": "Li Cele @uuea",
+              "score": 0.005,
+              "box": [
+                375,
+                55,
+                553,
+                75
+              ]
+            }
+          ]
+        },
+        "bottom-full-3x-gray": {
+          "ms": 6180.8,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "unintentionally cause foret fires",
+            "Lile",
+            "Fo",
+            "V",
+            "Hhetahe Ana",
+            "9i85,",
+            "REAE",
+            "Cele C178AE nn",
+            "3",
+            "4i30"
+          ],
+          "lines": [
+            {
+              "text": "unintentionally cause foret fires",
+              "score": 0.534,
+              "box": [
+                448,
+                0,
+                1436,
+                67
+              ]
+            },
+            {
+              "text": "Lile",
+              "score": 0.161,
+              "box": [
+                1481,
+                0,
+                1657,
+                52
+              ]
+            },
+            {
+              "text": "Fo",
+              "score": 0.004,
+              "box": [
+                1703,
+                0,
+                1791,
+                57
+              ]
+            },
+            {
+              "text": "V",
+              "score": 0.011,
+              "box": [
+                313,
+                100,
+                410,
+                144
+              ]
+            },
+            {
+              "text": "Hhetahe Ana",
+              "score": 0.011,
+              "box": [
+                432,
+                93,
+                771,
+                149
+              ]
+            },
+            {
+              "text": "9i85,",
+              "score": 0.121,
+              "box": [
+                812,
+                93,
+                942,
+                143
+              ]
+            },
+            {
+              "text": "REAE",
+              "score": 0.018,
+              "box": [
+                1118,
+                105,
+                1225,
+                144
+              ]
+            },
+            {
+              "text": "Cele C178AE nn",
+              "score": 0.001,
+              "box": [
+                1231,
+                87,
+                1939,
+                149
+              ]
+            },
+            {
+              "text": "3",
+              "score": 0.008,
+              "box": [
+                1979,
+                102,
+                2025,
+                138
+              ]
+            },
+            {
+              "text": "4i30",
+              "score": 0.624,
+              "box": [
+                2118,
+                82,
+                2273,
+                143
+              ]
+            }
+          ]
+        },
+        "number-line-3x-gray": {
+          "ms": 5352.7,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [],
+          "lines": []
+        },
+        "number-line-3x-raw": {
+          "ms": 5363.1,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [],
+          "lines": []
+        }
+      },
+      "selectedNumberVariant": "bottom-right-3x-adaptive"
+    },
+    "real-charizard-upside-down": {
+      "truth": {
+        "name": "Charizard",
+        "number": "4/130",
+        "localId": "4",
+        "setName": "Base Set 2",
+        "language": "en"
+      },
+      "title": {
+        "title-band-plain": {
+          "ms": 2200.6,
+          "found": true,
+          "matchedText": [
+            "Charizard"
+          ],
+          "texts": [
+            "Evolves from Charmelaon",
+            "Put Charlzardton the",
+            "crd",
+            "STAGE 2",
+            "Charizard",
+            "120 He",
+            "Stage"
+          ],
+          "lines": [
+            {
+              "text": "Evolves from Charmelaon",
+              "score": 0.602,
+              "box": [
+                255,
+                47,
+                647,
+                89
+              ]
+            },
+            {
+              "text": "Put Charlzardton the",
+              "score": 0.46,
+              "box": [
+                669,
+                43,
+                967,
+                81
+              ]
+            },
+            {
+              "text": "crd",
+              "score": 0.962,
+              "box": [
+                1071,
+                43,
+                1141,
+                79
+              ]
+            },
+            {
+              "text": "STAGE 2",
+              "score": 0.899,
+              "box": [
+                97,
+                81,
+                233,
+                121
+              ]
+            },
+            {
+              "text": "Charizard",
+              "score": 1.0,
+              "box": [
+                304,
+                92,
+                667,
+                178
+              ]
+            },
+            {
+              "text": "120 He",
+              "score": 0.486,
+              "box": [
+                794,
+                94,
+                1030,
+                172
+              ]
+            },
+            {
+              "text": "Stage",
+              "score": 0.505,
+              "box": [
+                960,
+                40,
+                1049,
+                88
+              ]
+            }
+          ]
+        },
+        "title-band-gray": {
+          "ms": 2204.5,
+          "found": true,
+          "matchedText": [
+            "Charizard"
+          ],
+          "texts": [
+            "Evolves from Charmelaon",
+            "Put Charlzard on the",
+            "",
+            "crd",
+            "STAGE 2",
+            "Charizard",
+            "120 HO",
+            "Stages"
+          ],
+          "lines": [
+            {
+              "text": "Evolves from Charmelaon",
+              "score": 0.876,
+              "box": [
+                255,
+                47,
+                647,
+                89
+              ]
+            },
+            {
+              "text": "Put Charlzard on the",
+              "score": 0.765,
+              "box": [
+                667,
+                43,
+                967,
+                83
+              ]
+            },
+            {
+              "text": "",
+              "score": 0.0,
+              "box": [
+                1053,
+                49,
+                1065,
+                71
+              ]
+            },
+            {
+              "text": "crd",
+              "score": 0.953,
+              "box": [
+                1073,
+                43,
+                1141,
+                79
+              ]
+            },
+            {
+              "text": "STAGE 2",
+              "score": 0.644,
+              "box": [
+                97,
+                81,
+                233,
+                123
+              ]
+            },
+            {
+              "text": "Charizard",
+              "score": 1.0,
+              "box": [
+                304,
+                92,
+                667,
+                178
+              ]
+            },
+            {
+              "text": "120 HO",
+              "score": 0.419,
+              "box": [
+                794,
+                96,
+                1034,
+                172
+              ]
+            },
+            {
+              "text": "Stages",
+              "score": 0.033,
+              "box": [
+                960,
+                39,
+                1049,
+                89
+              ]
+            }
+          ]
+        }
+      },
+      "number": {
+        "bottom-right-3x-adaptive": {
+          "ms": 9576.1,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "mclt ,boulders:",
+            "KC:",
+            "Ko",
+            "'",
+            "Lv.76",
+            "#6",
+            "GARN CT",
+            "Kk:xc",
+            "\"\"130 +"
+          ],
+          "lines": [
+            {
+              "text": "mclt ,boulders:",
+              "score": 0.801,
+              "box": [
+                86,
+                0,
+                1097,
+                183
+              ]
+            },
+            {
+              "text": "KC:",
+              "score": 0.31,
+              "box": [
+                1125,
+                0,
+                1595,
+                107
+              ]
+            },
+            {
+              "text": "Ko",
+              "score": 0.21,
+              "box": [
+                1651,
+                0,
+                1803,
+                79
+              ]
+            },
+            {
+              "text": "'",
+              "score": 0.418,
+              "box": [
+                0,
+                198,
+                46,
+                322
+              ]
+            },
+            {
+              "text": "Lv.76",
+              "score": 0.359,
+              "box": [
+                146,
+                157,
+                576,
+                332
+              ]
+            },
+            {
+              "text": "#6",
+              "score": 0.992,
+              "box": [
+                643,
+                138,
+                865,
+                318
+              ]
+            },
+            {
+              "text": "GARN CT",
+              "score": 0.08,
+              "box": [
+                4,
+                340,
+                905,
+                576
+              ]
+            },
+            {
+              "text": "Kk:xc",
+              "score": 0.2,
+              "box": [
+                1137,
+                383,
+                1316,
+                472
+              ]
+            },
+            {
+              "text": "\"\"130 +",
+              "score": 0.158,
+              "box": [
+                1619,
+                281,
+                2096,
+                468
+              ]
+            }
+          ]
+        },
+        "bottom-full-plain": {
+          "ms": 1291.3,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "resistance",
+            "weakness",
+            "30",
+            "to melt_bouldert: Knowm t0",
+            "Spits fire that I hot snoughc",
+            "LY: 76",
+            "unintentonally cause forest fires:",
+            "7ino",
+            "GNHAUFREAelt",
+            "3",
+            "Hlen",
+            "Oins; 9",
+            "Nnttdo Cretturtt",
+            "Hltuhie",
+            "06"
+          ],
+          "lines": [
+            {
+              "text": "resistance",
+              "score": 0.912,
+              "box": [
+                395,
+                0,
+                514,
+                25
+              ]
+            },
+            {
+              "text": "weakness",
+              "score": 0.768,
+              "box": [
+                100,
+                5,
+                217,
+                42
+              ]
+            },
+            {
+              "text": "30",
+              "score": 0.829,
+              "box": [
+                484,
+                26,
+                528,
+                54
+              ]
+            },
+            {
+              "text": "to melt_bouldert: Knowm t0",
+              "score": 0.173,
+              "box": [
+                471,
+                67,
+                803,
+                109
+              ]
+            },
+            {
+              "text": "Spits fire that I hot snoughc",
+              "score": 0.154,
+              "box": [
+                114,
+                82,
+                468,
+                136
+              ]
+            },
+            {
+              "text": "LY: 76",
+              "score": 0.323,
+              "box": [
+                518,
+                102,
+                592,
+                134
+              ]
+            },
+            {
+              "text": "unintentonally cause forest fires:",
+              "score": 0.76,
+              "box": [
+                113,
+                108,
+                506,
+                158
+              ]
+            },
+            {
+              "text": "7ino",
+              "score": 0.009,
+              "box": [
+                767,
+                124,
+                826,
+                152
+              ]
+            },
+            {
+              "text": "GNHAUFREAelt",
+              "score": 0.026,
+              "box": [
+                495,
+                140,
+                636,
+                168
+              ]
+            },
+            {
+              "text": "3",
+              "score": 0.011,
+              "box": [
+                641,
+                139,
+                717,
+                155
+              ]
+            },
+            {
+              "text": "Hlen",
+              "score": 0.016,
+              "box": [
+                199,
+                165,
+                245,
+                185
+              ]
+            },
+            {
+              "text": "Oins; 9",
+              "score": 0.06,
+              "box": [
+                260,
+                158,
+                338,
+                182
+              ]
+            },
+            {
+              "text": "Nnttdo Cretturtt",
+              "score": 0.138,
+              "box": [
+                353,
+                150,
+                498,
+                177
+              ]
+            },
+            {
+              "text": "Hltuhie",
+              "score": 0.102,
+              "box": [
+                109,
+                164,
+                198,
+                192
+              ]
+            },
+            {
+              "text": "06",
+              "score": 0.008,
+              "box": [
+                600,
+                98,
+                642,
+                128
+              ]
+            }
+          ]
+        },
+        "bottom-full-3x-gray": {
+          "ms": 7174.2,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "L",
+            "",
+            "30",
+            "",
+            "boulders: Known",
+            "Io",
+            "fire that Is",
+            "hot",
+            "t0",
+            "16",
+            "Spits",
+            "cause forest fires:",
+            "LY:",
+            "unintentionally",
+            "OlmAta Mnd",
+            "iJo",
+            "O1995, % #Natenda Cresturet GAYEFREAK",
+            "T",
+            "Mltsuhie Mde",
+            "melt",
+            "enough",
+            "06"
+          ],
+          "lines": [
+            {
+              "text": "L",
+              "score": 0.003,
+              "box": [
+                319,
+                0,
+                612,
+                36
+              ]
+            },
+            {
+              "text": "",
+              "score": 0.0,
+              "box": [
+                1325,
+                24,
+                1407,
+                64
+              ]
+            },
+            {
+              "text": "30",
+              "score": 0.934,
+              "box": [
+                1454,
+                1,
+                1586,
+                85
+              ]
+            },
+            {
+              "text": "",
+              "score": 0.0,
+              "box": [
+                1324,
+                60,
+                1405,
+                104
+              ]
+            },
+            {
+              "text": "boulders: Known",
+              "score": 0.334,
+              "box": [
+                1712,
+                131,
+                2298,
+                231
+              ]
+            },
+            {
+              "text": "Io",
+              "score": 0.014,
+              "box": [
+                2320,
+                135,
+                2400,
+                191
+              ]
+            },
+            {
+              "text": "fire that Is",
+              "score": 0.898,
+              "box": [
+                555,
+                201,
+                963,
+                303
+              ]
+            },
+            {
+              "text": "hot",
+              "score": 0.998,
+              "box": [
+                981,
+                194,
+                1113,
+                267
+              ]
+            },
+            {
+              "text": "t0",
+              "score": 0.869,
+              "box": [
+                1420,
+                180,
+                1504,
+                241
+              ]
+            },
+            {
+              "text": "16",
+              "score": 0.555,
+              "box": [
+                1668,
+                230,
+                1767,
+                305
+              ]
+            },
+            {
+              "text": "Spits",
+              "score": 0.863,
+              "box": [
+                348,
+                223,
+                542,
+                323
+              ]
+            },
+            {
+              "text": "cause forest fires:",
+              "score": 0.508,
+              "box": [
+                898,
+                250,
+                1515,
+                358
+              ]
+            },
+            {
+              "text": "LY:",
+              "score": 0.217,
+              "box": [
+                1559,
+                234,
+                1668,
+                313
+              ]
+            },
+            {
+              "text": "unintentionally",
+              "score": 0.674,
+              "box": [
+                351,
+                283,
+                899,
+                388
+              ]
+            },
+            {
+              "text": "OlmAta Mnd",
+              "score": 0.001,
+              "box": [
+                1771,
+                335,
+                2197,
+                407
+              ]
+            },
+            {
+              "text": "iJo",
+              "score": 0.106,
+              "box": [
+                2311,
+                305,
+                2475,
+                369
+              ]
+            },
+            {
+              "text": "O1995, % #Natenda Cresturet GAYEFREAK",
+              "score": 0.035,
+              "box": [
+                777,
+                346,
+                1777,
+                473
+              ]
+            },
+            {
+              "text": "T",
+              "score": 0.057,
+              "box": [
+                192,
+                443,
+                311,
+                497
+              ]
+            },
+            {
+              "text": "Mltsuhie Mde",
+              "score": 0.156,
+              "box": [
+                332,
+                411,
+                736,
+                495
+              ]
+            },
+            {
+              "text": "melt",
+              "score": 0.992,
+              "box": [
+                1530,
+                155,
+                1697,
+                242
+              ]
+            },
+            {
+              "text": "enough",
+              "score": 0.792,
+              "box": [
+                1131,
+                172,
+                1399,
+                289
+              ]
+            },
+            {
+              "text": "06",
+              "score": 0.416,
+              "box": [
+                1814,
+                218,
+                1923,
+                310
+              ]
+            }
+          ]
+        },
+        "number-line-3x-gray": {
+          "ms": 5879.4,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "",
+            "Olmtt Mnt",
+            "Nizo",
+            "GNLFREAK"
+          ],
+          "lines": [
+            {
+              "text": "",
+              "score": 0.0,
+              "box": [
+                171,
+                0,
+                309,
+                39
+              ]
+            },
+            {
+              "text": "Olmtt Mnt",
+              "score": 0.001,
+              "box": [
+                572,
+                111,
+                1403,
+                245
+              ]
+            },
+            {
+              "text": "Nizo",
+              "score": 0.104,
+              "box": [
+                1637,
+                48,
+                1951,
+                171
+              ]
+            },
+            {
+              "text": "GNLFREAK",
+              "score": 0.209,
+              "box": [
+                9,
+                139,
+                569,
+                286
+              ]
+            }
+          ]
+        },
+        "number-line-3x-raw": {
+          "ms": 5659.9,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "",
+            "Oittod Wierd",
+            "Hizo",
+            "GNEFaEAK"
+          ],
+          "lines": [
+            {
+              "text": "",
+              "score": 0.0,
+              "box": [
+                169,
+                0,
+                347,
+                39
+              ]
+            },
+            {
+              "text": "Oittod Wierd",
+              "score": 0.03,
+              "box": [
+                566,
+                101,
+                1412,
+                248
+              ]
+            },
+            {
+              "text": "Hizo",
+              "score": 0.009,
+              "box": [
+                1632,
+                39,
+                1958,
+                173
+              ]
+            },
+            {
+              "text": "GNEFaEAK",
+              "score": 0.05,
+              "box": [
+                1,
+                128,
+                570,
+                287
+              ]
+            }
+          ]
+        }
+      },
+      "selectedNumberVariant": "bottom-right-3x-adaptive"
+    }
+  },
+  "summary": {
+    "allSix": {
+      "photos": 6,
+      "nameFound": 5,
+      "numberCorrect": 1,
+      "numberFalseAccepted": 0,
+      "numberAnyFraction": 1,
+      "avgPipelineMs": 10981.3
+    },
+    "screenedTwo": {
+      "photos": 2,
+      "nameFound": 2,
+      "numberCorrect": 1,
+      "numberFalseAccepted": 0,
+      "numberAnyFraction": 1,
+      "avgPipelineMs": 11012.0
+    }
+  }
+}

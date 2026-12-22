@@ -1,0 +1,496 @@
+# PokeScan OCR engine benchmark and selected reader
+
+Date: 2026-12-21. Ground truth is unchanged: the six labelled real-photo entries
+in `public/benchmark/manifest.json`.
+
+## What was tested
+
+All engines worked on the **same perspective-corrected upright crops** of the
+six physical-card photos:
+
+- Primary fair test: 900 x 1257 px crops produced by PokeScan alignment.
+- Resolution test: 1800 x 2514 px crops of the same corners (needed because the
+  printed fractions are only about 10 px tall in the 900 px crop).
+- Screening: 5 number crops on 2 representative photos (dark Blastoise and
+  glare/binder Charizard), then the best number crop on all 6 photos.
+
+A number is correct only when the engine's own text contains the printed
+fraction (for example `2/130`). Catalogue matching is not used to score it. A
+wrong fraction-shaped output is a false accepted number. Missing output is a
+miss. Script: `scripts/ocr-engine-benchmark.py`. Raw output for every photo,
+crop and engine: `scripts/ocr-engine-results/`.
+
+## Comparison table
+
+| Engine | Name accuracy | Number accuracy (900 px) | Number accuracy (1800 px) | Exact fraction (900 / 1800 px) | False accepted numbers | Avg number-read time | Model size | Mobile / browser | Selected |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Tesseract.js 6.0.1 (current baseline, app pipeline) | 6/6 | 1/6 accepted | not re-run | 1/6 | 0/6 | 4.64 s whole scan (existing measurement) | ~4 MB English traineddata + ~2.9 MB WASM core | Yes, WASM in browser | No (kept for card names and fallback) |
+| RapidOCR 1.4.4 (PP-OCRv4 det+rec ONNX) | 5/6 on title band | 4/6 | 5/6 | 4/6 / 5/6 | 0/6 | 1.19 s (900 px band), 1.02 s (1800 px band), Python CPU | 16.2 MB (det 4.7 + rec 10.9 + cls 0.6) | Python side-car; browser port not built or tested | No |
+| PaddleOCR 3.8.0, PP-OCRv5 mobile | 5/6 on title band | 3/6 | not tested | 3/6 | 0/6 (the low-res plain variant once read `0/130` for Mewtwo) | 2.87 s (900 px band), Python CPU | 21.8 MB | Official PaddleOCR.js supports this preset | No |
+| PaddleOCR 3.8.0, PP-OCRv6 small | 5/6 on title band | 4/6 | 5/6 | 4/6 / 5/6 | 0/6 | 1.65 s (900 px band), 2.98 s (1800 px band); browser 3.18 s warm | 31.2 MB (det 9.9 + rec 21.3) + 23.9 MiB ONNX Runtime WASM | Yes, official PaddleOCR.js 0.4.2, WASM; tested in headless Chromium on desktop, not on a phone | **Yes, for collector numbers** |
+| PaddleOCR 3.8.0, PP-OCRv6 tiny | 5/6 on title band | 2/6 | not tested | 2/6 | 0/6 | 0.36 s (900 px band), Python CPU | 6.3 MB | Yes, PaddleOCR.js | No (accuracy too low) |
+| EasyOCR 1.7.2 (CRAFT + english_g2, PyTorch CPU) | 5/6 on title band | 1/6 | not tested | 1/6 | 0/6 | 8.8 s band, 11.0 s pipeline; peak 2.15 GB RAM | 98.3 MB models + PyTorch | No practical browser/mobile path (PyTorch, ~2 GB RAM) | No |
+
+Licences: Tesseract.js, RapidOCR, PaddleOCR and EasyOCR code/weights are
+Apache-2.0 (EasyOCR's CRAFT detector is MIT). PaddleOCR.js is Apache-2.0 and
+ONNX Runtime Web is MIT. No paid API, account or API key was used.
+
+## Actual number text per engine and photo
+
+Best number crop per engine (900 px test). Only the digit-bearing short lines
+are shown; full line lists are in the raw JSON.
+
+| Photo (truth) | Tesseract.js baseline | RapidOCR | PaddleOCR v5 mobile | PaddleOCR v6 small | EasyOCR |
+| --- | --- | --- | --- | --- | --- |
+| Pikachu (`70/111`) | none | `25` | `T0110` | `70111` | `7711}` |
+| Blastoise case (`2/130`) | none | `2/130*` | missed | `2/130★` | `4` |
+| Blastoise dark (`2/130`) | `2130` -> `2/130` (slash-less rule) | `2/130` | `2/130` | `2/130*` | `2/130` |
+| Mewtwo (`10/130`) | none | `101130★` | missed | `101130*` | missed |
+| Charizard binder (`4/130`) | `21` rejected | `4/130` | `4130` | `4/130` | missed |
+| Charizard upside down (`4/130`) | `01` rejected | `4/130+` | `4/130` | `4/130★` | `"130 +` |
+
+On the 1800 px crops, RapidOCR read `10/130` for Mewtwo and PaddleOCR v6 small
+read `10/130` in the browser. Both still missed Pikachu (`70/111`): that number
+is out of focus and very low contrast in the source photo. No engine produced a
+correct slash for it.
+
+## Selected technology and reasons
+
+Selected: **hybrid**. Keep Tesseract.js for the card name and as number
+fallback. Add the official **PaddleOCR.js SDK (PP-OCRv6 small, ONNX Runtime Web,
+WASM)** as the dedicated collector-number reader.
+
+Reasons, based on the measurements above:
+
+- PaddleOCR v6 small read 5/6 complete fractions on the high-resolution bottom
+  band with 0 false accepted numbers. It beat EasyOCR (1/6), PaddleOCR v5 mobile
+  (3/6), PaddleOCR v6 tiny (2/6), and matched RapidOCR (5/6).
+- PaddleOCR has an official browser SDK, Apache-2.0 code and weights, and runs
+  fully on the device with WASM. EasyOCR needs PyTorch and about 2.1 GB RAM.
+  RapidOCR's Python package read well, but a browser port would need custom
+  ONNX/CTC code that is not built or tested.
+- The SDK accepts a canvas and returns line boxes, text and scores. It can be
+  loaded lazily so the rest of the app does not wait for it.
+- Tesseract.js still gives 6/6 card names and works offline as a fallback. A
+  second engine is not used for names because title OCR was not the weak part.
+
+Model and runtime files are served from the app itself:
+`public/ocr-models/PP-OCRv6_small_det.tar` (9.9 MB),
+`public/ocr-models/PP-OCRv6_small_rec.tar` (21.3 MB) and
+`public/ort/ort-wasm-simd-threaded.jsep.{mjs,wasm}` (ONNX Runtime Web 1.24.3,
+23.9 MiB WASM). No API key or paid service is used.
+
+## What was implemented
+
+- `src/lib/paddleOcr.ts`: lazy browser wrapper around PaddleOCR.js. First call
+  downloads the self-hosted models and WASM once; later calls reuse the engine.
+- `src/lib/cardReader.ts`:
+  - Stage 0 collector-number reader: builds a 2700 px wide plain-colour bottom
+    band (84% to 100% of card height) and reads it with PaddleOCR.js.
+  - Accepts a number only when the engine text parses as a complete fraction
+    with usable confidence. It strips trailing symbols such as `*` and `★`.
+    It does not invent digits, does not add a missing slash, rejects short bare
+    numbers, and records raw reads in the debug log.
+  - If PaddleOCR fails or returns no accepted fraction, the existing Tesseract
+    number stages run as fallback.
+  - Title reading and number reading run at the same time.
+- `src/lib/multiScan.ts`: makes an extra 1800 px upright warp for the number
+  reader (the 900 px crop stays for display and matching), and rotates it with
+  the card for the 180° fallback.
+- Catalogue validation and exact-printing verification are unchanged: a card
+  is auto-verified only when the printed name and collector number agree with
+  the selected printing.
+- Continuous camera, Cardmarket background enrichment, local storage, Bulk
+  Scan, Buying List, History and Real Tests were left in place.
+
+## Integrated browser result (six real photos)
+
+Measured in the browser with `skipCardmarket: true`. The first photo includes
+PaddleOCR engine start (models were already in the browser cache in this run);
+a completely cold load also compiles the WASM and can take about 10-17 s.
+
+| Photo | Expected | Title read (Tesseract.js) | PaddleOCR number output | Accepted number | Status | Time |
+| --- | --- | --- | --- | --- | --- | --- |
+| Pikachu | `en:neo1-70`, 70/111 | `i pikachu pe / i pikachu` | `701110` (no slash, rejected) | none | needs review | 10.17 s (first, cold) |
+| Blastoise case | `en:base4-2`, 2/130 | `2. blastoise / ry plastoise` | `2/130` (95%) | 2/130 | verified | 6.65 s |
+| Blastoise dark | `en:base4-2`, 2/130 | `3 blastoise / 3 3lastoise` | `2/130*` (97%) | 2/130 | verified | 5.74 s |
+| Mewtwo | `en:base4-10`, 10/130 | `mewtwo 50 hf / mewtwo 60 he` | `10/130` (94%) | 10/130 | verified | 5.92 s |
+| Charizard binder | `en:base4-4`, 4/130 | `charmeleon put / charizard` | `4/130*` (90%) | 4/130 | verified | 5.92 s |
+| Charizard upside down | `en:base4-4`, 4/130 | `y 4%» charizard tr / charizard` | `4/130` (99%) | 4/130 | verified | 6.40 s |
+
+Totals on these six physical photos:
+
+- Card name read: 6/6.
+- Collector number accepted and correct: 5/6 (was 1/6).
+- Exact fraction read: 5/6 (was 1/6).
+- False accepted numbers: 0/6 (was 0/6).
+- Automatic verification: 5/6 (was 1/6).
+- Top-1 exact printing: 6/6 (was 6/6).
+- Warm scan time: 5.74-6.65 s, mean 6.12 s. First scan: 10.17 s with cached
+  engine files.
+- Language: English 6/6.
+
+## Follow-up: worker, frame reuse, speed and Pikachu (same six photos)
+
+No OCR engine, model or recognition flow was replaced. The hybrid stays:
+Tesseract.js for card names, PaddleOCR PP-OCRv6 small for collector numbers,
+then catalogue verification.
+
+### Changes tested
+
+- **PaddleOCR in a Web Worker.** The SDK now starts in a dedicated module
+  worker (`public/ort/paddle-worker.js`, the SDK's own worker bundle). It loads
+  once and is reused for later numbers. If the worker cannot start, the same
+  engine falls back to the main thread. The engine is preloaded when the
+  camera starts, so the first card does not pay the whole start cost.
+- **Skip repeated OCR on an unchanged view.** The continuous scanner builds a
+  32 x 32 luma signature (`frameSignature`) for the chosen frame. If it is
+  nearly the same as the last processed frame (mean difference <= 6 of 255),
+  OCR is skipped and the loop checks again in 220 ms. The camera stays on.
+  Measured difference between the six card photos: 43-99; a 10% brightness
+  shift of the same frame: 13.8. So the threshold is conservative.
+- **Timeout and camera preparation.** Analysis timeout raised from 12 s to
+  30 s so a cold first scan on a slower phone is not cut off. Camera tests
+  below are synthetic or desktop only.
+
+### Crop and alignment attempts (rejected or kept)
+
+All tests used the same six physical photos and the same PaddleOCR v6 small
+engine. A change is kept only if all five readable fractions stay correct.
+
+| Variant | Pikachu | Case | Dark | Mewtwo | Binder | Upside-down | Fraction count | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Full band 0.84-1.0 at 2700 px (current) | `701110` (rejected) | `2/130` | `2/130*` | `10/130` | `4/130*` | `4/130` | 5/6 | Kept |
+| Right crop x 0.72-1.0, y 0.84-1.0 at 1600 px | `25|70111` | `1` (miss) | `2/130` | `10/130` | `4/130*` | `4/130` | 4/6 | Rejected: case lost |
+| Tighter right crops x 0.75/0.78/0.80 | none useful | miss | partly | fragile | miss | miss | < 4/6 | Rejected |
+| Full band 2300 px / 2000 px wide | rejected | `2/130` | `2/130*` | not scored (long text) | not scored (long text) | not scored (long text) | not scored | Rejected: no clear speed gain |
+| Band y 0.88-1.0 at 2700 px | rejected | no text (miss) | `2/130*` | `10/130` | `4/130*` | `4/130` | 4/6 | Rejected: case lost |
+| Full band 2700 px from a 2700 px warp (one resample) | `701110` | not re-run | not re-run | not re-run | not re-run | not re-run | no change on Pikachu | Not adopted |
+
+The full 2700 px band is kept because narrower crops and shorter bands lost
+Mewtwo, Blastoise case or Charizard binder. Detection takes about 1.6-2.0 s
+and recognition about 1.6-2.6 s on the test machine; the band size is the
+main cost.
+
+### Pikachu 70/111 investigation
+
+The Pikachu card is only about 225 x 337 source pixels inside the 1600 x 2400
+photo. The printed fraction is about 6 pixels tall in the source. The photo
+is also blurred and low contrast. A 1800 px warp is therefore an upscale, and
+the slash is not clearly present in the pixels (see `pikachu-number.png`).
+
+Tested on the same photo: 1800, 2700, 3600 and 5400 px warps; direct band at
+2700 px; 3600 px tight number crops; slightly inset and expanded corners
+(0.97 and 1.03); grayscale contrast stretch; unsharp mask; combinations. Best
+engine outputs were `70r111` (slash misread as `r`), `70111`, `701110` and
+`T0111`. No variant produced `70/111` with a slash. The result stays **needs
+review**; no slash is inserted and no digit is invented.
+
+### Integrated results after the change (deployed Preview, upload path)
+
+Measured in the deployed Preview build in the browser, one photo at a time
+through the scanner upload button. Engine files were already cached.
+
+| Photo | Expected | Result | Accepted number | Time |
+| --- | --- | --- | --- | --- |
+| Pikachu | 70/111 | needs review (best candidate Pikachu, Neo Genesis 70/111) | none | 6.92 s (first upload) |
+| Blastoise case | 2/130 | verified Blastoise, Base Set 2 2/130 | 2/130 | 6.45 s |
+| Blastoise dark | 2/130 | verified Blastoise, Base Set 2 2/130 | 2/130 | 5.75 s |
+| Mewtwo | 10/130 | verified Mewtwo, Base Set 2 10/130 | 10/130 | 6.12 s |
+| Charizard binder | 4/130 | verified Charizard, Base Set 2 4/130 | 4/130 | 5.58 s |
+| Charizard upside down | 4/130 | verified Charizard, Base Set 2 4/130 | 4/130 | 6.62 s |
+
+- Warm scan time: 5.58-6.62 s, mean 6.10 s (all six 6.24 s). This is about the
+  same as before the worker change. Warm scan speed did not improve in a
+  measurable way.
+- First scan with cached engine files: 6.92 s. A completely cold first load
+  also downloads about 55 MB of models/WASM and compiles them, which took
+  about 10-17 s in earlier desktop tests. Not tested on a mobile network.
+- OCR accuracy is unchanged on the six photos: exact fraction 5/6, accepted
+  correct number 5/6, false accepted numbers 0/6, auto-verified 5/6, top-1
+  exact printing 6/6.
+- Duplicate prevention: uploading Blastoise case then Blastoise dark (same
+  printing) was blocked with "Blastoise is still in view". This is intended
+  for the live camera, but it also applies to the upload button inside one
+  session.
+
+### Responsiveness and camera checks (synthetic, not a physical phone)
+
+- During a direct 4.4 s worker OCR call, the longest main-thread pause was
+  0.24 s. On the main thread before this change, the same call blocked the
+  page for about 4 s.
+- Synthetic camera test in headless Chromium (fake canvas video stream, no
+  real phone): rear-camera request path, auto start, continuous video track
+  stayed `live`, a Blastoise card entering the view was identified and added
+  automatically in 4.8 s, it stayed one entry during 10 s with the same card
+  visible (no duplicate, no repeated OCR), and switching to a Charizard card
+  started a new scan automatically in 6.6 s and saved it to Needs review.
+- The largest main-thread pause in that synthetic run was about 1.3-1.7 s,
+  from non-OCR stages (frame detection, warping, artwork and catalogue).
+- Camera permission handling and rear-camera selection were checked in code
+  and error messages, not on a real handset.
+- **No physical smartphone test was performed.** Rear-camera choice, iOS and
+  Android permission prompts, real focus/exposure, continuous operation,
+  phone speed and phone memory remain unverified.
+
+## Follow-up: upload duplicates, diagnostics and device preparation
+
+- **Uploads are no longer blocked by duplicate prevention.** `decideFairCardAddition`
+  in `src/lib/fairScan.ts` now separates the two sources. Live camera frames keep
+  the existing rule: the same card is blocked while it stays in view and for a
+  short window after it leaves. A manual upload is never blocked and does not
+  change the camera duplicate state. Tests cover camera blocking, camera
+  different-card acceptance, repeated uploads, and camera protection after
+  uploads.
+- **Verified on deployed Preview:** uploading the same Charizard binder photo
+  twice in one session added two entries (6.79 s and 5.63 s). Before the fix the
+  second upload was blocked with "still in view".
+- **Local diagnostics view:** a "Diagnostics" button on the scanner opens a
+  panel with camera status, resolution, facing and track state, OCR worker and
+  model loading status, runtime used (Web Worker or main-thread fallback),
+  browser support, heap memory when the browser exposes it, current scanning
+  stage, last scan duration and outcome, whether a frame was skipped as a
+  duplicate, and whether an unchanged view was skipped. It reads local state
+  only and uploads or saves nothing. It is hidden until opened.
+- **Verified diagnostics on deployed Preview:** panel showed Ready, Web Worker,
+  models loaded, camera error on the headless desktop (no camera), last scan
+  `5.36 s · upload · verified Charizard (upload)` and the local-only note.
+- **Synthetic camera test (headless Chromium, not a phone):** auto camera, a
+  Blastoise card added automatically, video track stayed `live`, the same card
+  stayed one entry with no repeated OCR, and diagnostics showed the camera
+  state, live 1600 x 1200 video and unchanged-frame skips.
+
+### Physical device checklist
+
+No physical iPhone or Android device test was done. These items were checked
+in code, in desktop headless Chromium, or on the deployed Preview only:
+
+| Check | What was checked | Real device status |
+| --- | --- | --- |
+| Camera permission | Error messages for denied, missing, busy, timeout and unsupported cases; secure-context check; HTTPS Preview | Not tested on a phone |
+| Rear camera | `facingMode: environment` request plus label-based rear-camera upgrade; synthetic stream reported `unknown` facing | Not tested on iPhone Safari or Android Chrome |
+| Focus and quality | Continuous focus, exposure and white balance requested when supported; burst of 4 frames, sharpness/brightness/contrast/glare checks | Not tested with a real camera and lighting |
+| Continuous camera | Loop, pause/resume, camera-ended listener, stream kept live | Synthetic desktop stream only |
+| Auto card detection | No button press needed; synthetic Blastoise added in about 5 s | Not tested with real cards |
+| Scanning with camera active | Worker OCR keeps stream live; synthetic track stayed `live` | Not tested on a phone |
+| Duplicate prevention | Unit tests for camera block and upload allow; synthetic same card added once | Real-device movement and focus cases not tested |
+| Memory usage | Diagnostics shows heap when the browser exposes it (desktop test showed 183.7 MB of 4192 MB); session image compaction keeps the newest 6 images | Phone memory not measured |
+| Worker startup / fallback | Web Worker ready on deployed Preview; main-thread fallback exists if worker start fails | Fallback not forced on a phone |
+| First-load download | About 66 MB once for models, WASM and worker script; engine preloads when camera starts | Phone network download time not measured |
+
+## Remaining problems
+
+- The Pikachu photo's collector number is blurred and still cannot be read
+  reliably. It stays "needs review". The Tesseract fallback also makes that
+  hard card slower (10 s).
+- The 1-2 s warm-scan target is not met. PaddleOCR detection and recognition
+  take about 3.2-4.4 s per bottom band in this browser (WASM, one thread).
+  Shorter or narrower number crops were faster but lost accuracy on Blastoise
+  case, Mewtwo or Charizard binder. Warm scan time stayed about 6.1 s.
+- PaddleOCR.js now runs in a Web Worker, so the camera stream and page stay
+  responsive during OCR. Non-OCR stages can still pause the main thread for
+  about 1.3-1.7 s on the test machine.
+- First use downloads about 66 MB (31 MB models + 24 MiB WASM + 11 MB worker
+  script) once. This was not tested on a mobile connection or phone browser.
+- A real phone test is still needed. No mobile test has passed yet.
+- Pikachu 70/111 is still unreadable with a slash because the source photo
+  gives only about 6 pixels of glyph height. It needs a new, sharper photo.
+- Only six physical photos exist, all English, all vintage-style layouts. The
+  full requested physical test sets (20 ordinary, 10 small-number, 10 similar,
+  10 same-Pokémon, 10 sleeved/toploader) and Japanese physical cards were not
+  available, so no claim is made for those.
+- No real-device camera test was possible in this environment. The continuous
+  camera loop was only typechecked and build-checked here.
+
+## Major rebuild benchmark — 2026-12-22 (uncommitted work, Preview only)
+
+Environment: cloud browser (desktop-class), warm models, `skipCardmarket: true`.
+These numbers are NOT real phone numbers.
+
+### What changed
+- Era-aware layout profiles (`src/lib/cardLayout.ts`): classic/DP/Platinum/HGSS/BW/XY
+  use right-side number; Sun & Moon/SwSh/SV/Mega Evolution use left-side number.
+- Fast first-stage number reader: one PaddleOCR pass on the two bottom corners
+  (1540x394) before the old full bottom strip. Full strip and Tesseract remain
+  as fallbacks.
+- Set index (`public/set-index-en.json`, 221 English sets) with official
+  abbreviations and symbol URLs. Verified `CRI` = Chaos Rising = `me04`
+  (Phantump `me04-038`), not Crimson Invasion (CIN).
+- Manual search parses `CRI 038`, `Phantump CRI038`, etc. (unit tested; UI flow
+  not clicked through on the deployed Preview).
+- Expansion-symbol template matcher (`src/lib/setSymbolRecognition.ts`) is wired
+  as a diagnostic/supporting check only. It never adds score or changes ranking.
+- One-card selection uses the central, clearest card when several are detected
+  (`chooseScanTarget`; unit tested, not measured on a live multi-card camera).
+- Medium-confidence matches now auto-add as `uncertain` with a visible marker.
+  Bare collector numbers without `/total` are rejected (stops `#150`, `220`,
+  `#112` from becoming fake numbers).
+- Needs Review: every card has Confirm (when a candidate exists) and Delete.
+  Added Clear All + Undo, review count, Remove card, Clear session (History and
+  Buying List untouched).
+
+### Measured results (26 images: 20 catalogue composites + 6 real photos)
+- Exact printing top-1: 26/26 (all 20 composites + all 6 real photos). No wrong
+  auto-added printing was measured in this sample.
+- Auto-added (verified or uncertain): 16/20 composites, 6/6 real photos.
+- Verified exact: 7/20 composites; 4/6 real photos (Mewtwo figurine verified on
+  Preview upload at full resolution; needs-review in the 1400 px benchmark).
+- Needs review (composites): #05 (number read `S8/102`), #10 (no number),
+  #17 dp1-1 (no reliable text), #19 base4-1 (no reliable text).
+- Collector number read correctly with fraction: 7/20 composites; 4/6 real
+  photos. Pikachu 70/111 and Mewtwo figurine still gave no usable fraction.
+- Expansion symbol: supporting-and-agreed 0/26. One wrong support occurred
+  (composite-single-15 swsh4-44, matcher favoured swshp); it was therefore
+  removed from ranking. Symbol recognition is NOT yet a reliable signal.
+- Warm scan time: clear readable real cards 2.75-3.94 s (4 cards, average
+  3.30 s); all six real photos average 4.14 s; composites average 4.11 s.
+  Slow unreadable cases: 5.3-8.1 s. Target 1-2 s NOT reached; full-strip
+  fallback is the main slow path.
+- Tested generations: only Base/Neo vintage layouts physically. DP/Platinum/XY/
+  Sun & Moon/Sword & Shield/Mega Evolution layout parsing was tested only with
+  catalogue composites, not physical cards. No real Scarlet & Violet, Mega
+  Evolution, Japanese or sleeve/toploader photos exist in the workspace.
+- Typecheck, lint, tests (209/209 in 19 files) and production build pass.
+- Deployed to Preview only: https://gradevision-3o7zbz-preview.freebuff.site
+  UI check on Preview: Blastoise auto-added; Charizard showed Uncertain marker;
+  Needs review Delete, Clear All and Undo worked; Clear session button visible.
+  Real camera loop, physical multi-card frames and phone speed remain unverified.
+
+## Phase 2 — symbol library, symbol accuracy, speed, Preview checks (2026-12-22)
+
+### Set-symbol recognition rebuild
+- Built a local reference library from verified TCGdex symbol images with
+  `scripts/build-symbol-library.mjs`: `public/symbol-library-en.json`.
+  147 of 221 sets have a usable symbol mask (16x16 ink mask + aspect ratio).
+  Missing: 74 sets, mostly sets with no symbol in TCGdex (`base1`, many newer
+  promos/energy/McDonald's sets) or HTTP 404 / unsupported PNG (`sv06.5`, some
+  Trainer Kits). These stay unknown; no fake symbol is used.
+- New matcher (`src/lib/setSymbolRecognition.ts` + `symbolLibrary.ts`):
+  - uses the 1400 px upright card canvas (not the 900 px display crop),
+  - finds compact ink glyph groups in the era symbol area (left for SM/SwSh/SV/ME,
+    right for classic/DP/Platinum/XY), merges nearby parts into one glyph,
+  - normalises each glyph to a 16x16 mask and compares by mask overlap (IoU)
+    with aspect gating, against the candidate sets only,
+  - returns "unknown" below 0.45 overlap or below 0.08 margin.
+  - The symbol still does NOT change ranking or add score. After ranking it is
+    reported as supporting only when it agrees with the name/number/artwork
+    leader; otherwise it is logged as unused/weak.
+- Measured on the 26 benchmark images (20 composites + 6 real photos):
+  - correct supporting symbol (agreed with the correct top card): 4 / 26
+    (base2, swsh4, sm12, pl4 composites). On physical photos: 0 / 6.
+  - incorrect forced symbol: 0 / 26 (wrong or ambiguous matches stay unknown).
+  - unknown: 22 / 26 (6 / 6 physical).
+  - confidence calibration is weak: correct supports scored 0.46-0.76, while
+    some rejected/unknown glyphs also scored up to 0.75. The 0.45 threshold is
+    therefore only a safety gate, not a calibrated probability.
+  - DP/XY right-side layouts and tiny/blurred physical symbols usually stay
+    unknown (number/symbol not segmented cleanly). This is still not a strong
+    symbol classifier.
+
+### Speed changes
+- Fast single-card detection path: when one-card mode already has a clean
+  foreground card, skip the Hough/quad passes. Composite detection dropped from
+  about 800 ms to about 50-70 ms. Real photos with a busy background or case
+  still need Hough (about 0.5-1.1 s).
+- Number corner band narrowed from 750 px to 640 px per corner and the
+  high-resolution number warp from 1800 px to 1400 px.
+- Warm results (cloud desktop browser, Cardmarket skipped, not a phone):
+  - composites average 3.39 s (20 images); readable fast composites 1.86-2.84 s;
+    slow unreadable composites 5.2-7.5 s.
+  - all 6 physical photos average 3.89 s; the four verified clear physical
+    photos average 2.97 s (2.22-3.91 s).
+  - first scan after page reload in this browser: about 6.5 s (models and HTTP
+    cache warm). A truly cold first load (download ~66 MB) was not measured.
+  - 1-2 s target still not reached.
+
+### Final recognition benchmark (26 images)
+- Exact printing top-1: 20/20 composites; 6/6 physical photos. False
+  identification: 0/26 in this small sample.
+- Automatic addition: composites 17/20 (7 verified + 10 uncertain); needs
+  review 3/20 (c05 wrong read S8/102, c14 unreadable noise, c17 DP text/noise).
+  Physical 6/6 automatic (4 verified + 2 uncertain); needs review 0/6.
+- Collector number correct fraction: 7/20 composites; 4/6 physical.
+- Test collection reality:
+  - physical photographs: 6 labelled single-card photos (all English vintage
+    Base/Neo layouts) + 6 unlabelled stress photos (card backs, piles, shelves).
+  - catalogue composites: 20 single-card + 6 multi-card/ten-card, labelled.
+  - synthetic images: none generated.
+  - NOT available: 50 physical photos; any physical Diamond & Pearl, Platinum,
+    HeartGold & SoulSilver, Black & White, XY, Sun & Moon, Sword & Shield,
+    Scarlet & Violet or Mega Evolution photos; sleeve/toploader series; Japanese
+    physical cards. No claim is made for those.
+- Tests/checks: typecheck, lint, 213/213 tests (20 files), production build pass.
+- Preview deploy: https://gradevision-3o7zbz-preview.freebuff.site
+  UI checks on Preview:
+  - uploaded DP1-1 Dialga composite -> Needs review with Confirm and Delete.
+  - manual search inside review: "CRI 038" and "Phantump CRI038" both returned
+    only Phantump, Chaos Rising 038/86; clicking it confirmed the card.
+  - two review cards: count showed 2; Delete removed one; Clear All removed the
+    rest and showed Undo; Undo restored one; Clear session button visible.
+  - Manual search checks (dev browser): CRI 038, Phantump CRI038, Pikachu VMAX
+    VIV 044, SV03 125, Blastoise 2/130, Mewtwo 51/108, Pikachu 70/111 each
+    returned the exact single printing tested (1 result each).
+
+## Phase 3 — collector-number stage, physical dataset status, speed (2026-12-22)
+
+### Collector-number improvements
+- Added a fast second number pass: tight contrast-stretched bottom-right
+  corner (900 px wide, ~0.3-0.6 s), run only when the first corner band does
+  not accept a number. It sits before the expensive full bottom strip.
+- Extended compact slash-less repair for tiny vintage numbers where the slash
+  vanishes: "70111" -> 70/111, "871130" -> 87/130, "4130" -> 4/130.
+  These reads are marked `slashless` and are trusted only when a ranked
+  catalogue candidate has the same local number and printed set total.
+  A slash-less read that disagrees with every candidate is dropped as noise
+  and stays unknown (for example a damaged "11130-" read was dropped).
+- Trailing punctuation noise ("11130-") is rejected. Wrong full-fraction reads
+  are still never auto-verified.
+
+### Speed (warm models, cloud desktop browser, Cardmarket skipped, not a phone)
+- Catalogue composites (20): average 3.42 s, median 2.37 s.
+  14 readable/fast composites: average 2.28 s (1.82-2.83 s).
+  6 hard/unreadable composites: average 6.06 s (4.85-7.51 s).
+- Physical photographs (6): average 4.02 s, median 3.63 s.
+  Four clear verified photos: average 3.00 s (2.29-3.81 s).
+  Two hard photos (figurine background, tiny Neo number): 6.51 s, 5.61 s.
+- First scan after page reload (fresh page state, HTTP cache warm, models
+  initialised on that call): 4.85 s (c01) and 9.41 s (real-charizard-binder).
+  A true cold browser-cache load (~66 MB models) was not measured.
+- The 1-2 s target for clear cards is not reached. Clear cards are about
+  2-3 s in this browser.
+
+### Phase 3 recognition results (separate datasets)
+Catalogue composites (20 single-card, not physical):
+- Exact printing top-1: 20/20. False identification: 0 measured.
+- Collector number correct: 9/20 (c02, c04, c06, c11, c12, c13, c15, c16, c20).
+  Wrong number accepted: 1/20 (c05 read "S8/102" for 58/102; sent to Needs
+  Review, not auto-added). No number: 10/20.
+- Automatic add: 19/20 (9 verified + 10 uncertain). Needs Review: 1/20.
+- Set symbol: 4/20 correct supporting (base2, swsh4, sm12, pl4), 0 forced
+  incorrect, 16 unknown/weak. Symbols never changed ranking.
+
+Physical photographs (6 labelled single-card):
+- Exact printing top-1: 6/6. False identification: 0 measured.
+- Collector number correct: 4/6 (2/130, 2/130, 4/130 slash-less, 4/130).
+  Wrong number accepted: 0/6. No number: 2/6 (figurine photo, Neo Pikachu).
+- Automatic add: 6/6 (4 verified + 2 uncertain). Needs Review: 0/6.
+- Set symbol: 0/6 correct supporting, 0 forced incorrect, 6 unknown/weak.
+
+Combined symbol result (26 images): 4 correct supporting, 0 incorrect forced,
+22 unknown/weak. This remains a weak, conservative classifier.
+
+### Physical benchmark organisation and missing coverage
+- `public/benchmark/real/manifest.json` now lists the real physical photos and
+  the missing generations. Physical labelled single-card photos: 6.
+  Physical unlabelled stress photos: 6 (card backs, piles, shelves).
+  Catalogue composites: 20 single-card + 6 multi-card composites, kept separate.
+- Missing physical photos: no Diamond & Pearl, Platinum, HeartGold &
+  SoulSilver, Black & White, XY, Sun & Moon, Sword & Shield, Scarlet & Violet
+  or Mega Evolution physical cards. No Japanese physical cards, no formal
+  lighting/angle matrix, no sleeve/toploader series. Target of 50 physical
+  photos is not met. No accuracy claim is made for missing coverage.
+
+### Mobile camera validation
+- No real mobile device was available in this environment. Rear-camera
+  selection, continuous loop reuse, duplicate prevention, focus/exposure
+  recovery and real phone speed remain untested on hardware.

@@ -22,7 +22,7 @@ import type {
   LanguageCode,
   PhotoInput,
 } from '@/types';
-import { CONDITIONS, CONDITION_BY_CODE, LANGUAGES, languageLabel } from '@/data/languages';
+import { CONDITION_BY_CODE, LANGUAGES, conditionOptionsFor, languageLabel } from '@/data/languages';
 import { parsePercentageInput } from '@/lib/calculator';
 import { cardNumberLabel, formatDateTime, formatEur, formatPercent } from '@/lib/format';
 import { priceReferenceBadge, priceReferenceLabel } from '@/lib/pricing';
@@ -48,6 +48,7 @@ import {
 } from '@/lib/preferences';
 import { openCameraStream, stopCameraStream } from '@/lib/camera';
 import { variantLabel } from '@/lib/variants';
+import { verifyIdentification } from '@/lib/multiScan';
 import ScanPage from '@/pages/ScanPage';
 import IdentifyPage from '@/pages/IdentifyPage';
 import BulkEntryEditor from '@/components/BulkEntryEditor';
@@ -337,6 +338,22 @@ export default function BulkScanPage() {
     setStage('capture');
     scrollTop();
   };
+
+  // Fast batch mode: a clear, high-confidence match is added without an extra tap.
+  // Uncertain matches stay on the Identify screen for the user to choose.
+  const autoAddedPhotoRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (stage !== 'identify' || !photo || !analysis) return;
+    if (autoAddedPhotoRef.current === photo.dataUrl) return;
+    const top = analysis.candidates[0];
+    if (!top || top.confidence !== 'high') return;
+    const outcome = verifyIdentification(analysis.candidates, analysis.parse);
+    if (outcome.status !== 'verified') return;
+    autoAddedPhotoRef.current = photo.dataUrl;
+    handleConfirm(top);
+    // handleConfirm is recreated on each render but guarded by autoAddedPhotoRef.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage, photo, analysis]);
 
   const handlePercentageInput = (value: string) => {
     if (!session) return;
@@ -881,7 +898,7 @@ export default function BulkScanPage() {
                 onChange={(event) => handleDefaultCondition(event.target.value as ConditionCode)}
                 data-testid="bulk-default-condition"
               >
-                {CONDITIONS.map((option) => (
+                {conditionOptionsFor(session.defaultCondition).map((option) => (
                   <option key={option.code} value={option.code}>
                     {option.code} · {option.label}
                   </option>
@@ -953,8 +970,8 @@ export default function BulkScanPage() {
               </>
             ) : (
               <span>
-                Confirm the match to add this card to{' '}
-                <span className="font-semibold text-white">{session.name}</span>. The next scan opens straight after.
+                High-confidence matches are added automatically. For an unclear card, choose the match and press
+                Add and scan next for <span className="font-semibold text-white">{session.name}</span>.
               </span>
             )}
           </p>
@@ -983,7 +1000,7 @@ export default function BulkScanPage() {
           language={session.language}
           onLanguageChange={handleLanguageChange}
           quickPrice={{ percentageInput: session.percentageInput, condition: session.defaultCondition }}
-          confirmLabel="Confirm & scan next"
+          confirmLabel="Add and scan next"
         />
       )}
 

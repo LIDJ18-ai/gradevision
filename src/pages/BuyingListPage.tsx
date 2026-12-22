@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import type { BuyingListItem, ConditionCode } from '@/types';
-import { CONDITIONS, CONDITION_BY_CODE } from '@/data/languages';
+import { CONDITION_BY_CODE, conditionOptionsFor } from '@/data/languages';
 import {
   calculateBuyingPrice,
   parsePercentageInput,
@@ -651,7 +651,7 @@ export default function BuyingListPage({ onScan }: BuyingListPageProps) {
                                 }}
                                 data-testid="edit-condition"
                               >
-                                {CONDITIONS.map((option) => (
+                                {conditionOptionsFor(editCondition).map((option) => (
                                   <option key={option.code} value={option.code}>
                                     {option.code} · {option.label}
                                   </option>

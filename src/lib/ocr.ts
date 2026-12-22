@@ -45,6 +45,12 @@ export interface OcrReadOptions {
    * and all recovery passes are skipped.
    */
   numberOnly?: boolean;
+  /**
+   * Title-only guided read: read the card name strip with one warm worker while
+   * focused collector-number crops are read in parallel by the caller. All
+   * recovery passes and the wide bottom strip are skipped.
+   */
+  titleOnly?: boolean;
 }
 
 const PROFILE_LANGUAGES: Record<OcrProfile, string> = {
@@ -210,6 +216,81 @@ async function runOcr(
   }
 }
 
+export interface OcrLineDetail {
+  text: string;
+  confidence: number;
+  bbox: { x0: number; y0: number; x1: number; y1: number };
+  words: Array<{ text: string; confidence: number; bbox: { x0: number; y0: number; x1: number; y1: number } }>;
+}
+
+export interface DetailedOcrResult {
+  text: string;
+  confidence: number;
+  lines: OcrLineDetail[];
+}
+
+/**
+ * OCR with line and word boxes. Reading stages use the boxes to find the real
+ * title or collector-number line, then crop and read that small region again at
+ * high resolution. It uses the same warm worker pool as all other OCR work.
+ */
+export async function recognizeDetailed(
+  canvas: HTMLCanvasElement,
+  options: {
+    psm?: 'block' | 'line' | 'word' | 'sparse' | 'raw';
+    whitelist?: string | null;
+    profile?: OcrProfile;
+  } = {}
+): Promise<DetailedOcrResult> {
+  const profile = options.profile ?? 'latin';
+  const psmMap = {
+    block: PSM.SINGLE_BLOCK,
+    line: PSM.SINGLE_LINE,
+    word: PSM.SINGLE_WORD,
+    sparse: PSM.SPARSE_TEXT,
+    raw: PSM.RAW_LINE,
+  } as const;
+  const psm = psmMap[options.psm ?? 'block'];
+  const slot = await acquireSlot(profile);
+  try {
+    slot.listener = null;
+    slot.stage = 'bottom';
+    const worker = await slot.worker;
+    await worker.setParameters({
+      tessedit_pageseg_mode: psm,
+      preserve_interword_spaces: '1',
+      tessedit_char_whitelist: options.whitelist ?? '',
+    });
+    const result = await worker.recognize(canvas, {}, { blocks: true, text: true });
+    const data = result.data;
+    const lines: OcrLineDetail[] = [];
+    for (const block of data.blocks ?? []) {
+      for (const paragraph of block.paragraphs ?? []) {
+        for (const line of paragraph.lines ?? []) {
+          if (!line.text?.trim()) continue;
+          lines.push({
+            text: line.text,
+            confidence: line.confidence ?? 0,
+            bbox: line.bbox,
+            words: (line.words ?? []).map((word) => ({
+              text: word.text,
+              confidence: word.confidence ?? 0,
+              bbox: word.bbox,
+            })),
+          });
+        }
+      }
+    }
+    return {
+      text: data.text ?? '',
+      confidence: data.confidence ?? 0,
+      lines,
+    };
+  } finally {
+    releaseSlot(slot);
+  }
+}
+
 async function recognizeWithProfile(
   profile: OcrProfile,
   topCanvas: HTMLCanvasElement,
@@ -228,6 +309,22 @@ async function recognizeWithProfile(
   );
 
   try {
+    if (options.titleOnly === true) {
+      onProgress(profile === 'japanese' ? 'Reading the Japanese title…' : 'Reading the card name…', basePercent);
+      const title = await runOcr(
+        profile,
+        titleCanvas ?? topCanvas,
+        profile === 'japanese' ? PSM.SINGLE_LINE : PSM.SINGLE_BLOCK,
+        null,
+        onProgress,
+        'top'
+      );
+      return {
+        topText: title.text,
+        bottomText: '',
+        confidence: Math.round(title.confidence),
+      };
+    }
     if (options.numberOnly === true) {
       onProgress(profile === 'japanese' ? 'Reading the Japanese collector number…' : 'Reading the collector number…', basePercent + 20);
       const digitZones = options.digitNumberZones ?? [];
@@ -511,7 +608,16 @@ export async function recognizeJapaneseCardPhoto(
 
 /** Recognise one prepared collector-number crop with the Latin short-text profile. */
 export async function recognizeCollectorNumberCrop(
+  canvas: HTMLCanvasElement,
+  psm: PSM = PSM.SINGLE_LINE,
+  whitelist: string | null = '0123456789/ABCDEFGHIJKLMNOPQRSTUVWXYZ-'
+): Promise<{ text: string; confidence: number }> {
+  return runOcr('latin', canvas, psm, whitelist, null, 'bottom');
+}
+
+/** Recognise a wider bottom-corner region that can contain a copyright line above the number. */
+export async function recognizeCollectorNumberRegion(
   canvas: HTMLCanvasElement
 ): Promise<{ text: string; confidence: number }> {
-  return runOcr('latin', canvas, PSM.SINGLE_LINE, '0123456789/ABCDEFGHIJKLMNOPQRSTUVWXYZ-', null, 'bottom');
+  return runOcr('latin', canvas, PSM.SINGLE_BLOCK, null, null, 'bottom');
 }

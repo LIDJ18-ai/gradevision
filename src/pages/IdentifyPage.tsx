@@ -562,7 +562,7 @@ export default function IdentifyPage({
                       </div>
                       <p className="mt-2 text-[11px] leading-relaxed text-ink-400">
                         {quickReference && quickVariant
-                          ? `${variantLabel(quickVariant)} · ${priceReferenceBadge(quickReference)}`
+                          ? `${variantLabel(quickVariant)} · ${priceReferenceBadge(quickReference)}. Price Guide is not condition-specific.`
                           : quickVariant?.cardmarketGuide?.mappingStatus === 'verified'
                             ? 'Cardmarket Trend is missing or zero for this printing. No automatic buying price is shown.'
                             : 'No verified Cardmarket price for this printing. It will be saved without a price; you can correct it after saving.'}
@@ -599,12 +599,20 @@ export default function IdentifyPage({
           )}
 
           {showResults && alternatives.length > 0 && (
-            <div className="panel overflow-hidden">
-              <div className="flex items-center justify-between border-b border-ink-700/70 px-4 py-3">
-                <p className="text-sm font-semibold text-white">Other possible matches</p>
-                <span className="text-xs text-ink-400">Select the correct one</span>
-              </div>
-              <ul className="divide-y divide-ink-700/60">
+            <details
+              className="panel overflow-hidden"
+              open={selected?.confidence !== 'high' || isWeak}
+              data-testid="identify-alternatives"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-white">
+                <span>
+                  {selected?.confidence === 'high' && !isWeak
+                    ? 'Not this card? Choose another match'
+                    : 'Other possible matches'}
+                </span>
+                <ChevronDown size={16} className="shrink-0 text-ink-400" />
+              </summary>
+              <ul className="divide-y divide-ink-700/60 border-t border-ink-700/70">
                 {alternatives.map((candidate) => (
                   <li key={candidate.key}>
                     <button
@@ -631,7 +639,7 @@ export default function IdentifyPage({
                   </li>
                 ))}
               </ul>
-            </div>
+            </details>
           )}
 
           {showResults && candidates.length === 0 && !result?.ocrError && (

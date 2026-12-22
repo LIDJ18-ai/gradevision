@@ -7,13 +7,15 @@ import LimitsPage from '@/pages/LimitsPage';
 import RealBenchmarkPage from '@/pages/RealBenchmarkPage';
 import BuyingListPage from '@/pages/BuyingListPage';
 import BulkScanPage from '@/pages/BulkScanPage';
+import FairScanPage from '@/pages/FairScanPage';
 import type { PhotoInput } from '@/types';
 import { initializeCardmarket, refreshCardmarketPrices } from '@/lib/cardmarketData';
 import { openCameraStream, stopCameraStream } from '@/lib/camera';
 
 function viewFromHash(): AppView {
   const hash = window.location.hash.replace(/^#\/?/, '');
-  return hash === 'bulk-scan' || hash === 'buying-list' || hash === 'history' || hash === 'limits' || hash === 'benchmark'
+  if (hash === 'fair-scan') return 'scan';
+  return hash === 'one-photo' || hash === 'bulk-scan' || hash === 'buying-list' || hash === 'history' || hash === 'limits' || hash === 'benchmark'
     ? hash
     : 'scan';
 }
@@ -29,9 +31,9 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  // The camera stays ready during one-photo analysis, and stops when the user leaves the scanner.
+  // The camera stays ready during scanning and one-photo analysis. It stops when leaving those views.
   useEffect(() => {
-    if (view !== 'scan') stopCameraStream();
+    if (view !== 'scan' && view !== 'fair-scan' && view !== 'one-photo') stopCameraStream();
   }, [view]);
 
   // Check the Cardmarket mirror when PokeScan opens. Fresh cache skips the network.
@@ -52,13 +54,13 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const setHash = (next: AppView) => {
+  const setHash = (next: AppView | 'scan') => {
     const target = `#/${next}`;
     if (window.location.hash !== target) window.location.hash = target;
   };
 
   const navigateView = (next: AppView) => {
-    if (next !== 'scan') stopCameraStream();
+    if (next !== 'scan' && next !== 'fair-scan' && next !== 'one-photo') stopCameraStream();
     setView(next);
     setHash(next);
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
@@ -67,29 +69,24 @@ export default function App() {
   const scanNext = useCallback(() => {
     // Open the camera inside this click so mobile browsers treat it as a user gesture.
     void openCameraStream().catch(() => {
-      // ScanPage shows a clear error with the upload fallback.
+      // The scanner shows a clear error with the upload fallback.
     });
     setPhoto(null);
-    setAutoOpenCamera(true);
+    setAutoOpenCamera(false);
     setView('scan');
     setHash('scan');
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
 
   const handleNavigate = (next: AppView) => {
-    if (next === 'scan' && view === 'scan' && photo) {
-      // Tapping "Scanner" while results are open starts a fresh one-photo scan.
-      scanNext();
-      return;
-    }
     navigateView(next);
   };
 
   const handlePhoto = (nextPhoto: PhotoInput) => {
     setPhoto(nextPhoto);
     setAutoOpenCamera(false);
-    setView('scan');
-    setHash('scan');
+    setView('one-photo');
+    setHash('one-photo');
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   };
 
@@ -97,7 +94,7 @@ export default function App() {
     // One click returns to the live camera (or upload fallback) without
     // requiring a page reload. Any current photo is discarded.
     void openCameraStream().catch(() => {
-      // ScanPage shows the camera error and the upload fallback.
+      // The one-photo page shows the camera error and the upload fallback.
     });
     setPhoto(null);
     setAutoOpenCamera(true);
@@ -109,7 +106,15 @@ export default function App() {
       <Header view={view} onNavigate={handleNavigate} />
 
       <main className="flex-1">
-        {view === 'scan' &&
+        {(view === 'scan' || view === 'fair-scan') && (
+          <FairScanPage
+            onOpenBulkScan={() => navigateView('bulk-scan')}
+            onOpenOnePhoto={() => navigateView('one-photo')}
+            autoStartCamera
+          />
+        )}
+
+        {view === 'one-photo' &&
           (photo ? (
             <MultiScanPage photo={photo} onRetake={handleRetake} onOpenBulkScan={() => navigateView('bulk-scan')} />
           ) : (
@@ -135,7 +140,7 @@ export default function App() {
             <span className="font-semibold tracking-[0.12em] text-ink-300">POKÉSCAN</span> · Private card scanner and
             buying calculator.
           </p>
-          <p>Free · No account · No paid APIs · History stays in this browser</p>
+          <p>Free · No account · History stays in this browser</p>
         </div>
       </footer>
     </div>

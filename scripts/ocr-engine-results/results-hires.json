@@ -1,0 +1,928 @@
+{
+  "rapid": {
+    "real-pikachu-neo-genesis": {
+      "bottom-full-plain-hi": {
+        "ms": 1232.0,
+        "ok": false,
+        "fracs": [],
+        "cand": []
+      },
+      "bottom-full-gray-hi": {
+        "ms": 959.0,
+        "ok": false,
+        "fracs": [],
+        "cand": []
+      },
+      "bottom-right-gray-hi": {
+        "ms": 647.0,
+        "ok": false,
+        "fracs": [],
+        "cand": []
+      },
+      "number-line-gray-hi": {
+        "ms": 847.0,
+        "ok": false,
+        "fracs": [],
+        "cand": []
+      },
+      "number-line-adaptive-hi": {
+        "ms": 712.0,
+        "ok": false,
+        "fracs": [],
+        "cand": []
+      }
+    },
+    "real-blastoise-case": {
+      "bottom-full-plain-hi": {
+        "ms": 786.0,
+        "ok": true,
+        "fracs": [
+          "2/130"
+        ],
+        "cand": [
+          [
+            "1995.96.9B Nintendo.Creatures,GAMEFREAK",
+            0.91
+          ],
+          [
+            "2/130",
+            0.97
+          ]
+        ]
+      },
+      "bottom-full-gray-hi": {
+        "ms": 992.0,
+        "ok": true,
+        "fracs": [
+          "2/130"
+        ],
+        "cand": [
+          [
+            "2/130\u2605",
+            0.92
+          ],
+          [
+            "1995.96.9B Nintendo.Creatures.GAMEFREAK.1999-2000 Wizands",
+            0.89
+          ]
+        ]
+      },
+      "bottom-right-gray-hi": {
+        "ms": 418.0,
+        "ok": false,
+        "fracs": [],
+        "cand": []
+      },
+      "number-line-gray-hi": {
+        "ms": 701.0,
+        "ok": false,
+        "fracs": [],
+        "cand": []
+      },
+      "number-line-adaptive-hi": {
+        "ms": 847.0,
+        "ok": false,
+        "fracs": [],
+        "cand": []
+      }
+    },
+    "real-blastoise-dark": {
+      "bottom-full-plain-hi": {
+        "ms": 770.0,
+        "ok": true,
+        "fracs": [
+          "2/130"
+        ],
+        "cand": [
+          [
+            "LV.52",
+            0.97
+          ],
+          [
+            "#9",
+            0.98
+          ],
+          [
+            "2/130",
+            0.97
+          ]
+        ]
+      },
+      "bottom-full-gray-hi": {
+        "ms": 921.0,
+        "ok": true,
+        "fracs": [
+          "2/130"
+        ],
+        "cand": [
+          [
+            "LV.52",
+            0.98
+          ],
+          [
+            "#9",
+            0.99
+          ],
+          [
+            "2/130",
+            0.97
+          ],
+          [
+            "SreLe.GAHEFREAKI999-2000Wiards",
+            0.71
+          ]
+        ]
+      },
+      "bottom-right-gray-hi": {
+        "ms": 663.0,
+        "ok": true,
+        "fracs": [
+          "2/130"
+        ],
+        "cand": [
+          [
+            "LV.52",
+            0.9
+          ],
+          [
+            "#9",
+            0.97
+          ],
+          [
+            "2/130",
+            0.96
+          ],
+          [
+            "HEFREAK.O1999-2000Wands",
+            0.71
+          ]
+        ]
+      },
+      "number-line-gray-hi": {
+        "ms": 884.0,
+        "ok": true,
+        "fracs": [
+          "2/130"
+        ],
+        "cand": [
+          [
+            "LV.52",
+            0.93
+          ],
+          [
+            "#9",
+            0.91
+          ],
+          [
+            "2/130",
+            0.94
+          ],
+          [
+            "EFREAK.19992000WLards",
+            0.8
+          ]
+        ]
+      },
+      "number-line-adaptive-hi": {
+        "ms": 856.0,
+        "ok": true,
+        "fracs": [
+          "2/130"
+        ],
+        "cand": [
+          [
+            "2/130",
+            0.94
+          ]
+        ]
+      }
+    },
+    "real-mewtwo-figurine": {
+      "bottom-full-plain-hi": {
+        "ms": 1026.0,
+        "ok": false,
+        "fracs": [],
+        "cand": [
+          [
+            "I99.SLS6NLEdCrEGAHEFREAK.GFS",
+            0.59
+          ],
+          [
+            "10\u6708130",
+            0.83
+          ]
+        ]
+      },
+      "bottom-full-gray-hi": {
+        "ms": 916.0,
+        "ok": true,
+        "fracs": [
+          "10/130"
+        ],
+        "cand": [
+          [
+            "ESA7",
+            0.66
+          ],
+          [
+            "I9SNLEdCrEGAEFREAKGIS",
+            0.56
+          ],
+          [
+            "10/130",
+            0.81
+          ]
+        ]
+      },
+      "bottom-right-gray-hi": {
+        "ms": 472.0,
+        "ok": false,
+        "fracs": [],
+        "cand": [
+          [
+            "301",
+            0.65
+          ]
+        ]
+      },
+      "number-line-gray-hi": {
+        "ms": 707.0,
+        "ok": false,
+        "fracs": [],
+        "cand": []
+      },
+      "number-line-adaptive-hi": {
+        "ms": 726.0,
+        "ok": false,
+        "fracs": [],
+        "cand": []
+      }
+    },
+    "real-charizard-binder": {
+      "bottom-full-plain-hi": {
+        "ms": 820.0,
+        "ok": true,
+        "fracs": [
+          "4/130"
+        ],
+        "cand": [
+          [
+            "LV.76#6",
+            0.9
+          ],
+          [
+            "1995.9696nndo.CrDure.GAMEFREAKC999",
+            0.78
+          ],
+          [
+            "4/130\u2605",
+            0.89
+          ]
+        ]
+      },
+      "bottom-full-gray-hi": {
+        "ms": 1150.0,
+        "ok": true,
+        "fracs": [
+          "4/130"
+        ],
+        "cand": [
+          [
+            "LY.766",
+            0.91
+          ],
+          [
+            "1995,9698nnd.CrDu.GAMEFREAKL99-0G",
+            0.72
+          ],
+          [
+            "4/130\u2605",
+            0.85
+          ]
+        ]
+      },
+      "bottom-right-gray-hi": {
+        "ms": 555.0,
+        "ok": false,
+        "fracs": [],
+        "cand": []
+      },
+      "number-line-gray-hi": {
+        "ms": 754.0,
+        "ok": false,
+        "fracs": [],
+        "cand": []
+      },
+      "number-line-adaptive-hi": {
+        "ms": 736.0,
+        "ok": false,
+        "fracs": [],
+        "cand": []
+      }
+    },
+    "real-charizard-upside-down": {
+      "bottom-full-plain-hi": {
+        "ms": 1279.0,
+        "ok": true,
+        "fracs": [
+          "4/130"
+        ],
+        "cand": [
+          [
+            "-30",
+            1.0
+          ],
+          [
+            "LV.76",
+            0.98
+          ],
+          [
+            "#6",
+            0.94
+          ],
+          [
+            "4/130",
+            0.98
+          ],
+          [
+            "1995.96.9@ Nintendo.Creature.GAMEFREAK",
+            0.87
+          ]
+        ]
+      },
+      "bottom-full-gray-hi": {
+        "ms": 1158.0,
+        "ok": true,
+        "fracs": [
+          "4/130"
+        ],
+        "cand": [
+          [
+            "-30",
+            0.99
+          ],
+          [
+            "LV.76#6",
+            0.97
+          ],
+          [
+            "4/130\u2605",
+            0.95
+          ],
+          [
+            "O1995.96.98 Nintendo,Creatures,GAMEFREAK.O199-2000 Wizards",
+            0.85
+          ]
+        ]
+      },
+      "bottom-right-gray-hi": {
+        "ms": 788.0,
+        "ok": true,
+        "fracs": [
+          "4/130"
+        ],
+        "cand": [
+          [
+            "##6",
+            0.64
+          ],
+          [
+            "LV.76",
+            0.98
+          ],
+          [
+            "4/130\u2605",
+            0.94
+          ],
+          [
+            "GAMEFREAK.O199-2000Wizards",
+            0.86
+          ]
+        ]
+      },
+      "number-line-gray-hi": {
+        "ms": 963.0,
+        "ok": true,
+        "fracs": [
+          "4/130"
+        ],
+        "cand": [
+          [
+            "4/130\u2605",
+            0.93
+          ],
+          [
+            "GAMEFREAK.O19",
+            0.92
+          ]
+        ]
+      },
+      "number-line-adaptive-hi": {
+        "ms": 1012.0,
+        "ok": false,
+        "fracs": [],
+        "cand": [
+          [
+            "OEI2",
+            0.76
+          ]
+        ]
+      }
+    }
+  },
+  "paddle6": {
+    "real-pikachu-neo-genesis": {
+      "bottom-full-plain-hi": {
+        "ms": 2193.0,
+        "ok": false,
+        "fracs": [],
+        "cand": [
+          [
+            "25",
+            0.61
+          ],
+          [
+            "70r1110",
+            0.61
+          ]
+        ]
+      },
+      "bottom-full-gray-hi": {
+        "ms": 1706.0,
+        "ok": false,
+        "fracs": [],
+        "cand": [
+          [
+            "U. 1",
+            0.56
+          ],
+          [
+            "2S",
+            0.51
+          ],
+          [
+            "70111",
+            0.41
+          ]
+        ]
+      },
+      "bottom-right-gray-hi": {
+        "ms": 3210.0,
+        "ok": false,
+        "fracs": [],
+        "cand": [
+          [
+            "N011",
+            0.32
+          ]
+        ]
+      },
+      "number-line-gray-hi": {
+        "ms": 1865.0,
+        "ok": false,
+        "fracs": [],
+        "cand": [
+          [
+            "N011",
+            0.4
+          ]
+        ]
+      },
+      "number-line-adaptive-hi": {
+        "ms": 1768.0,
+        "ok": false,
+        "fracs": [],
+        "cand": [
+          [
+            "5=7711",
+            0.52
+          ]
+        ]
+      }
+    },
+    "real-blastoise-case": {
+      "bottom-full-plain-hi": {
+        "ms": 3544.0,
+        "ok": true,
+        "fracs": [
+          "2/130"
+        ],
+        "cand": [
+          [
+            "Ihey are used for high-speed tackles. LY. 51 #9",
+            0.92
+          ],
+          [
+            "2/130",
+            0.97
+          ],
+          [
+            "\u00a91995, 96, 98 Nintendo, Creatures, GAMEFREAK \u00a91999-2000 Wizands",
+            0.97
+          ]
+        ]
+      },
+      "bottom-full-gray-hi": {
+        "ms": 2297.0,
+        "ok": true,
+        "fracs": [
+          "2/130"
+        ],
+        "cand": [
+          [
+            "2/130",
+            0.99
+          ],
+          [
+            "\u00a91995, 96, 98 Nintendo, Creatures, GAMEFREAK. \u00a91999\u20132000 Wizands",
+            0.96
+          ]
+        ]
+      },
+      "bottom-right-gray-hi": {
+        "ms": 2424.0,
+        "ok": false,
+        "fracs": [],
+        "cand": []
+      },
+      "number-line-gray-hi": {
+        "ms": 1618.0,
+        "ok": false,
+        "fracs": [],
+        "cand": []
+      },
+      "number-line-adaptive-hi": {
+        "ms": 1923.0,
+        "ok": false,
+        "fracs": [],
+        "cand": []
+      }
+    },
+    "real-blastoise-dark": {
+      "bottom-full-plain-hi": {
+        "ms": 3333.0,
+        "ok": true,
+        "fracs": [
+          "2/130"
+        ],
+        "cand": [
+          [
+            "used for high-speed tackles. LV. 52 #9",
+            0.97
+          ],
+          [
+            "2/130*",
+            0.98
+          ],
+          [
+            "Creature. GAMEFREAK. @1999-2000 Wizands",
+            0.93
+          ]
+        ]
+      },
+      "bottom-full-gray-hi": {
+        "ms": 2424.0,
+        "ok": true,
+        "fracs": [
+          "2/130"
+        ],
+        "cand": [
+          [
+            "They are used for high-speed tackles. LV. 52 #9",
+            1.0
+          ],
+          [
+            "2/130",
+            0.99
+          ],
+          [
+            "\u00a91995. 9.98 Ninteodo. Creatures. GAMEFREAK, @/999-2000 Wizands",
+            0.86
+          ]
+        ]
+      },
+      "bottom-right-gray-hi": {
+        "ms": 2962.0,
+        "ok": true,
+        "fracs": [
+          "2/130"
+        ],
+        "cand": [
+          [
+            "LV.52",
+            1.0
+          ],
+          [
+            "#9",
+            1.0
+          ],
+          [
+            "2/130*",
+            0.98
+          ],
+          [
+            "MEFREAK, @1999-2000 Wizands",
+            0.94
+          ]
+        ]
+      },
+      "number-line-gray-hi": {
+        "ms": 2022.0,
+        "ok": true,
+        "fracs": [
+          "2/130"
+        ],
+        "cand": [
+          [
+            "LV.52",
+            1.0
+          ],
+          [
+            "#9",
+            1.0
+          ],
+          [
+            "2/130*",
+            0.98
+          ],
+          [
+            "MEFREAK, \u00a91999-2000 Wizands",
+            0.93
+          ]
+        ]
+      },
+      "number-line-adaptive-hi": {
+        "ms": 2092.0,
+        "ok": true,
+        "fracs": [
+          "2/130"
+        ],
+        "cand": [
+          [
+            "89",
+            0.59
+          ],
+          [
+            "05.",
+            0.68
+          ],
+          [
+            "2/130",
+            1.0
+          ],
+          [
+            "101657.2000",
+            0.79
+          ],
+          [
+            "1",
+            0.35
+          ],
+          [
+            "2",
+            0.19
+          ]
+        ]
+      }
+    },
+    "real-mewtwo-figurine": {
+      "bottom-full-plain-hi": {
+        "ms": 2922.0,
+        "ok": true,
+        "fracs": [
+          "10/130"
+        ],
+        "cand": [
+          [
+            "LV.53",
+            0.83
+          ],
+          [
+            "150",
+            0.89
+          ],
+          [
+            "@995. 96. 98 Nndo. Creacures. GAMEFREAK",
+            0.82
+          ],
+          [
+            "10/130",
+            0.95
+          ]
+        ]
+      },
+      "bottom-full-gray-hi": {
+        "ms": 4292.0,
+        "ok": false,
+        "fracs": [],
+        "cand": [
+          [
+            "LV.530150",
+            0.75
+          ],
+          [
+            "@1995. 96. 96 Nuodc. Creacure. GAMEFREAK Gi999-200 Wuards",
+            0.72
+          ],
+          [
+            "101130",
+            0.81
+          ]
+        ]
+      },
+      "bottom-right-gray-hi": {
+        "ms": 3011.0,
+        "ok": true,
+        "fracs": [
+          "10/130"
+        ],
+        "cand": [
+          [
+            ". GAMEFREAK GI999-20",
+            0.82
+          ],
+          [
+            "10/130*",
+            0.75
+          ],
+          [
+            "1",
+            0.37
+          ]
+        ]
+      },
+      "number-line-gray-hi": {
+        "ms": 1743.0,
+        "ok": false,
+        "fracs": [],
+        "cand": []
+      },
+      "number-line-adaptive-hi": {
+        "ms": 1662.0,
+        "ok": false,
+        "fracs": [],
+        "cand": []
+      }
+    },
+    "real-charizard-binder": {
+      "bottom-full-plain-hi": {
+        "ms": 2839.0,
+        "ok": true,
+        "fracs": [
+          "4/130"
+        ],
+        "cand": [
+          [
+            "unintentionally cause forest fires. LV. 76 #6",
+            0.98
+          ],
+          [
+            "\u00a91995, 96, 98 intendo, Creatures. GAMEFREAK 1999-200",
+            0.91
+          ],
+          [
+            "4/130*",
+            0.93
+          ]
+        ]
+      },
+      "bottom-full-gray-hi": {
+        "ms": 2432.0,
+        "ok": true,
+        "fracs": [
+          "4/130"
+        ],
+        "cand": [
+          [
+            "unintentionally cause forest fires. LV. 76 #6",
+            0.99
+          ],
+          [
+            "\u00a91995, 96, 98 intendo, Creatures. GAMEFREAK @1999\u20132000 Wizard",
+            0.88
+          ],
+          [
+            "4/130",
+            0.96
+          ]
+        ]
+      },
+      "bottom-right-gray-hi": {
+        "ms": 2418.0,
+        "ok": false,
+        "fracs": [],
+        "cand": []
+      },
+      "number-line-gray-hi": {
+        "ms": 1418.0,
+        "ok": false,
+        "fracs": [],
+        "cand": []
+      },
+      "number-line-adaptive-hi": {
+        "ms": 1431.0,
+        "ok": false,
+        "fracs": [],
+        "cand": []
+      }
+    },
+    "real-charizard-upside-down": {
+      "bottom-full-plain-hi": {
+        "ms": 3056.0,
+        "ok": true,
+        "fracs": [
+          "4/130"
+        ],
+        "cand": [
+          [
+            "-30",
+            1.0
+          ],
+          [
+            "unintentionally cause forest fires. LV. 76 #6",
+            0.99
+          ],
+          [
+            "4/130",
+            0.99
+          ],
+          [
+            "Illus. Mitsuhiro Arita \u00a91995, 96, 98 Nintendo, Creatures, GAMEFREAK. \u00a91999-20",
+            0.95
+          ]
+        ]
+      },
+      "bottom-full-gray-hi": {
+        "ms": 2986.0,
+        "ok": true,
+        "fracs": [
+          "4/130"
+        ],
+        "cand": [
+          [
+            "-30",
+            1.0
+          ],
+          [
+            "unintentionally cause forest fires. LV. 76 #6",
+            0.99
+          ],
+          [
+            "4/130*",
+            0.85
+          ],
+          [
+            "Illus. Mitsuhire Arita \u00a91995, 96, 98 Nintendo, Creatures, GAMEFREAK. \u00a91999\u20132000 Wizards.",
+            0.95
+          ]
+        ]
+      },
+      "bottom-right-gray-hi": {
+        "ms": 2966.0,
+        "ok": false,
+        "fracs": [],
+        "cand": [
+          [
+            "#6",
+            0.96
+          ],
+          [
+            "LV.76",
+            1.0
+          ],
+          [
+            "47130",
+            0.9
+          ],
+          [
+            "GAMEFREAK. \u00a91999-2000 Wizards.",
+            0.94
+          ]
+        ]
+      },
+      "number-line-gray-hi": {
+        "ms": 1761.0,
+        "ok": true,
+        "fracs": [
+          "4/130"
+        ],
+        "cand": [
+          [
+            "4/130",
+            0.98
+          ],
+          [
+            "GAMEFREAK. \u00a91999-2000 Wizards.",
+            0.96
+          ]
+        ]
+      },
+      "number-line-adaptive-hi": {
+        "ms": 1590.0,
+        "ok": false,
+        "fracs": [],
+        "cand": []
+      }
+    }
+  }
+}

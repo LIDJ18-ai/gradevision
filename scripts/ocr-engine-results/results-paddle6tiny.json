@@ -1,0 +1,2949 @@
+{
+  "engineKey": "paddle6tiny",
+  "engine": "PaddleOCR 3.8.0 (PP-OCRv6 tiny det+rec, PaddlePaddle CPU)",
+  "generatedAt": "2026-12-21T21:27:56Z",
+  "loadMs": 4450.2,
+  "warmMinMs": 458.5,
+  "peakRssMb": 1456.1,
+  "screenIds": [
+    "real-blastoise-dark",
+    "real-charizard-binder"
+  ],
+  "numberScreening": {
+    "real-blastoise-dark": {
+      "bottom-full-plain": {
+        "ms": 484.9,
+        "fractions": [
+          "2/130"
+        ],
+        "correct": true,
+        "wrongFractions": [],
+        "falseAccepted": false,
+        "texts": [
+          "resistance",
+          "retreat cost",
+          "Abrutal Pok\u00e9mon with pressurized water jets on its shell",
+          "They are used for high-speed tackdes. LV. 52#9",
+          "2/130",
+          "6 8NeodoCreaure.GAMEFREAKOI999-2000 Wiards"
+        ],
+        "lines": [
+          {
+            "text": "resistance",
+            "score": 0.954,
+            "box": [
+              347,
+              9,
+              484,
+              35
+            ]
+          },
+          {
+            "text": "retreat cost",
+            "score": 0.99,
+            "box": [
+              683,
+              3,
+              845,
+              31
+            ]
+          },
+          {
+            "text": "Abrutal Pok\u00e9mon with pressurized water jets on its shell",
+            "score": 0.954,
+            "box": [
+              8,
+              93,
+              827,
+              140
+            ]
+          },
+          {
+            "text": "They are used for high-speed tackdes. LV. 52#9",
+            "score": 0.955,
+            "box": [
+              1,
+              125,
+              690,
+              172
+            ]
+          },
+          {
+            "text": "2/130",
+            "score": 0.754,
+            "box": [
+              791,
+              164,
+              860,
+              190
+            ]
+          },
+          {
+            "text": "6 8NeodoCreaure.GAMEFREAKOI999-2000 Wiards",
+            "score": 0.769,
+            "box": [
+              223,
+              167,
+              748,
+              201
+            ]
+          }
+        ]
+      },
+      "bottom-full-3x-gray": {
+        "ms": 1343.5,
+        "fractions": [
+          "2/130"
+        ],
+        "correct": true,
+        "wrongFractions": [],
+        "falseAccepted": false,
+        "texts": [
+          "\u5973",
+          "A brutal Pok\u00e9mon with pressurized water jets on its shell.",
+          "They are used for high-speed tackles. LV. 52 #9",
+          "2/130*",
+          "Creae. GAMEFREAK.OI999-2000 Wiards",
+          "OI995696 Nntedo"
+        ],
+        "lines": [
+          {
+            "text": "\u5973",
+            "score": 0.113,
+            "box": [
+              2234,
+              48,
+              2359,
+              134
+            ]
+          },
+          {
+            "text": "A brutal Pok\u00e9mon with pressurized water jets on its shell.",
+            "score": 0.954,
+            "box": [
+              0,
+              194,
+              2484,
+              349
+            ]
+          },
+          {
+            "text": "They are used for high-speed tackles. LV. 52 #9",
+            "score": 0.959,
+            "box": [
+              0,
+              289,
+              2079,
+              448
+            ]
+          },
+          {
+            "text": "2/130*",
+            "score": 0.849,
+            "box": [
+              2366,
+              410,
+              2655,
+              490
+            ]
+          },
+          {
+            "text": "Creae. GAMEFREAK.OI999-2000 Wiards",
+            "score": 0.805,
+            "box": [
+              1140,
+              418,
+              2310,
+              522
+            ]
+          },
+          {
+            "text": "OI995696 Nntedo",
+            "score": 0.591,
+            "box": [
+              526,
+              456,
+              1142,
+              526
+            ]
+          }
+        ]
+      },
+      "bottom-right-3x-adaptive": {
+        "ms": 1657.9,
+        "fractions": [],
+        "correct": false,
+        "wrongFractions": [],
+        "falseAccepted": false,
+        "texts": [
+          "d water jeis on its shell.",
+          "LV.52",
+          "",
+          "#9",
+          "3.",
+          "21130\u4eba",
+          "1FREAK,0!993-20A Wicdi"
+        ],
+        "lines": [
+          {
+            "text": "d water jeis on its shell.",
+            "score": 0.885,
+            "box": [
+              0,
+              97,
+              2041,
+              337
+            ]
+          },
+          {
+            "text": "LV.52",
+            "score": 0.97,
+            "box": [
+              108,
+              301,
+              804,
+              501
+            ]
+          },
+          {
+            "text": "",
+            "score": 0.0,
+            "box": [
+              737,
+              328,
+              964,
+              456
+            ]
+          },
+          {
+            "text": "#9",
+            "score": 0.704,
+            "box": [
+              903,
+              310,
+              1169,
+              474
+            ]
+          },
+          {
+            "text": "3.",
+            "score": 0.719,
+            "box": [
+              0,
+              352,
+              172,
+              487
+            ]
+          },
+          {
+            "text": "21130\u4eba",
+            "score": 0.783,
+            "box": [
+              1747,
+              514,
+              2317,
+              674
+            ]
+          },
+          {
+            "text": "1FREAK,0!993-20A Wicdi",
+            "score": 0.715,
+            "box": [
+              0,
+              538,
+              1520,
+              722
+            ]
+          }
+        ]
+      },
+      "number-line-3x-gray": {
+        "ms": 869.5,
+        "fractions": [
+          "2/130"
+        ],
+        "correct": true,
+        "wrongFractions": [],
+        "falseAccepted": false,
+        "texts": [
+          "es. LV.52",
+          "2#9",
+          "2/130*",
+          "MEFREAXOI999-2000 Wiards"
+        ],
+        "lines": [
+          {
+            "text": "es. LV.52",
+            "score": 0.839,
+            "box": [
+              0,
+              26,
+              808,
+              250
+            ]
+          },
+          {
+            "text": "2#9",
+            "score": 0.879,
+            "box": [
+              703,
+              43,
+              1156,
+              217
+            ]
+          },
+          {
+            "text": "2/130*",
+            "score": 0.795,
+            "box": [
+              1767,
+              260,
+              2304,
+              403
+            ]
+          },
+          {
+            "text": "MEFREAXOI999-2000 Wiards",
+            "score": 0.762,
+            "box": [
+              0,
+              284,
+              1493,
+              450
+            ]
+          }
+        ]
+      },
+      "number-line-3x-raw": {
+        "ms": 746.2,
+        "fractions": [
+          "2/130"
+        ],
+        "correct": true,
+        "wrongFractions": [],
+        "falseAccepted": false,
+        "texts": [
+          "LV.52",
+          "#9",
+          "es.",
+          "2/130*",
+          "99-2000 Wiards",
+          "NEFREAK"
+        ],
+        "lines": [
+          {
+            "text": "LV.52",
+            "score": 0.907,
+            "box": [
+              112,
+              27,
+              799,
+              239
+            ]
+          },
+          {
+            "text": "#9",
+            "score": 0.993,
+            "box": [
+              827,
+              38,
+              1159,
+              226
+            ]
+          },
+          {
+            "text": "es.",
+            "score": 0.625,
+            "box": [
+              0,
+              86,
+              172,
+              227
+            ]
+          },
+          {
+            "text": "2/130*",
+            "score": 0.839,
+            "box": [
+              1756,
+              235,
+              2307,
+              416
+            ]
+          },
+          {
+            "text": "99-2000 Wiards",
+            "score": 0.887,
+            "box": [
+              692,
+              277,
+              1494,
+              430
+            ]
+          },
+          {
+            "text": "NEFREAK",
+            "score": 0.845,
+            "box": [
+              25,
+              296,
+              494,
+              446
+            ]
+          }
+        ]
+      }
+    },
+    "real-charizard-binder": {
+      "bottom-full-plain": {
+        "ms": 289.3,
+        "fractions": [],
+        "correct": false,
+        "wrongFractions": [],
+        "falseAccepted": false,
+        "texts": [
+          "Spits fire that is hot enough to meit boulders. Known",
+          "unintentionally cause forest fires.LV. 76 #6",
+          "Mitsuhiro AritaDI995, S6, 8'intendo, Creacures. GAMEFREAK Gi9s-Os W",
+          "41136"
+        ],
+        "lines": [
+          {
+            "text": "Spits fire that is hot enough to meit boulders. Known",
+            "score": 0.962,
+            "box": [
+              150,
+              0,
+              708,
+              23
+            ]
+          },
+          {
+            "text": "unintentionally cause forest fires.LV. 76 #6",
+            "score": 0.962,
+            "box": [
+              148,
+              20,
+              598,
+              47
+            ]
+          },
+          {
+            "text": "Mitsuhiro AritaDI995, S6, 8'intendo, Creacures. GAMEFREAK Gi9s-Os W",
+            "score": 0.774,
+            "box": [
+              135,
+              55,
+              648,
+              76
+            ]
+          },
+          {
+            "text": "41136",
+            "score": 0.638,
+            "box": [
+              708,
+              54,
+              757,
+              73
+            ]
+          }
+        ]
+      },
+      "bottom-full-3x-gray": {
+        "ms": 1017.9,
+        "fractions": [],
+        "correct": false,
+        "wrongFractions": [],
+        "falseAccepted": false,
+        "texts": [
+          "unintentionally cause forest fires. LV. 76 #6",
+          "Mitsuhiro AritaD/995, 96, 98'antendo. Creacures. GA",
+          "4II36X",
+          "EAKO199S"
+        ],
+        "lines": [
+          {
+            "text": "unintentionally cause forest fires. LV. 76 #6",
+            "score": 0.953,
+            "box": [
+              443,
+              0,
+              1796,
+              71
+            ]
+          },
+          {
+            "text": "Mitsuhiro AritaD/995, 96, 98'antendo. Creacures. GA",
+            "score": 0.801,
+            "box": [
+              404,
+              85,
+              1501,
+              153
+            ]
+          },
+          {
+            "text": "4II36X",
+            "score": 0.625,
+            "box": [
+              2119,
+              80,
+              2328,
+              142
+            ]
+          },
+          {
+            "text": "EAKO199S",
+            "score": 0.718,
+            "box": [
+              1565,
+              93,
+              1796,
+              136
+            ]
+          }
+        ]
+      },
+      "bottom-right-3x-adaptive": {
+        "ms": 981.5,
+        "fractions": [],
+        "correct": false,
+        "wrongFractions": [],
+        "falseAccepted": false,
+        "texts": [
+          "",
+          "\u574f",
+          ""
+        ],
+        "lines": [
+          {
+            "text": "",
+            "score": 0.0,
+            "box": [
+              2199,
+              385,
+              2204,
+              390
+            ]
+          },
+          {
+            "text": "\u574f",
+            "score": 0.348,
+            "box": [
+              2198,
+              436,
+              2208,
+              447
+            ]
+          },
+          {
+            "text": "",
+            "score": 0.0,
+            "box": [
+              2191,
+              502,
+              2196,
+              507
+            ]
+          }
+        ]
+      },
+      "number-line-3x-gray": {
+        "ms": 599.7,
+        "fractions": [],
+        "correct": false,
+        "wrongFractions": [],
+        "falseAccepted": false,
+        "texts": [],
+        "lines": []
+      },
+      "number-line-3x-raw": {
+        "ms": 538.6,
+        "fractions": [],
+        "correct": false,
+        "wrongFractions": [],
+        "falseAccepted": false,
+        "texts": [],
+        "lines": []
+      }
+    }
+  },
+  "numberVariantRanking": [
+    "bottom-full-plain",
+    "number-line-3x-raw",
+    "number-line-3x-gray",
+    "bottom-full-3x-gray",
+    "bottom-right-3x-adaptive"
+  ],
+  "selectedNumberVariant": "bottom-full-plain",
+  "titleVariants": [
+    "title-band-plain",
+    "title-band-gray"
+  ],
+  "numberVariants": [
+    "bottom-full-plain",
+    "bottom-full-3x-gray",
+    "bottom-right-3x-adaptive",
+    "number-line-3x-gray",
+    "number-line-3x-raw"
+  ],
+  "results": {
+    "real-pikachu-neo-genesis": {
+      "truth": {
+        "name": "Pikachu",
+        "number": "70/111",
+        "localId": "70",
+        "setName": "Neo Genesis",
+        "language": "en"
+      },
+      "title": {
+        "title-band-plain": {
+          "ms": 223.1,
+          "found": true,
+          "matchedText": [
+            "Pikachu"
+          ],
+          "texts": [
+            "Pikachu",
+            "50 HP"
+          ],
+          "lines": [
+            {
+              "text": "Pikachu",
+              "score": 1.0,
+              "box": [
+                116,
+                92,
+                440,
+                194
+              ]
+            },
+            {
+              "text": "50 HP",
+              "score": 0.837,
+              "box": [
+                934,
+                135,
+                1114,
+                215
+              ]
+            }
+          ]
+        },
+        "title-band-gray": {
+          "ms": 223.1,
+          "found": true,
+          "matchedText": [
+            "Pikachu"
+          ],
+          "texts": [
+            "Pikachu",
+            "50 HP"
+          ],
+          "lines": [
+            {
+              "text": "Pikachu",
+              "score": 0.998,
+              "box": [
+                113,
+                89,
+                440,
+                197
+              ]
+            },
+            {
+              "text": "50 HP",
+              "score": 0.871,
+              "box": [
+                929,
+                132,
+                1113,
+                213
+              ]
+            }
+          ]
+        }
+      },
+      "number": {
+        "bottom-full-plain": {
+          "ms": 146.3,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "RTL CONE",
+            "THD",
+            "UY.I3",
+            "S2s",
+            "701114"
+          ],
+          "lines": [
+            {
+              "text": "RTL CONE",
+              "score": 0.589,
+              "box": [
+                673,
+                0,
+                811,
+                21
+              ]
+            },
+            {
+              "text": "THD",
+              "score": 0.344,
+              "box": [
+                560,
+                67,
+                675,
+                98
+              ]
+            },
+            {
+              "text": "UY.I3",
+              "score": 0.525,
+              "box": [
+                590,
+                96,
+                666,
+                122
+              ]
+            },
+            {
+              "text": "S2s",
+              "score": 0.432,
+              "box": [
+                687,
+                98,
+                734,
+                122
+              ]
+            },
+            {
+              "text": "701114",
+              "score": 0.491,
+              "box": [
+                742,
+                130,
+                835,
+                157
+              ]
+            }
+          ]
+        },
+        "bottom-full-3x-gray": {
+          "ms": 848.1,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "es is  e dk E ",
+            "THA",
+            "W.1",
+            "82s",
+            "6eK",
+            "Te11O"
+          ],
+          "lines": [
+            {
+              "text": "es is  e dk E ",
+              "score": 0.498,
+              "box": [
+                287,
+                79,
+                1341,
+                201
+              ]
+            },
+            {
+              "text": "THA",
+              "score": 0.523,
+              "box": [
+                1678,
+                127,
+                2024,
+                212
+              ]
+            },
+            {
+              "text": "W.1",
+              "score": 0.236,
+              "box": [
+                1710,
+                205,
+                2050,
+                289
+              ]
+            },
+            {
+              "text": "82s",
+              "score": 0.505,
+              "box": [
+                2053,
+                208,
+                2220,
+                290
+              ]
+            },
+            {
+              "text": "6eK",
+              "score": 0.319,
+              "box": [
+                374,
+                286,
+                528,
+                341
+              ]
+            },
+            {
+              "text": "Te11O",
+              "score": 0.366,
+              "box": [
+                2214,
+                307,
+                2516,
+                400
+              ]
+            }
+          ]
+        },
+        "bottom-right-3x-adaptive": {
+          "ms": 1336.3,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "HIB",
+            "4C",
+            "\u6b632:",
+            "\u4e00\u5409\u4ee5"
+          ],
+          "lines": [
+            {
+              "text": "HIB",
+              "score": 0.386,
+              "box": [
+                476,
+                0,
+                1065,
+                122
+              ]
+            },
+            {
+              "text": "4C",
+              "score": 0.193,
+              "box": [
+                63,
+                128,
+                446,
+                259
+              ]
+            },
+            {
+              "text": "\u6b632:",
+              "score": 0.149,
+              "box": [
+                130,
+                333,
+                315,
+                430
+              ]
+            },
+            {
+              "text": "\u4e00\u5409\u4ee5",
+              "score": 0.312,
+              "box": [
+                441,
+                330,
+                957,
+                448
+              ]
+            }
+          ]
+        },
+        "number-line-3x-gray": {
+          "ms": 561.4,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "TenO"
+          ],
+          "lines": [
+            {
+              "text": "TenO",
+              "score": 0.357,
+              "box": [
+                1397,
+                26,
+                2058,
+                261
+              ]
+            }
+          ]
+        },
+        "number-line-3x-raw": {
+          "ms": 714.1,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "701114"
+          ],
+          "lines": [
+            {
+              "text": "701114",
+              "score": 0.575,
+              "box": [
+                1445,
+                44,
+                2041,
+                226
+              ]
+            }
+          ]
+        }
+      },
+      "selectedNumberVariant": "bottom-full-plain"
+    },
+    "real-blastoise-case": {
+      "truth": {
+        "name": "Blastoise",
+        "number": "2/130",
+        "localId": "2",
+        "setName": "Base Set 2",
+        "language": "en"
+      },
+      "title": {
+        "title-band-plain": {
+          "ms": 576.1,
+          "found": false,
+          "matchedText": [],
+          "texts": [],
+          "lines": []
+        },
+        "title-band-gray": {
+          "ms": 314.6,
+          "found": false,
+          "matchedText": [],
+          "texts": [
+            "9",
+            "8"
+          ],
+          "lines": [
+            {
+              "text": "9",
+              "score": 0.26,
+              "box": [
+                146,
+                0,
+                509,
+                317
+              ]
+            },
+            {
+              "text": "8",
+              "score": 0.436,
+              "box": [
+                596,
+                71,
+                725,
+                247
+              ]
+            }
+          ]
+        }
+      },
+      "number": {
+        "bottom-full-plain": {
+          "ms": 397.3,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "They are used for high-speed tackdes. LY.51",
+            "en Sugimori1995, 96, 98 Nintendo, Creatures, GAMEFREAK @i999-2000 Wiands",
+            "2130",
+            "UVUUU7"
+          ],
+          "lines": [
+            {
+              "text": "They are used for high-speed tackdes. LY.51",
+              "score": 0.944,
+              "box": [
+                0,
+                0,
+                598,
+                23
+              ]
+            },
+            {
+              "text": "en Sugimori1995, 96, 98 Nintendo, Creatures, GAMEFREAK @i999-2000 Wiands",
+              "score": 0.895,
+              "box": [
+                0,
+                30,
+                654,
+                58
+              ]
+            },
+            {
+              "text": "2130",
+              "score": 0.845,
+              "box": [
+                690,
+                29,
+                765,
+                56
+              ]
+            },
+            {
+              "text": "UVUUU7",
+              "score": 0.526,
+              "box": [
+                324,
+                161,
+                529,
+                189
+              ]
+            }
+          ]
+        },
+        "bottom-full-3x-gray": {
+          "ms": 983.2,
+          "fractions": [
+            "2/130"
+          ],
+          "correct": true,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "2/130k",
+            "en Sugimori",
+            "\u00a91995, 96, 98 Nintendo, Creatures, GAMEFREAK \u00a91999-2000 Wizands"
+          ],
+          "lines": [
+            {
+              "text": "2/130k",
+              "score": 0.739,
+              "box": [
+                2085,
+                5,
+                2353,
+                95
+              ]
+            },
+            {
+              "text": "en Sugimori",
+              "score": 0.988,
+              "box": [
+                0,
+                18,
+                330,
+                98
+              ]
+            },
+            {
+              "text": "\u00a91995, 96, 98 Nintendo, Creatures, GAMEFREAK \u00a91999-2000 Wizands",
+              "score": 0.894,
+              "box": [
+                425,
+                17,
+                1978,
+                96
+              ]
+            }
+          ]
+        },
+        "bottom-right-3x-adaptive": {
+          "ms": 959.7,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "1.",
+            ""
+          ],
+          "lines": [
+            {
+              "text": "1.",
+              "score": 0.492,
+              "box": [
+                42,
+                344,
+                225,
+                469
+              ]
+            },
+            {
+              "text": "",
+              "score": 0.0,
+              "box": [
+                0,
+                510,
+                231,
+                657
+              ]
+            }
+          ]
+        },
+        "number-line-3x-gray": {
+          "ms": 521.2,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            ""
+          ],
+          "lines": [
+            {
+              "text": "",
+              "score": 0.0,
+              "box": [
+                23,
+                59,
+                230,
+                191
+              ]
+            }
+          ]
+        },
+        "number-line-3x-raw": {
+          "ms": 2367.7,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "TD",
+            "",
+            ""
+          ],
+          "lines": [
+            {
+              "text": "TD",
+              "score": 0.481,
+              "box": [
+                1554,
+                145,
+                2400,
+                474
+              ]
+            },
+            {
+              "text": "",
+              "score": 0.0,
+              "box": [
+                1701,
+                347,
+                1708,
+                357
+              ]
+            },
+            {
+              "text": "",
+              "score": 0.0,
+              "box": [
+                1705,
+                346,
+                1712,
+                357
+              ]
+            }
+          ]
+        }
+      },
+      "selectedNumberVariant": "bottom-full-plain"
+    },
+    "real-blastoise-dark": {
+      "truth": {
+        "name": "Blastoise",
+        "number": "2/130",
+        "localId": "2",
+        "setName": "Base Set 2",
+        "language": "en"
+      },
+      "title": {
+        "title-band-plain": {
+          "ms": 365.8,
+          "found": true,
+          "matchedText": [
+            "Blastoise"
+          ],
+          "texts": [
+            "Blastoise",
+            "Y",
+            "100 HP"
+          ],
+          "lines": [
+            {
+              "text": "Blastoise",
+              "score": 1.0,
+              "box": [
+                214,
+                0,
+                616,
+                99
+              ]
+            },
+            {
+              "text": "Y",
+              "score": 0.306,
+              "box": [
+                1081,
+                6,
+                1160,
+                19
+              ]
+            },
+            {
+              "text": "100 HP",
+              "score": 0.952,
+              "box": [
+                798,
+                20,
+                1086,
+                113
+              ]
+            }
+          ]
+        },
+        "title-band-gray": {
+          "ms": 374.8,
+          "found": true,
+          "matchedText": [
+            "Blastoise"
+          ],
+          "texts": [
+            "Blastoise",
+            "ECarO",
+            "100 HP"
+          ],
+          "lines": [
+            {
+              "text": "Blastoise",
+              "score": 1.0,
+              "box": [
+                218,
+                0,
+                617,
+                101
+              ]
+            },
+            {
+              "text": "ECarO",
+              "score": 0.592,
+              "box": [
+                1073,
+                5,
+                1181,
+                22
+              ]
+            },
+            {
+              "text": "100 HP",
+              "score": 0.924,
+              "box": [
+                798,
+                21,
+                1073,
+                113
+              ]
+            }
+          ]
+        }
+      },
+      "number": {
+        "bottom-full-plain": {
+          "ms": 669.1,
+          "fractions": [
+            "2/130"
+          ],
+          "correct": true,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "resistance",
+            "retreat cost",
+            "Abrutal Pok\u00e9mon with pressurized water jets on its shell",
+            "They are used for high-speed tackdes. LV. 52#9",
+            "2/130",
+            "6 8NeodoCreaure.GAMEFREAKOI999-2000 Wiards"
+          ],
+          "lines": [
+            {
+              "text": "resistance",
+              "score": 0.954,
+              "box": [
+                347,
+                9,
+                484,
+                35
+              ]
+            },
+            {
+              "text": "retreat cost",
+              "score": 0.99,
+              "box": [
+                683,
+                3,
+                845,
+                31
+              ]
+            },
+            {
+              "text": "Abrutal Pok\u00e9mon with pressurized water jets on its shell",
+              "score": 0.954,
+              "box": [
+                8,
+                93,
+                827,
+                140
+              ]
+            },
+            {
+              "text": "They are used for high-speed tackdes. LV. 52#9",
+              "score": 0.955,
+              "box": [
+                1,
+                125,
+                690,
+                172
+              ]
+            },
+            {
+              "text": "2/130",
+              "score": 0.754,
+              "box": [
+                791,
+                164,
+                860,
+                190
+              ]
+            },
+            {
+              "text": "6 8NeodoCreaure.GAMEFREAKOI999-2000 Wiards",
+              "score": 0.769,
+              "box": [
+                223,
+                167,
+                748,
+                201
+              ]
+            }
+          ]
+        },
+        "bottom-full-3x-gray": {
+          "ms": 1282.5,
+          "fractions": [
+            "2/130"
+          ],
+          "correct": true,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "\u5973",
+            "A brutal Pok\u00e9mon with pressurized water jets on its shell.",
+            "They are used for high-speed tackles. LV. 52 #9",
+            "2/130*",
+            "Creae. GAMEFREAK.OI999-2000 Wiards",
+            "OI995696 Nntedo"
+          ],
+          "lines": [
+            {
+              "text": "\u5973",
+              "score": 0.113,
+              "box": [
+                2234,
+                48,
+                2359,
+                134
+              ]
+            },
+            {
+              "text": "A brutal Pok\u00e9mon with pressurized water jets on its shell.",
+              "score": 0.954,
+              "box": [
+                0,
+                194,
+                2484,
+                349
+              ]
+            },
+            {
+              "text": "They are used for high-speed tackles. LV. 52 #9",
+              "score": 0.959,
+              "box": [
+                0,
+                289,
+                2079,
+                448
+              ]
+            },
+            {
+              "text": "2/130*",
+              "score": 0.849,
+              "box": [
+                2366,
+                410,
+                2655,
+                490
+              ]
+            },
+            {
+              "text": "Creae. GAMEFREAK.OI999-2000 Wiards",
+              "score": 0.805,
+              "box": [
+                1140,
+                418,
+                2310,
+                522
+              ]
+            },
+            {
+              "text": "OI995696 Nntedo",
+              "score": 0.591,
+              "box": [
+                526,
+                456,
+                1142,
+                526
+              ]
+            }
+          ]
+        },
+        "bottom-right-3x-adaptive": {
+          "ms": 1179.1,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "d water jeis on its shell.",
+            "LV.52",
+            "",
+            "#9",
+            "3.",
+            "21130\u4eba",
+            "1FREAK,0!993-20A Wicdi"
+          ],
+          "lines": [
+            {
+              "text": "d water jeis on its shell.",
+              "score": 0.885,
+              "box": [
+                0,
+                97,
+                2041,
+                337
+              ]
+            },
+            {
+              "text": "LV.52",
+              "score": 0.97,
+              "box": [
+                108,
+                301,
+                804,
+                501
+              ]
+            },
+            {
+              "text": "",
+              "score": 0.0,
+              "box": [
+                737,
+                328,
+                964,
+                456
+              ]
+            },
+            {
+              "text": "#9",
+              "score": 0.704,
+              "box": [
+                903,
+                310,
+                1169,
+                474
+              ]
+            },
+            {
+              "text": "3.",
+              "score": 0.719,
+              "box": [
+                0,
+                352,
+                172,
+                487
+              ]
+            },
+            {
+              "text": "21130\u4eba",
+              "score": 0.783,
+              "box": [
+                1747,
+                514,
+                2317,
+                674
+              ]
+            },
+            {
+              "text": "1FREAK,0!993-20A Wicdi",
+              "score": 0.715,
+              "box": [
+                0,
+                538,
+                1520,
+                722
+              ]
+            }
+          ]
+        },
+        "number-line-3x-gray": {
+          "ms": 669.5,
+          "fractions": [
+            "2/130"
+          ],
+          "correct": true,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "es. LV.52",
+            "2#9",
+            "2/130*",
+            "MEFREAXOI999-2000 Wiards"
+          ],
+          "lines": [
+            {
+              "text": "es. LV.52",
+              "score": 0.839,
+              "box": [
+                0,
+                26,
+                808,
+                250
+              ]
+            },
+            {
+              "text": "2#9",
+              "score": 0.879,
+              "box": [
+                703,
+                43,
+                1156,
+                217
+              ]
+            },
+            {
+              "text": "2/130*",
+              "score": 0.795,
+              "box": [
+                1767,
+                260,
+                2304,
+                403
+              ]
+            },
+            {
+              "text": "MEFREAXOI999-2000 Wiards",
+              "score": 0.762,
+              "box": [
+                0,
+                284,
+                1493,
+                450
+              ]
+            }
+          ]
+        },
+        "number-line-3x-raw": {
+          "ms": 606.9,
+          "fractions": [
+            "2/130"
+          ],
+          "correct": true,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "LV.52",
+            "#9",
+            "es.",
+            "2/130*",
+            "99-2000 Wiards",
+            "NEFREAK"
+          ],
+          "lines": [
+            {
+              "text": "LV.52",
+              "score": 0.907,
+              "box": [
+                112,
+                27,
+                799,
+                239
+              ]
+            },
+            {
+              "text": "#9",
+              "score": 0.993,
+              "box": [
+                827,
+                38,
+                1159,
+                226
+              ]
+            },
+            {
+              "text": "es.",
+              "score": 0.625,
+              "box": [
+                0,
+                86,
+                172,
+                227
+              ]
+            },
+            {
+              "text": "2/130*",
+              "score": 0.839,
+              "box": [
+                1756,
+                235,
+                2307,
+                416
+              ]
+            },
+            {
+              "text": "99-2000 Wiards",
+              "score": 0.887,
+              "box": [
+                692,
+                277,
+                1494,
+                430
+              ]
+            },
+            {
+              "text": "NEFREAK",
+              "score": 0.845,
+              "box": [
+                25,
+                296,
+                494,
+                446
+              ]
+            }
+          ]
+        }
+      },
+      "selectedNumberVariant": "bottom-full-plain"
+    },
+    "real-mewtwo-figurine": {
+      "truth": {
+        "name": "Mewtwo",
+        "number": "10/130",
+        "localId": "10",
+        "setName": "Base Set 2",
+        "language": "en"
+      },
+      "title": {
+        "title-band-plain": {
+          "ms": 231.3,
+          "found": true,
+          "matchedText": [
+            "Mewtwo"
+          ],
+          "texts": [
+            "Basic Pok\u00e9mon",
+            "Mewtwo",
+            "60 HE"
+          ],
+          "lines": [
+            {
+              "text": "Basic Pok\u00e9mon",
+              "score": 0.982,
+              "box": [
+                180,
+                178,
+                395,
+                215
+              ]
+            },
+            {
+              "text": "Mewtwo",
+              "score": 1.0,
+              "box": [
+                178,
+                210,
+                458,
+                281
+              ]
+            },
+            {
+              "text": "60 HE",
+              "score": 0.838,
+              "box": [
+                840,
+                209,
+                1033,
+                281
+              ]
+            }
+          ]
+        },
+        "title-band-gray": {
+          "ms": 226.7,
+          "found": true,
+          "matchedText": [
+            "Mewtwo"
+          ],
+          "texts": [
+            "Basic Pok\u00e9mon",
+            "Mewtwo",
+            "60 HE"
+          ],
+          "lines": [
+            {
+              "text": "Basic Pok\u00e9mon",
+              "score": 0.98,
+              "box": [
+                179,
+                176,
+                397,
+                216
+              ]
+            },
+            {
+              "text": "Mewtwo",
+              "score": 0.999,
+              "box": [
+                178,
+                210,
+                459,
+                281
+              ]
+            },
+            {
+              "text": "60 HE",
+              "score": 0.81,
+              "box": [
+                838,
+                210,
+                1010,
+                281
+              ]
+            }
+          ]
+        }
+      },
+      "number": {
+        "bottom-full-plain": {
+          "ms": 307.8,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "A scientist created this Pok\u00e9mon after years",
+            "ofromiferso",
+            "splicing and DNA engineering experiments.",
+            "Ken Sus",
+            "GI99S 6. S8 NeEGo. Creaures. GWMEREAK GI9",
+            "1O130*"
+          ],
+          "lines": [
+            {
+              "text": "A scientist created this Pok\u00e9mon after years",
+              "score": 0.976,
+              "box": [
+                156,
+                13,
+                625,
+                43
+              ]
+            },
+            {
+              "text": "ofromiferso",
+              "score": 0.628,
+              "box": [
+                611,
+                11,
+                779,
+                70
+              ]
+            },
+            {
+              "text": "splicing and DNA engineering experiments.",
+              "score": 0.969,
+              "box": [
+                162,
+                39,
+                620,
+                64
+              ]
+            },
+            {
+              "text": "Ken Sus",
+              "score": 0.772,
+              "box": [
+                152,
+                73,
+                221,
+                92
+              ]
+            },
+            {
+              "text": "GI99S 6. S8 NeEGo. Creaures. GWMEREAK GI9",
+              "score": 0.621,
+              "box": [
+                290,
+                72,
+                623,
+                93
+              ]
+            },
+            {
+              "text": "1O130*",
+              "score": 0.613,
+              "box": [
+                754,
+                70,
+                834,
+                93
+              ]
+            }
+          ]
+        },
+        "bottom-full-3x-gray": {
+          "ms": 963.0,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "A soenust GeGted this Pokenon opter yeas ofhortk",
+            "splicing and DNA engineering experiments. LV. 53 \u9759T50",
+            "Ken Sugimes",
+            "GI995 %6 NEd. Crere. GWEREAK 995 009 cd",
+            "O136*",
+            "\u7334",
+            "AONHV"
+          ],
+          "lines": [
+            {
+              "text": "A soenust GeGted this Pokenon opter yeas ofhortk",
+              "score": 0.777,
+              "box": [
+                485,
+                0,
+                2174,
+                48
+              ]
+            },
+            {
+              "text": "splicing and DNA engineering experiments. LV. 53 \u9759T50",
+              "score": 0.884,
+              "box": [
+                482,
+                30,
+                2316,
+                126
+              ]
+            },
+            {
+              "text": "Ken Sugimes",
+              "score": 0.76,
+              "box": [
+                426,
+                136,
+                802,
+                204
+              ]
+            },
+            {
+              "text": "GI995 %6 NEd. Crere. GWEREAK 995 009 cd",
+              "score": 0.613,
+              "box": [
+                869,
+                134,
+                2189,
+                203
+              ]
+            },
+            {
+              "text": "O136*",
+              "score": 0.695,
+              "box": [
+                2251,
+                129,
+                2502,
+                201
+              ]
+            },
+            {
+              "text": "\u7334",
+              "score": 0.422,
+              "box": [
+                1596,
+                378,
+                1801,
+                425
+              ]
+            },
+            {
+              "text": "AONHV",
+              "score": 0.384,
+              "box": [
+                1163,
+                433,
+                1903,
+                528
+              ]
+            }
+          ]
+        },
+        "bottom-right-3x-adaptive": {
+          "ms": 1082.8,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "\u4e8cSFU\u4ee50\u7b2cc\u5fc3\u516d",
+            ".\u4e00130\u2606",
+            "y\u5c71\u6f22l\u59d3h2i\u5fc3\u4e8c\u738b",
+            "Eiad",
+            "PECEr-",
+            "15",
+            "",
+            "ait"
+          ],
+          "lines": [
+            {
+              "text": "\u4e8cSFU\u4ee50\u7b2cc\u5fc3\u516d",
+              "score": 0.291,
+              "box": [
+                0,
+                0,
+                1399,
+                99
+              ]
+            },
+            {
+              "text": ".\u4e00130\u2606",
+              "score": 0.711,
+              "box": [
+                1356,
+                0,
+                2023,
+                96
+              ]
+            },
+            {
+              "text": "y\u5c71\u6f22l\u59d3h2i\u5fc3\u4e8c\u738b",
+              "score": 0.306,
+              "box": [
+                46,
+                443,
+                1314,
+                549
+              ]
+            },
+            {
+              "text": "Eiad",
+              "score": 0.364,
+              "box": [
+                1265,
+                434,
+                1527,
+                548
+              ]
+            },
+            {
+              "text": "PECEr-",
+              "score": 0.221,
+              "box": [
+                0,
+                548,
+                1220,
+                747
+              ]
+            },
+            {
+              "text": "15",
+              "score": 0.444,
+              "box": [
+                1779,
+                555,
+                2400,
+                747
+              ]
+            },
+            {
+              "text": "",
+              "score": 0.0,
+              "box": [
+                2047,
+                641,
+                2057,
+                651
+              ]
+            },
+            {
+              "text": "ait",
+              "score": 0.442,
+              "box": [
+                953,
+                683,
+                1164,
+                746
+              ]
+            }
+          ]
+        },
+        "number-line-3x-gray": {
+          "ms": 572.6,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "\u8336",
+            "NIV",
+            "S"
+          ],
+          "lines": [
+            {
+              "text": "\u8336",
+              "score": 0.271,
+              "box": [
+                71,
+                164,
+                745,
+                299
+              ]
+            },
+            {
+              "text": "NIV",
+              "score": 0.308,
+              "box": [
+                0,
+                280,
+                867,
+                474
+              ]
+            },
+            {
+              "text": "S",
+              "score": 0.599,
+              "box": [
+                2114,
+                320,
+                2397,
+                464
+              ]
+            }
+          ]
+        },
+        "number-line-3x-raw": {
+          "ms": 580.2,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "",
+            "",
+            "HIV",
+            "S"
+          ],
+          "lines": [
+            {
+              "text": "",
+              "score": 0.0,
+              "box": [
+                2147,
+                13,
+                2380,
+                175
+              ]
+            },
+            {
+              "text": "",
+              "score": 0.0,
+              "box": [
+                2,
+                150,
+                849,
+                318
+              ]
+            },
+            {
+              "text": "HIV",
+              "score": 0.622,
+              "box": [
+                0,
+                260,
+                958,
+                474
+              ]
+            },
+            {
+              "text": "S",
+              "score": 0.855,
+              "box": [
+                1832,
+                300,
+                2400,
+                474
+              ]
+            }
+          ]
+        }
+      },
+      "selectedNumberVariant": "bottom-full-plain"
+    },
+    "real-charizard-binder": {
+      "truth": {
+        "name": "Charizard",
+        "number": "4/130",
+        "localId": "4",
+        "setName": "Base Set 2",
+        "language": "en"
+      },
+      "title": {
+        "title-band-plain": {
+          "ms": 325.1,
+          "found": true,
+          "matchedText": [
+            "Evolves from Charmeleon Put Charizard on the Stage l card",
+            "Charizard"
+          ],
+          "texts": [
+            "Evolves from Charmeleon Put Charizard on the Stage l card",
+            "Charizard",
+            "120HP"
+          ],
+          "lines": [
+            {
+              "text": "Evolves from Charmeleon Put Charizard on the Stage l card",
+              "score": 0.968,
+              "box": [
+                307,
+                182,
+                1053,
+                237
+              ]
+            },
+            {
+              "text": "Charizard",
+              "score": 1.0,
+              "box": [
+                352,
+                228,
+                654,
+                302
+              ]
+            },
+            {
+              "text": "120HP",
+              "score": 0.983,
+              "box": [
+                760,
+                238,
+                963,
+                307
+              ]
+            }
+          ]
+        },
+        "title-band-gray": {
+          "ms": 327.9,
+          "found": true,
+          "matchedText": [
+            "Evolves from Charmeleon Put Charizard on the Stage l card",
+            "Charizard"
+          ],
+          "texts": [
+            "Evolves from Charmeleon Put Charizard on the Stage l card",
+            "Charizard",
+            "120 HP"
+          ],
+          "lines": [
+            {
+              "text": "Evolves from Charmeleon Put Charizard on the Stage l card",
+              "score": 0.953,
+              "box": [
+                308,
+                181,
+                1055,
+                238
+              ]
+            },
+            {
+              "text": "Charizard",
+              "score": 1.0,
+              "box": [
+                354,
+                229,
+                654,
+                301
+              ]
+            },
+            {
+              "text": "120 HP",
+              "score": 0.927,
+              "box": [
+                759,
+                241,
+                973,
+                303
+              ]
+            }
+          ]
+        }
+      },
+      "number": {
+        "bottom-full-plain": {
+          "ms": 304.0,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "Spits fire that is hot enough to meit boulders. Known",
+            "unintentionally cause forest fires.LV. 76 #6",
+            "Mitsuhiro AritaDI995, S6, 8'intendo, Creacures. GAMEFREAK Gi9s-Os W",
+            "41136"
+          ],
+          "lines": [
+            {
+              "text": "Spits fire that is hot enough to meit boulders. Known",
+              "score": 0.962,
+              "box": [
+                150,
+                0,
+                708,
+                23
+              ]
+            },
+            {
+              "text": "unintentionally cause forest fires.LV. 76 #6",
+              "score": 0.962,
+              "box": [
+                148,
+                20,
+                598,
+                47
+              ]
+            },
+            {
+              "text": "Mitsuhiro AritaDI995, S6, 8'intendo, Creacures. GAMEFREAK Gi9s-Os W",
+              "score": 0.774,
+              "box": [
+                135,
+                55,
+                648,
+                76
+              ]
+            },
+            {
+              "text": "41136",
+              "score": 0.638,
+              "box": [
+                708,
+                54,
+                757,
+                73
+              ]
+            }
+          ]
+        },
+        "bottom-full-3x-gray": {
+          "ms": 812.2,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "unintentionally cause forest fires. LV. 76 #6",
+            "Mitsuhiro AritaD/995, 96, 98'antendo. Creacures. GA",
+            "4II36X",
+            "EAKO199S"
+          ],
+          "lines": [
+            {
+              "text": "unintentionally cause forest fires. LV. 76 #6",
+              "score": 0.953,
+              "box": [
+                443,
+                0,
+                1796,
+                71
+              ]
+            },
+            {
+              "text": "Mitsuhiro AritaD/995, 96, 98'antendo. Creacures. GA",
+              "score": 0.801,
+              "box": [
+                404,
+                85,
+                1501,
+                153
+              ]
+            },
+            {
+              "text": "4II36X",
+              "score": 0.625,
+              "box": [
+                2119,
+                80,
+                2328,
+                142
+              ]
+            },
+            {
+              "text": "EAKO199S",
+              "score": 0.718,
+              "box": [
+                1565,
+                93,
+                1796,
+                136
+              ]
+            }
+          ]
+        },
+        "bottom-right-3x-adaptive": {
+          "ms": 956.6,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "",
+            "\u574f",
+            ""
+          ],
+          "lines": [
+            {
+              "text": "",
+              "score": 0.0,
+              "box": [
+                2199,
+                385,
+                2204,
+                390
+              ]
+            },
+            {
+              "text": "\u574f",
+              "score": 0.348,
+              "box": [
+                2198,
+                436,
+                2208,
+                447
+              ]
+            },
+            {
+              "text": "",
+              "score": 0.0,
+              "box": [
+                2191,
+                502,
+                2196,
+                507
+              ]
+            }
+          ]
+        },
+        "number-line-3x-gray": {
+          "ms": 480.2,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [],
+          "lines": []
+        },
+        "number-line-3x-raw": {
+          "ms": 496.6,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [],
+          "lines": []
+        }
+      },
+      "selectedNumberVariant": "bottom-full-plain"
+    },
+    "real-charizard-upside-down": {
+      "truth": {
+        "name": "Charizard",
+        "number": "4/130",
+        "localId": "4",
+        "setName": "Base Set 2",
+        "language": "en"
+      },
+      "title": {
+        "title-band-plain": {
+          "ms": 382.2,
+          "found": true,
+          "matchedText": [
+            "Evolves from Charmeleon Put Charizard on the Stage l card",
+            "Charizard"
+          ],
+          "texts": [
+            "Evolves from Charmeleon Put Charizard on the Stage l card",
+            "STAGE 2",
+            "Charizard",
+            "120HP"
+          ],
+          "lines": [
+            {
+              "text": "Evolves from Charmeleon Put Charizard on the Stage l card",
+              "score": 0.982,
+              "box": [
+                255,
+                38,
+                1138,
+                85
+              ]
+            },
+            {
+              "text": "STAGE 2",
+              "score": 0.928,
+              "box": [
+                100,
+                79,
+                234,
+                120
+              ]
+            },
+            {
+              "text": "Charizard",
+              "score": 1.0,
+              "box": [
+                303,
+                96,
+                664,
+                174
+              ]
+            },
+            {
+              "text": "120HP",
+              "score": 0.841,
+              "box": [
+                793,
+                93,
+                1018,
+                167
+              ]
+            }
+          ]
+        },
+        "title-band-gray": {
+          "ms": 369.8,
+          "found": true,
+          "matchedText": [
+            "Evolves from Charmeleon Put Charizard on the Stage I card",
+            "Charizard"
+          ],
+          "texts": [
+            "Evolves from Charmeleon Put Charizard on the Stage I card",
+            "STAGE 2",
+            "Charizard",
+            "120HP"
+          ],
+          "lines": [
+            {
+              "text": "Evolves from Charmeleon Put Charizard on the Stage I card",
+              "score": 0.969,
+              "box": [
+                252,
+                34,
+                1141,
+                90
+              ]
+            },
+            {
+              "text": "STAGE 2",
+              "score": 0.992,
+              "box": [
+                102,
+                74,
+                236,
+                120
+              ]
+            },
+            {
+              "text": "Charizard",
+              "score": 1.0,
+              "box": [
+                305,
+                95,
+                666,
+                176
+              ]
+            },
+            {
+              "text": "120HP",
+              "score": 0.991,
+              "box": [
+                794,
+                92,
+                1042,
+                168
+              ]
+            }
+          ]
+        }
+      },
+      "number": {
+        "bottom-full-plain": {
+          "ms": 344.5,
+          "fractions": [
+            "4/130"
+          ],
+          "correct": true,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "resistance",
+            "weakness",
+            "-30",
+            "melt boulders. Known to",
+            "Spits fire that is hot enough to",
+            "LV.76 #6",
+            "unintentionally cause forest fires.",
+            "4/130",
+            "O1995, 96, 9e Nintendo, Creatures, GAMEFREAK O1999-2000 Wizards",
+            "Mus. Mitsuhiro Arita"
+          ],
+          "lines": [
+            {
+              "text": "resistance",
+              "score": 1.0,
+              "box": [
+                396,
+                0,
+                512,
+                23
+              ]
+            },
+            {
+              "text": "weakness",
+              "score": 0.999,
+              "box": [
+                99,
+                7,
+                216,
+                41
+              ]
+            },
+            {
+              "text": "-30",
+              "score": 0.999,
+              "box": [
+                478,
+                20,
+                530,
+                59
+              ]
+            },
+            {
+              "text": "melt boulders. Known to",
+              "score": 0.983,
+              "box": [
+                503,
+                63,
+                801,
+                107
+              ]
+            },
+            {
+              "text": "Spits fire that is hot enough to",
+              "score": 0.98,
+              "box": [
+                114,
+                76,
+                507,
+                133
+              ]
+            },
+            {
+              "text": "LV.76 #6",
+              "score": 0.936,
+              "box": [
+                514,
+                96,
+                638,
+                133
+              ]
+            },
+            {
+              "text": "unintentionally cause forest fires.",
+              "score": 0.998,
+              "box": [
+                115,
+                106,
+                507,
+                157
+              ]
+            },
+            {
+              "text": "4/130",
+              "score": 0.965,
+              "box": [
+                769,
+                124,
+                825,
+                152
+              ]
+            },
+            {
+              "text": "O1995, 96, 9e Nintendo, Creatures, GAMEFREAK O1999-2000 Wizards",
+              "score": 0.851,
+              "box": [
+                256,
+                130,
+                734,
+                183
+              ]
+            },
+            {
+              "text": "Mus. Mitsuhiro Arita",
+              "score": 0.959,
+              "box": [
+                66,
+                158,
+                247,
+                196
+              ]
+            }
+          ]
+        },
+        "bottom-full-3x-gray": {
+          "ms": 1098.2,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "NCECU",
+            "-30",
+            "Spits fire that is hot enough to melt boulders. Known to",
+            "unintentionally cause forest fires. LV. 76 #6",
+            "47130\u2605",
+            "as. Mitsuhire AricaO1995, 96, 9e Nntendo, Crestures, GAMEFREAK Oi99-2000 Wizards"
+          ],
+          "lines": [
+            {
+              "text": "NCECU",
+              "score": 0.34,
+              "box": [
+                340,
+                0,
+                622,
+                33
+              ]
+            },
+            {
+              "text": "-30",
+              "score": 0.944,
+              "box": [
+                1444,
+                0,
+                1582,
+                100
+              ]
+            },
+            {
+              "text": "Spits fire that is hot enough to melt boulders. Known to",
+              "score": 0.983,
+              "box": [
+                347,
+                100,
+                2412,
+                322
+              ]
+            },
+            {
+              "text": "unintentionally cause forest fires. LV. 76 #6",
+              "score": 0.976,
+              "box": [
+                343,
+                206,
+                1931,
+                410
+              ]
+            },
+            {
+              "text": "47130\u2605",
+              "score": 0.649,
+              "box": [
+                2305,
+                297,
+                2537,
+                374
+              ]
+            },
+            {
+              "text": "as. Mitsuhire AricaO1995, 96, 9e Nntendo, Crestures, GAMEFREAK Oi99-2000 Wizards",
+              "score": 0.828,
+              "box": [
+                188,
+                315,
+                2210,
+                510
+              ]
+            }
+          ]
+        },
+        "bottom-right-3x-adaptive": {
+          "ms": 1145.8,
+          "fractions": [],
+          "correct": false,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            " melt .boulders. rc-n lo",
+            "\u5317",
+            "w",
+            "H\u00b7",
+            "LV.76 #6",
+            "\u4e66",
+            "\u5e74\u66f2\uff1b\u795e\u7269",
+            "7130\u2605",
+            "",
+            "GAMEUREAX OIn.PO WErh",
+            "\u514b"
+          ],
+          "lines": [
+            {
+              "text": " melt .boulders. rc-n lo",
+              "score": 0.858,
+              "box": [
+                0,
+                0,
+                1835,
+                191
+              ]
+            },
+            {
+              "text": "\u5317",
+              "score": 0.075,
+              "box": [
+                2114,
+                11,
+                2140,
+                42
+              ]
+            },
+            {
+              "text": "w",
+              "score": 0.247,
+              "box": [
+                1942,
+                45,
+                1953,
+                53
+              ]
+            },
+            {
+              "text": "H\u00b7",
+              "score": 0.534,
+              "box": [
+                1851,
+                104,
+                1871,
+                120
+              ]
+            },
+            {
+              "text": "LV.76 #6",
+              "score": 0.947,
+              "box": [
+                0,
+                131,
+                877,
+                342
+              ]
+            },
+            {
+              "text": "\u4e66",
+              "score": 0.209,
+              "box": [
+                2046,
+                247,
+                2063,
+                259
+              ]
+            },
+            {
+              "text": "\u5e74\u66f2\uff1b\u795e\u7269",
+              "score": 0.144,
+              "box": [
+                619,
+                299,
+                832,
+                355
+              ]
+            },
+            {
+              "text": "7130\u2605",
+              "score": 0.844,
+              "box": [
+                1621,
+                292,
+                2098,
+                441
+              ]
+            },
+            {
+              "text": "",
+              "score": 0.0,
+              "box": [
+                308,
+                338,
+                332,
+                360
+              ]
+            },
+            {
+              "text": "GAMEUREAX OIn.PO WErh",
+              "score": 0.592,
+              "box": [
+                0,
+                334,
+                1440,
+                549
+              ]
+            },
+            {
+              "text": "\u514b",
+              "score": 0.172,
+              "box": [
+                2094,
+                430,
+                2103,
+                440
+              ]
+            }
+          ]
+        },
+        "number-line-3x-gray": {
+          "ms": 597.3,
+          "fractions": [
+            "4/130"
+          ],
+          "correct": true,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "V",
+            "4/130\u2605",
+            "GAMEFREAK O1999-200G Wizards"
+          ],
+          "lines": [
+            {
+              "text": "V",
+              "score": 0.456,
+              "box": [
+                15,
+                5,
+                287,
+                60
+              ]
+            },
+            {
+              "text": "4/130\u2605",
+              "score": 0.869,
+              "box": [
+                1632,
+                32,
+                2089,
+                173
+              ]
+            },
+            {
+              "text": "GAMEFREAK O1999-200G Wizards",
+              "score": 0.841,
+              "box": [
+                0,
+                87,
+                1418,
+                277
+              ]
+            }
+          ]
+        },
+        "number-line-3x-raw": {
+          "ms": 540.7,
+          "fractions": [
+            "4/130"
+          ],
+          "correct": true,
+          "wrongFractions": [],
+          "falseAccepted": false,
+          "texts": [
+            "4/130*",
+            "GAMEFREAK OI999-200O Wizards"
+          ],
+          "lines": [
+            {
+              "text": "4/130*",
+              "score": 0.833,
+              "box": [
+                1621,
+                15,
+                2094,
+                178
+              ]
+            },
+            {
+              "text": "GAMEFREAK OI999-200O Wizards",
+              "score": 0.874,
+              "box": [
+                0,
+                77,
+                1416,
+                283
+              ]
+            }
+          ]
+        }
+      },
+      "selectedNumberVariant": "bottom-full-plain"
+    }
+  },
+  "summary": {
+    "allSix": {
+      "photos": 6,
+      "nameFound": 5,
+      "numberCorrect": 2,
+      "numberFalseAccepted": 0,
+      "numberAnyFraction": 2,
+      "avgPipelineMs": 711.2
+    },
+    "screenedTwo": {
+      "photos": 2,
+      "nameFound": 2,
+      "numberCorrect": 1,
+      "numberFalseAccepted": 0,
+      "numberAnyFraction": 1,
+      "avgPipelineMs": 837.9
+    }
+  }
+}

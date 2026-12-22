@@ -1,6 +1,6 @@
 import { FlaskConical, History, Layers, ScanLine, ShieldCheck, ShoppingCart } from 'lucide-react';
 
-export type AppView = 'scan' | 'bulk-scan' | 'buying-list' | 'history' | 'limits' | 'benchmark';
+export type AppView = 'scan' | 'one-photo' | 'fair-scan' | 'bulk-scan' | 'buying-list' | 'history' | 'limits' | 'benchmark';
 
 interface HeaderProps {
   view: AppView;
@@ -15,25 +15,21 @@ export default function Header({ view, onNavigate }: HeaderProps) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-ink-800/80 bg-ink-950/85 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6">
-        <button
-          type="button"
-          onClick={() => onNavigate('scan')}
-          className="flex shrink-0 items-center gap-2 rounded-lg text-left sm:gap-2.5"
-          aria-label="PokeScan — go to scanner"
-        >
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
+        <button type="button" className="flex items-center gap-2.5" onClick={() => onNavigate('scan')} aria-label="PokeScan scanner">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-accent-500/30 bg-accent-500/10 text-accent-400">
             <ScanLine size={19} strokeWidth={2.2} />
           </span>
           <span className="text-[15px] font-extrabold tracking-[0.16em] text-white">POKÉSCAN</span>
         </button>
 
-        <nav className="flex items-center gap-0.5 sm:gap-1" aria-label="Main navigation">
+        <nav className="flex min-w-0 items-center gap-0.5 overflow-x-auto sm:gap-1" aria-label="Main navigation">
           <button
             type="button"
-            className={navClass(view === 'scan')}
+            className={navClass(view === 'scan' || view === 'one-photo' || view === 'fair-scan')}
             onClick={() => onNavigate('scan')}
             aria-label="Scanner"
+            data-testid="nav-scan"
           >
             <ScanLine size={16} />
             <span className="hidden sm:inline">Scanner</span>

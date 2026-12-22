@@ -103,7 +103,8 @@ export default function LimitsPage({ onScan }: LimitsPageProps) {
           </p>
           <p>
             I found no authorised, free source that returns the current lowest offer for an exact language, variant
-            and condition. PokeScan does not scrape Cardmarket or bypass access controls.
+            and condition. Third-party listing services exist, but they are paid or unofficial, so PokeScan does not
+            use them. PokeScan does not scrape Cardmarket or bypass access controls.
           </p>
         </div>
       </div>

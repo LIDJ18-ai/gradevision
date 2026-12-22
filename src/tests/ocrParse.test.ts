@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OcrReading } from '@/types';
+import { decideCollectorNumber } from '@/lib/collectorNumber';
 import {
   cleanTitleLine,
   confidenceFor,
@@ -404,6 +405,34 @@ describe('candidate scoring', () => {
   it('allows a visual-only match to be shown for review but never high confidence without text', () => {
     expect(confidenceFor(0.63, 0.3, 0.1, 0.5, 0.9, false)).toBe('medium');
     expect(confidenceFor(0.63, 0.3, 0.1, 0.5, undefined, false)).toBe('low');
+  });
+
+  it('gives high confidence to a unique strong artwork + full name even when the tiny number is unread', () => {
+    expect(confidenceFor(0.88, 0.72, 1, 0.5, 0.81, false)).toBe('high');
+    // A weak artwork or a close runner-up stays below high confidence.
+    expect(confidenceFor(0.78, 0.74, 1, 0.5, 0.65, false)).toBe('medium');
+    expect(confidenceFor(0.88, 0.86, 1, 0.5, 0.81, false)).toBe('medium');
+  });
+});
+
+describe('Mimikyu/Victreebel and noisy-name failure cases', () => {
+  it('does not match short OCR garbage to unrelated card names', () => {
+    expect(nameSimilarity(['Re Db'], 'Red & Blue')).toBeLessThan(0.5);
+    expect(nameSimilarity(['ASIN'], "Erika's Invitation")).toBeLessThan(0.5);
+    expect(nameSimilarity(['Mimikyu'], 'Victreebel')).toBeLessThan(0.5);
+    expect(nameSimilarity(['Re Db', 'Pikachu'], 'Pikachu')).toBe(1);
+  });
+
+  it('does not let a low-confidence "19/130" overwrite Mewtwo 10/130', () => {
+    const reading = {
+      label: 'right-band-2',
+      text: '19/130',
+      confidence: 0,
+      parsed: extractCardNumber('19/130'),
+    };
+    const decision = decideCollectorNumber([reading]);
+    expect(decision.accepted).toBe(false);
+    expect(decision.number).toBeNull();
   });
 });
 

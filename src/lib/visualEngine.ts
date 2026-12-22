@@ -295,6 +295,46 @@ function pearson(a: number[], b: number[]): number {
   return cov / Math.sqrt(varA * varB);
 }
 
+/**
+ * Per-channel Pearson correlation over a col/row grid. Each RGB channel is
+ * normalised on its own, so a dark photo, blue display light or warm lamp that
+ * shifts all channels by a constant/gain does not destroy the structure match.
+ * Raw pooled-colour correlation is still kept as a smaller tie-breaker.
+ */
+function channelPearson(a: number[], b: number[]): number {
+  if (a.length !== b.length || a.length === 0 || a.length % 3 !== 0) return 0;
+  let total = 0;
+  let count = 0;
+  for (let channel = 0; channel < 3; channel++) {
+    let meanA = 0;
+    let meanB = 0;
+    let n = 0;
+    for (let i = channel; i < a.length; i += 3) {
+      meanA += a[i];
+      meanB += b[i];
+      n++;
+    }
+    if (n === 0) continue;
+    meanA /= n;
+    meanB /= n;
+    let cov = 0;
+    let varA = 0;
+    let varB = 0;
+    for (let i = channel; i < a.length; i += 3) {
+      const da = a[i] - meanA;
+      const db = b[i] - meanB;
+      cov += da * db;
+      varA += da * da;
+      varB += db * db;
+    }
+    if (varA > 0 && varB > 0) {
+      total += cov / Math.sqrt(varA * varB);
+      count++;
+    }
+  }
+  return count > 0 ? total / count : 0;
+}
+
 function bandSimilarity(a: BandFeatures, b: BandFeatures): number {
   if (a.values.length !== b.values.length || a.values.length === 0) return 0;
   let meanA = 0;
@@ -582,12 +622,17 @@ function compareVariantFeatures(
     const source = context.sources.get(variant.orientation)!;
     variant.features = regionFeatures(source, variant.x, variant.y, variant.w, variant.h);
   }
-  const fullFeature =
-    0.65 * pearson(variant.features.rgb, reference.features.rgb) +
-    0.35 * pearson(variant.features.gradient, reference.features.gradient);
-  const artFeature =
-    0.7 * pearson(variant.features.artRgb, reference.features.artRgb) +
-    0.3 * pearson(variant.features.artGradient, reference.features.artGradient);
+  // Light/white-balance invariant channel structure carries most of the
+  // feature comparison on dark or tinted photos. Raw pooled colour and edge
+  // gradients keep some colour identity and printed-detail sensitivity.
+  const fullRaw = pearson(variant.features.rgb, reference.features.rgb);
+  const fullChannels = channelPearson(variant.features.rgb, reference.features.rgb);
+  const fullGradient = pearson(variant.features.gradient, reference.features.gradient);
+  const fullFeature = 0.42 * fullChannels + 0.18 * fullRaw + 0.4 * fullGradient;
+  const artRaw = pearson(variant.features.artRgb, reference.features.artRgb);
+  const artChannels = channelPearson(variant.features.artRgb, reference.features.artRgb);
+  const artGradient = pearson(variant.features.artGradient, reference.features.artGradient);
+  const artFeature = 0.46 * artChannels + 0.24 * artRaw + 0.3 * artGradient;
   const layoutScore = clamp01(0.35 * signature.layout + 0.65 * clamp01(fullFeature));
   const artworkScore = clamp01(0.45 * signature.artwork + 0.55 * clamp01(artFeature));
   if (!variant.band && !variant.mark) {
@@ -639,7 +684,7 @@ export async function compareCardVisual(
     scored.sort((a, b) => b.quick - a.quick);
     // Stage 2: detailed artwork + layout comparison for the strongest boxes.
     let best: VisualComparison | null = null;
-    for (const item of scored.slice(0, 6)) {
+    for (const item of scored.slice(0, 8)) {
       const comparison = compareVariantFeatures(context, item.variant, item.signature, reference);
       if (!best || comparison.visualScore > best.visualScore) best = comparison;
     }
@@ -681,6 +726,11 @@ function parseIndex(payload: { items?: string[] }): CompactIndex {
     artColors.push(colorHexToBytes(artColor));
   }
   return { ids, fullHashes, artHashes, fullColors, artColors };
+}
+
+/** Start loading the compact visual indexes while the camera opens. */
+export function warmVisualCatalogue(languages: TcgdexLanguage[] = ['en', 'ja']): void {
+  for (const language of languages) void loadVisualIndex(language);
 }
 
 function loadVisualIndex(language: string): Promise<CompactIndex | null> {

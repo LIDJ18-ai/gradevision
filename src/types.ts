@@ -33,7 +33,8 @@ export type TcgdexLanguage =
 
 export type Finish = 'normal' | 'holo' | 'reverse' | 'other';
 
-export type ConditionCode = 'NM' | 'EX' | 'GD' | 'LP' | 'PL' | 'PO';
+/** PL is kept only for cards saved before the condition list changed to MP. */
+export type ConditionCode = 'NM' | 'EX' | 'GD' | 'LP' | 'MP' | 'PO' | 'PL';
 
 export interface ConditionDef {
   code: ConditionCode;
@@ -122,6 +123,9 @@ export interface ParsedNumber {
   raw: string;
   /** True when OCR noise digits had to be trimmed from the reading. */
   trimmed?: boolean;
+  /** True for a slash-less compact read ("70111" for 70/111). Must be
+   * checked against catalogue candidates before it is trusted. */
+  slashless?: boolean;
 }
 
 export interface OcrReading {
@@ -134,6 +138,12 @@ export interface OcrReading {
   zoneDebug?: string;
   /** True when the quick wide-strip number read was used without focused zones. */
   fastNumberUsed?: boolean;
+  /** All bottom information lines that were read, including printed set codes. */
+  bottomContext?: string;
+  /** Side of the upright card where the collector-number line was located. */
+  numberSide?: 'left' | 'right' | null;
+  /** Bounding box of the collector-number line in 0..1 card coordinates. */
+  numberBox?: { x0: number; y0: number; x1: number; y1: number } | null;
 }
 
 export interface OcrParse {
@@ -160,6 +170,13 @@ export interface IdentifyResult {
   warnings: string[];
   ocrError: string | null;
   finishHint: { finish: Finish; note: string } | null;
+  /** Expansion-symbol comparison result, when candidate sets were compared. */
+  symbolEvidence?: {
+    setId: string | null;
+    score: number;
+    strength: 'none' | 'weak' | 'supporting';
+    reason: string;
+  } | null;
 }
 
 export interface PhotoInput {
@@ -269,6 +286,7 @@ export type MultiScanStatus =
   | 'pending'
   | 'analyzing'
   | 'verified'
+  | 'uncertain'
   | 'needs-review'
   | 'confirmed'
   | 'unidentified'
@@ -311,6 +329,8 @@ export interface MultiScanCard {
   conflicts: string[];
   ocrError: string | null;
   finishHint: { finish: Finish; note: string } | null;
+  /** Expansion-symbol comparison result, when candidate sets were compared. */
+  symbolEvidence?: IdentifyResult['symbolEvidence'];
   processingMs: number;
   passTimingsMs: Partial<Record<'detect' | 'enhance' | 'ocr' | 'catalogue' | 'verify', number>>;
 }
@@ -520,6 +540,50 @@ export interface CardmarketMirrorManifest {
   generatedAt: string;
   priceGuide: CardmarketMirrorFile;
   products: CardmarketMirrorFile;
+}
+
+/** One actual seller listing from an approved Cardmarket listing provider. */
+export interface CardmarketListing {
+  id: string;
+  productId: number | null;
+  language: LanguageCode;
+  finish: Finish;
+  condition: ConditionCode;
+  priceEur: number;
+  currency: 'EUR';
+  quantity: number | null;
+  available: boolean;
+  sellerName: string | null;
+  sellerCountry: string | null;
+  listingUrl: string | null;
+}
+
+export type ListingLookupStatus = 'pending' | 'ready' | 'no-listings' | 'not-configured' | 'unavailable' | 'error';
+
+/** Result of a listing query after exact product, language, finish and condition filters. */
+export interface ListingsLookupResult {
+  status: ListingLookupStatus;
+  provider: string;
+  /** Listings that passed every filter, sorted by price, lowest first. */
+  listings: CardmarketListing[];
+  lowest: CardmarketListing | null;
+  reason: string;
+  checkedAt: string;
+}
+
+/** Cardmarket Price Guide values. They are averages and are never Lowest Listing. */
+export interface CardmarketGuideQuote {
+  productId: number | null;
+  mappingStatus: CardmarketGuideStatus;
+  priceColumn: 'regular' | 'holo' | 'none';
+  trendEur: number | null;
+  lowEur: number | null;
+  avgEur: number | null;
+  updatedAt: string | null;
+  source: string;
+  sourceUrl: string;
+  label: string;
+  caveat: string;
 }
 
 /** Minimal card identity used to verify Cardmarket products. */

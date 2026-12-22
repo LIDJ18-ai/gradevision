@@ -14,6 +14,7 @@ import {
 import type { PhotoInput } from '@/types';
 import { captureVideoFrame, fileToPhoto } from '@/lib/image';
 import { warmOcr } from '@/lib/ocr';
+import { warmVisualCatalogue } from '@/lib/visualEngine';
 import {
   cameraErrorMessage,
   cameraSupportError,
@@ -244,6 +245,7 @@ export default function ScanPage({
       setMode('camera');
       if (videoRef.current) attachStream(videoRef.current, live);
       warmOcr();
+      warmVisualCatalogue(['en', 'ja']);
       return;
     }
 
@@ -255,6 +257,7 @@ export default function ScanPage({
       setMode('camera');
       if (videoRef.current) attachStream(videoRef.current, stream);
       warmOcr();
+      warmVisualCatalogue(['en', 'ja']);
     } catch (cameraError) {
       if (requestId !== cameraRequestRef.current) return;
       if (cameraError instanceof DOMException && cameraError.name === 'AbortError') return;
@@ -541,8 +544,8 @@ export default function ScanPage({
             <span className="block text-accent-400">Every card. Know what to pay.</span>
           </h1>
           <p className="mt-6 max-w-xl text-base leading-relaxed text-ink-300 sm:text-lg">
-            Photograph one or up to ten Pokémon cards in a single photo. PokeScan finds every card, runs six
-            analysis passes on that same photo, and turns verified Cardmarket prices into your maximum buying price.
+            Photograph one or up to ten Pokémon cards in a single photo. PokeScan identifies each card and turns
+            Cardmarket prices into your buying price.
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -573,7 +576,7 @@ export default function ScanPage({
             </span>
             <span className="inline-flex items-center gap-2">
               <Cpu size={15} className="text-accent-400" />
-              Six passes read on your device
+              Fast camera loop for piles
             </span>
             <span className="inline-flex items-center gap-2">
               <ShieldCheck size={15} className="text-accent-400" />

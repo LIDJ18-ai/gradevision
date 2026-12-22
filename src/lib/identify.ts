@@ -11,6 +11,7 @@ import { LANGUAGE_BY_CODE, languageLabel, tcgdexLanguageFor } from '@/data/langu
 import {
   confidenceFor,
   detectScript,
+  extractNameQueries,
   levenshtein,
   localIdMatches,
   localIdSearchVariants,
@@ -45,6 +46,13 @@ import {
   searchLocalCatalogue,
   type ScoredBrief,
 } from '@/lib/catalogueIndex';
+import {
+  filterCardsBySet,
+  getSetIndex,
+  parseManualCardQuery,
+  type SetIndexEntry,
+} from '@/lib/setIndex';
+import { recogniseSetSymbol, type SymbolCandidate } from '@/lib/setSymbolRecognition';
 
 interface PoolItem {
   language: LanguageCode;
@@ -96,6 +104,15 @@ export function autoSearchLanguages(parse: OcrParse): LanguageCode[] {
   if (parse.script === 'korean') return ['ko'];
   if (parse.script === 'cyrillic') return ['ru'];
   if (parse.script === 'han') return ['zh-tw', 'zh-cn', 'ja'];
+  // English is the default. When Latin-script rules text clearly points to one
+  // other supported language, try that language first and keep English second.
+  const latinCandidates: LanguageCode[] = ['de', 'fr', 'es', 'it', 'pt'];
+  const suggested = parse.suggestedLanguage;
+  if (suggested && latinCandidates.includes(suggested)) {
+    const score = parse.languageScores[suggested] ?? 0;
+    const english = parse.languageScores.en ?? 0;
+    if (score >= 3 && score >= english + 1) return [suggested, 'en'];
+  }
   return ['en'];
 }
 
@@ -464,9 +481,11 @@ export async function identifyCardFromReading(
     visualAlternative?: HTMLCanvasElement | null;
     /** Visual retrieval/comparison already done before OCR. */
     prefilter?: VisualPrefilter | null;
+    /** Higher-resolution upright card canvas used for the tiny symbol crop. */
+    symbolCanvas?: HTMLCanvasElement | null;
   } = {}
 ): Promise<IdentifyResult> {
-  const parse = parseOcr(reading);
+  let parse = parseOcr(reading);
   const warnings: string[] = [];
   const finishHint = options.finishHint ?? null;
   const searchLanguages = options.language ? [options.language] : autoSearchLanguages(parse);
@@ -531,10 +550,47 @@ export async function identifyCardFromReading(
 
   const settled = await Promise.allSettled(searchLanguages.map((language) => searchLanguage(language, parse)));
 
-  const scoreHypotheses = [...parse.cleanedLines, ...parse.nameQueries.slice(0, 2)];
   const fulfilled = settled.filter(
     (result): result is PromiseFulfilledResult<Awaited<ReturnType<typeof searchLanguage>>> => result.status === 'fulfilled'
   );
+
+  // Validate every OCR name query against real catalogue names. A random OCR
+  // fragment must not pull unrelated cards into the candidate pool just because
+  // a few characters overlap. Only queries that reach a strong catalogue name
+  // match (for example "Dlastoise" -> "Blastoise") stay in the parse.
+  if (fulfilled.length > 0 && (parse.nameQueries.length > 0 || parse.cleanedLines.length > 0)) {
+    const briefs = fulfilled.flatMap((result) => [
+      ...result.value.names.slice(0, 60),
+      ...result.value.exact,
+    ]);
+    const bestNameScore = (query: string) => {
+      let best = 0;
+      for (const item of briefs) best = Math.max(best, nameQueryScore(query, item.name));
+      return best;
+    };
+    const validQueries = parse.nameQueries.filter(
+      (query) => bestNameScore(query) >= 0.8 || bestNameScore(extractNameQueries([query])[0] ?? query) >= 0.8
+    );
+    const validLines = parse.cleanedLines.filter((line) => {
+      const queries = extractNameQueries([line]);
+      return queries.some((query) => validQueries.includes(query) || bestNameScore(query) >= 0.8);
+    });
+    if (validQueries.length !== parse.nameQueries.length || validLines.length !== parse.cleanedLines.length) {
+      parse = {
+        ...parse,
+        nameQueries: validQueries,
+        cleanedLines: validLines.length > 0 ? validLines : parse.cleanedLines.filter((line) => validLines.includes(line)),
+      };
+    }
+  }
+  if (parse.nameQueries.length === 0 && parse.cleanedLines.length === 0 && parse.number == null) {
+    warnings.push(
+      'The OCR text did not match any real card name, and no collector number was read. PokeScan will not guess from an unrelated card.'
+    );
+    return { reading, parse, candidates: [], warnings, ocrError: null, finishHint };
+  }
+
+  const scoreHypotheses = [...parse.cleanedLines, ...parse.nameQueries.slice(0, 2)];
 
   // OCR can misread one tiny collector-number digit (for example 2/130 read as
   // 4/130). If the printed name clearly matches a card but no card with the
@@ -629,13 +685,19 @@ export async function identifyCardFromReading(
   };
 
   const candidateMap = new Map<string, IdentifiedCard>();
-  if (selected.length > 0) {
-    for (const candidate of await fetchDetails(selected)) candidateMap.set(candidate.key, candidate);
+  // When the visual prefilter already fetched candidates, only a few text
+  // finalists need details. Fetching the full text pool again is duplicate
+  // network work and delays every scan.
+  const textFinalists = options.prefilter ? selected.slice(0, 4) : selected;
+  if (textFinalists.length > 0) {
+    for (const candidate of await fetchDetails(textFinalists)) candidateMap.set(candidate.key, candidate);
   }
 
   // Number-only lookup: filter by the printed set total before scoring. This
   // resolves full-art and noisy-title cards from the collector number alone.
-  if (numberOnlyItems.length > 0) {
+  // In prefilter mode the visual candidates already include the exact printing;
+  // fetching up to 80 number matches again is unnecessary and slow.
+  if (numberOnlyItems.length > 0 && !options.prefilter) {
     const total = parse.number?.total != null ? Number(parse.number.total) : null;
     const numberOnlyCandidates = await fetchDetails(numberOnlyItems.slice(0, 80));
     for (const candidate of numberOnlyCandidates) {
@@ -660,9 +722,9 @@ export async function identifyCardFromReading(
   }
   const visualRank = new Map<string, number>();
   visualMatches.forEach((match, index) => visualRank.set(`${match.language}:${match.id}`, index));
-  const visualFetch = visualMatches
-    .slice(0, options.prefilter ? 10 : 16)
-    .filter((match) => !candidateMap.has(`${match.language}:${match.id}`));
+  const visualFetch = options.prefilter
+    ? []
+    : visualMatches.slice(0, 16).filter((match) => !candidateMap.has(`${match.language}:${match.id}`));
   if (visualFetch.length > 0) {
     const fetchedVisual = await Promise.allSettled(
       visualFetch.map(async (match) => {
@@ -759,6 +821,43 @@ export async function identifyCardFromReading(
       scoringParse = { ...scoringParse, setCodeCandidates: effective };
     }
   }
+
+  // Expansion-symbol comparison. The printed symbol is cropped from the
+  // era-aware region next to the collector number and compared with the real
+  // symbols of the strongest candidate sets. It is supporting evidence only:
+  // resolveSetSymbolEvidence returns a set only for a clear, unique winner.
+  let symbolEvidence: IdentifyResult['symbolEvidence'] = null;
+  let symbolScores = new Map<string, number>();
+  try {
+    const setIndex = await getSetIndex();
+    const provisional = candidates
+      .map((candidate) => ({ candidate, scored: scoreCandidate(scoringParse, candidate, undefined, preferredLanguage) }))
+      .sort((a, b) => b.scored.score - a.scored.score);
+    const symbolSets = new Map<string, SymbolCandidate>();
+    for (const { candidate } of provisional) {
+      if (!candidate.setId || symbolSets.has(candidate.setId)) continue;
+      const rawSymbol = setIndex.find((set) => set.id === candidate.setId)?.symbol ?? null;
+      if (!rawSymbol) continue;
+      // TCGdex stores the symbol base URL without its file extension.
+      const symbolUrl = rawSymbol.endsWith('.png') ? rawSymbol : `${rawSymbol}.png`;
+      symbolSets.set(candidate.setId, { setId: candidate.setId, symbolUrl });
+      if (symbolSets.size >= 8) break;
+    }
+    if (symbolSets.size >= 2) {
+      const symbolResult = await recogniseSetSymbol(options.symbolCanvas ?? crop, {
+        side: reading.numberSide ?? null,
+        numberBox: reading.numberBox ?? null,
+        sets: [...symbolSets.values()],
+      });
+      symbolScores = symbolResult.scores;
+      symbolEvidence = symbolResult.evidence;
+    }
+  } catch {
+    // A missing symbol reference never blocks card recognition.
+  }
+  // The symbol matcher is a supporting check only. It never adds score and
+  // never changes the ranking; after ranking it is reported as supporting
+  // only when it agrees with the name/number/artwork leader.
 
   // Candidate ranking combines independent evidence. Visual comparison is
   // scored for every visual-index finalist AND the strongest text candidates,
@@ -885,7 +984,7 @@ export async function identifyCardFromReading(
     candidate.layoutScore = comparison?.layoutScore ?? null;
     candidate.visualScore = comparison?.visualScore ?? null;
     candidate.printingScore = comparison?.printingScore ?? null;
-    candidate.setSymbolScore = comparison?.setSymbolScore ?? null;
+    candidate.setSymbolScore = symbolScores.get(candidate.setId) ?? comparison?.setSymbolScore ?? null;
     candidate.matchTotalMatched = scoringParse.number != null && numberTotalMatches(scoringParse, candidate);
     candidate.confidence =
       index === 0
@@ -898,6 +997,34 @@ export async function identifyCardFromReading(
     return candidate;
   });
 
+  // A slash-less compact number ("70111" -> 70/111) must agree with an actual
+  // ranked printing. Otherwise it is damage/noise, not a collector number,
+  // and is dropped instead of forcing the card to Needs Review or a wrong set.
+  if (parse.number?.slashless) {
+    const compactNumber = parse.number;
+    const agrees = ranked.some(
+      (candidate) =>
+        localIdMatches(candidate.localId, compactNumber.localId) &&
+        numberTotalMatches(parse, candidate)
+    );
+    if (!agrees) {
+      warnings.push(
+        `The slash-less collector-number read (${compactNumber.localId}/${compactNumber.total}) did not agree with any candidate printing, so it was not used.`
+      );
+      parse = { ...parse, number: null };
+    }
+  }
+
+  const topSetId = ranked[0]?.setId ?? null;
+  if (symbolEvidence?.strength === 'supporting' && symbolEvidence.setId && symbolEvidence.setId !== topSetId) {
+    symbolEvidence = {
+      setId: null,
+      score: symbolEvidence.score,
+      strength: 'weak',
+      reason: `Set symbol pointed to ${symbolEvidence.setId}, but the name/number/artwork leader is ${topSetId ?? 'another set'}; the symbol was not used.`,
+    };
+  }
+
   return {
     reading,
     parse,
@@ -905,6 +1032,7 @@ export async function identifyCardFromReading(
     warnings,
     ocrError: null,
     finishHint,
+    symbolEvidence,
   };
 }
 
@@ -934,9 +1062,25 @@ export async function searchCatalogueManual(
   number: string,
   language: LanguageCode | null
 ): Promise<IdentifiedCard[]> {
-  const nameQuery = query.trim();
-  const numberQuery = number.trim();
-  if (!nameQuery && !numberQuery) return [];
+  const setIndex: SetIndexEntry[] = await getSetIndex().catch(() => []);
+  // A typed set code such as "CRI 038" resolves to the real catalogue set
+  // (CRI = Chaos Rising = me04, card 038) before the normal name/number search.
+  const parsedQuery = parseManualCardQuery(query, number, setIndex);
+  const nameQuery = parsedQuery.nameQuery;
+  const numberQuery = parsedQuery.number;
+  const totalQuery = parsedQuery.total;
+  let matchedSetIds = parsedQuery.setIds;
+  if (totalQuery && matchedSetIds.length > 0) {
+    // A typed fraction also narrows a set code to sets with that printed total.
+    const totalNumber = Number(totalQuery);
+    const byTotal = matchedSetIds.filter((setId) => {
+      const set = setIndex.find((item) => item.id === setId);
+      const counts = set?.cardCount;
+      return counts != null && (counts.official === totalNumber || counts.total === totalNumber);
+    });
+    if (byTotal.length > 0) matchedSetIds = byTotal;
+  }
+  if (!nameQuery && !numberQuery && matchedSetIds.length === 0) return [];
 
   const script = detectScript(nameQuery);
   let languages: LanguageCode[];
@@ -957,10 +1101,16 @@ export async function searchCatalogueManual(
   const settled = await Promise.allSettled(
     languages.map(async (lang) => {
       const searchLanguage: TcgdexLanguage = tcgdexLanguageFor(lang);
-      const briefs = await searchLocalCatalogue(searchLanguage, nameQuery, numberQuery, {
-        limit: 120,
-        fetchBriefs: (name) => searchCards(searchLanguage, { name, limit: 250 }),
-      });
+      let briefs: ScoredBrief[];
+      if (matchedSetIds.length > 0) {
+        const cards = await getAllCards(searchLanguage);
+        briefs = filterCardsBySet(cards, matchedSetIds, numberQuery, nameQuery, nameQueryScore).slice(0, 120);
+      } else {
+        briefs = await searchLocalCatalogue(searchLanguage, nameQuery, numberQuery, {
+          limit: 120,
+          fetchBriefs: (name) => searchCards(searchLanguage, { name, limit: 250 }),
+        });
+      }
       return { language: lang, searchLanguage, briefs };
     })
   );
@@ -1020,7 +1170,9 @@ export async function searchCatalogueManual(
     rawBottom: '',
     cleanedLines: nameQuery ? [nameQuery] : [],
     nameQueries: nameQuery ? [nameQuery] : [],
-    number: numberQuery ? { localId: numberQuery, total: null, raw: numberQuery } : null,
+    number: numberQuery
+      ? { localId: numberQuery, total: totalQuery || null, raw: totalQuery ? `${numberQuery}/${totalQuery}` : numberQuery }
+      : null,
     script,
     languageScores: {},
     explicitLanguage: language,
@@ -1042,7 +1194,8 @@ export async function searchCatalogueManual(
     candidate.matchReasons = scored.reasons;
     candidate.matchNameScore = scored.nameScore;
     candidate.matchNumberScore = numberMatch ? 1 : 0.5;
-    candidate.matchTotalMatched = false;
+    candidate.matchTotalMatched =
+      Boolean(totalQuery) && candidate.setTotal != null && candidate.setTotal === Number(totalQuery);
     candidate.confidence = nameQuery
       ? exactName && (!numberQuery || numberMatch)
         ? 'high'
@@ -1055,15 +1208,23 @@ export async function searchCatalogueManual(
     candidates.push({ candidate, nameScore, exactName });
   }
 
-  candidates.sort((a, b) => {
+  // When the user typed a fraction such as 2/130, keep only printings with
+  // that printed set total if any exist. This separates Base Set 2 (130) from
+  // Base Set (102) and other same-name, same-number printings.
+  const totalMatched = totalQuery ? candidates.filter((item) => item.candidate.matchTotalMatched) : [];
+  const finalCandidates = totalMatched.length > 0 ? totalMatched : candidates;
+  finalCandidates.sort((a, b) => {
     if (b.nameScore !== a.nameScore) return b.nameScore - a.nameScore;
+    if (a.candidate.matchTotalMatched !== b.candidate.matchTotalMatched) {
+      return a.candidate.matchTotalMatched ? -1 : 1;
+    }
     const aNum = /^\d+$/.test(a.candidate.localId) ? Number(a.candidate.localId) : 99999;
     const bNum = /^\d+$/.test(b.candidate.localId) ? Number(b.candidate.localId) : 99999;
     if (aNum !== bNum) return aNum - bNum;
     return a.candidate.setName.localeCompare(b.candidate.setName);
   });
 
-  return candidates.map((item) => item.candidate).slice(0, MANUAL_RESULT_LIMIT);
+  return finalCandidates.map((item) => item.candidate).slice(0, MANUAL_RESULT_LIMIT);
 }
 
 export function languageForPricing(language: LanguageCode): string {
