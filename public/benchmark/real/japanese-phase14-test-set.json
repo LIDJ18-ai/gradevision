@@ -1,0 +1,75 @@
+{
+  "schema": "pokescan-phase14-japanese-physical-test-set-v1",
+  "createdAt": "2026-12-22",
+  "note": "Dedicated Japanese physical-card benchmark built only from existing physical photographs in public/benchmark/real/stress. Ground truth is recorded only where it is visible in the photograph. The collector number and the full title tail are hidden by other cards, so the exact printing is NOT confirmed and is never counted as a verified match. No synthetic image, catalogue composite or new ground truth was invented.",
+  "imagesDirectory": "public/benchmark/real/stress",
+  "summary": {
+    "photos": 2,
+    "physicalJapaneseFaces": 2,
+    "confirmedNames": 2,
+    "confirmedExactPrintings": 0,
+    "unconfirmedExactPrintings": 2
+  },
+  "cases": [
+    {
+      "id": "ja-9661252-inner",
+      "photo": "px-9661252.jpg",
+      "language": "ja",
+      "visibleJapaneseFaces": 1,
+      "groundTruth": {
+        "language": "ja",
+        "confirmedName": "わるいリザードン",
+        "visibleTitleFragment": "わるいリザー",
+        "setName": "ロケット団",
+        "collectorNumber": null,
+        "exactKey": null,
+        "exactPrintingConfirmed": false,
+        "groundTruthStatus": "name_confirmed_printing_unconfirmed"
+      },
+      "evidence": "The visible title text in the physical photo starts with わるいリザー. The card is partly covered by the English GX card and its collector number is hidden.",
+      "scoring": {
+        "countNameMatch": true,
+        "countExactPrinting": false,
+        "mustNotSilentlyMatchEnglish": true,
+        "mustRemainReviewOrUnidentified": true
+      },
+      "phase14Observed": {
+        "detected": true,
+        "topCandidates": ["ja:PMCG4-015", "ja:PMCG4-017"],
+        "verified": false,
+        "status": "needs-review",
+        "note": "Partial title supports two Rocket Gang Dark Charizard printings equally; no number is read, so the card stays in Needs Review."
+      }
+    },
+    {
+      "id": "ja-9661256-visible",
+      "photo": "px-9661256.jpg",
+      "language": "ja",
+      "visibleJapaneseFaces": 1,
+      "groundTruth": {
+        "language": "ja",
+        "confirmedName": "わるいリザードン",
+        "visibleTitleFragment": "わるいリザードン",
+        "setName": "ロケット団",
+        "collectorNumber": null,
+        "exactKey": null,
+        "exactPrintingConfirmed": false,
+        "groundTruthStatus": "name_confirmed_printing_unconfirmed"
+      },
+      "evidence": "The physical photo shows a Japanese Dark Charizard card between English cards. The collector number is not visible enough to confirm the exact printing.",
+      "scoring": {
+        "countNameMatch": false,
+        "countExactPrinting": false,
+        "mustNotSilentlyMatchEnglish": true,
+        "mustRemainReviewOrUnidentified": true
+      },
+      "phase14Observed": {
+        "detected": true,
+        "topCandidates": [],
+        "verified": false,
+        "status": "unidentified",
+        "note": "The overexposed left card is detected as a partial face, but Japanese OCR reads no usable title or number. This is an honest unidentified result, not a match."
+      }
+    }
+  ]
+}

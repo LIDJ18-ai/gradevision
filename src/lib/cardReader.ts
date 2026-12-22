@@ -216,6 +216,7 @@ function drawCrop(
 }
 
 function padCanvas(crop: HTMLCanvasElement, outH: number, padPercent: number): HTMLCanvasElement {
+  if (padPercent <= 0) return crop;
   const pad = Math.max(10, Math.round(outH * padPercent));
   const padded = makeCanvas(crop.width + pad * 2, crop.height + pad * 2);
   const ctx = get2d(padded);
@@ -249,6 +250,12 @@ function isPlausibleNameLine(rawLine: string): boolean {
     // marks). A Tesseract line such as "ーーン" is noise, not a title.
     const core = cleaned.replace(/[ー\s]/gu, '');
     if (core.length < 2 || new Set(core).size < 2) return false;
+    // Mixed-script OCR noise often produces long runs of vowel marks and small
+    // kana (for example "ーマーケッッヽートニーニーーー..."). Real titles have
+    // at most one or two of these marks in a short name.
+    const marks = (cleaned.match(/[ーッャュョァィゥェォヮ]/gu) ?? []).length;
+    if (cleaned.length >= 4 && marks / cleaned.length > 0.32) return false;
+    if (/([\u3040-\u30ff\u3400-\u9fff])\1{2,}/u.test(cleaned)) return false;
     return longest >= 2 && words.length <= 3;
   }
   const nonSpace = cleaned.replace(/\s+/g, '').length;
@@ -284,7 +291,7 @@ function nameLineScore(rawLine: string, confidence: number): number {
   return score;
 }
 
-const TITLE_VARIANTS: Array<{ label: string; region: Box; mode: CropMode; psm: 'block' | 'line' }> = [
+const TITLE_VARIANTS: Array<{ label: string; region: Box; mode: CropMode; psm: 'block' | 'line'; pad?: number }> = [
   { label: 'title-gray', region: { x0: 0.025, y0: 0.02, x1: 0.975, y1: 0.125 }, mode: 'gray', psm: 'block' },
   { label: 'title-invert', region: { x0: 0.025, y0: 0.02, x1: 0.975, y1: 0.125 }, mode: 'invert', psm: 'block' },
   // Vintage cards have a small "Stage / Evolves from" line above the big
@@ -315,6 +322,13 @@ function titleCandidatesFromRaw(rawLine: string): string[] {
   if (/[\u3040-\u30ff\u3400-\u9fff]/u.test(japaneseRaw)) {
     const cleanedJapanese = cleanTitleLine(japaneseRaw);
     if (cleanedJapanese && isPlausibleNameLine(cleanedJapanese)) out.push(cleanedJapanese);
+    // A Tesseract line can put a small stamp/noise glyph in front of the
+    // kana title ("g浩わるいリザー"). Try the kana run as a second candidate;
+    // catalogue validation rejects it when no real card name fits.
+    const kanaRun = cleanedJapanese.match(/[\u3040-\u30ffー]{3,}.*$/u)?.[0]?.trim();
+    if (kanaRun && kanaRun !== cleanedJapanese && isPlausibleNameLine(kanaRun) && !out.includes(kanaRun)) {
+      out.push(kanaRun);
+    }
   }
   const ascii = rawLine.replace(/[^\x20-\x7E]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (/[A-Za-z]{3,}/.test(ascii)) {
@@ -354,9 +368,19 @@ export async function readCardName(
   card: HTMLCanvasElement,
   profile: OcrProfile = 'latin'
 ): Promise<NameReading> {
+  const variants: typeof TITLE_VARIANTS =
+    profile === 'japanese'
+      ? [
+          ...TITLE_VARIANTS,
+          // Japanese titles sit under the stage stamp; a tighter band avoids
+          // reading stamp noise from the far left and neighbour text at the edge.
+          { label: 'title-jp-tight-gray', region: { x0: 0.18, y0: 0.08, x1: 0.98, y1: 0.22 }, mode: 'gray', psm: 'block', pad: 0 },
+          { label: 'title-jp-tight-invert', region: { x0: 0.18, y0: 0.08, x1: 0.98, y1: 0.22 }, mode: 'invert', psm: 'block', pad: 0 },
+        ]
+      : TITLE_VARIANTS;
   const results = await Promise.all(
-    TITLE_VARIANTS.map(async (variant) => {
-      const canvas = drawCrop(card, variant.region, variant.psm === 'line' ? 1500 : 1400, variant.mode);
+    variants.map(async (variant) => {
+      const canvas = drawCrop(card, variant.region, variant.psm === 'line' ? 1500 : 1400, variant.mode, variant.pad);
       let ocr: DetailedOcrResult;
       try {
         ocr = await recognizeDetailed(canvas, {
@@ -936,10 +960,20 @@ function bottomBandInfo(polygon: Array<{ x: number; y: number }>, width: number,
  */
 export async function readCardNumber(
   card: HTMLCanvasElement,
-  options: { paddleCanvas?: HTMLCanvasElement; tightCanvas?: HTMLCanvasElement } = {}
+  options: {
+    paddleCanvas?: HTMLCanvasElement;
+    tightCanvas?: HTMLCanvasElement;
+    allowBareNumber?: boolean;
+  } = {}
 ): Promise<NumberReading> {
   const debug: NumberVariantDebug[] = [];
   const readings: NumberRead[] = [];
+  let timingLast = performance.now();
+  const markTiming = (label: string) => {
+    const now = performance.now();
+    debug.push({ label: `timing-${label}`, text: `${Math.round(now - timingLast)} ms`, confidence: 0, parsed: null });
+    timingLast = now;
+  };
   const contextParts: string[] = [];
   const contextSeen = new Set<string>();
   const addContext = (text: string) => {
@@ -1029,7 +1063,8 @@ export async function readCardNumber(
       decision.accepted &&
       decision.number &&
       decision.number.total == null &&
-      /^\d+$/.test(decision.number.localId)
+      /^\d+$/.test(decision.number.localId) &&
+      !options.allowBareNumber
     ) {
       decision = {
         ...decision,
@@ -1282,6 +1317,8 @@ export async function readCardNumber(
     });
   }
 
+  markTiming('paddle-stages');
+
   // Stage 1: coarse bottom-information localization.
   const coarse = await Promise.all(
     BOTTOM_REGIONS.map(async (item) => {
@@ -1353,6 +1390,7 @@ export async function readCardNumber(
   // A single high-confidence complete fraction is useful on clear cards; a
   // low-confidence single read stays uncertain. Two agreeing crops are stronger.
   if (!decision.accepted) decision = acceptStrongGroup(decision) ?? decision;
+  markTiming('coarse-stage');
 
   // Stage 2: predefined layout-band candidates only when stage 1 did not settle.
   if (!decision.accepted) {
@@ -1377,6 +1415,7 @@ export async function readCardNumber(
     decision = decideCollectorNumber(readings);
     if (!decision.accepted) decision = acceptStrongGroup(decision) ?? decision;
   }
+  markTiming('layout-band-stage');
 
   // Last compact-corner pass: a tight vintage bottom-right crop read in raw
   // colour and inverted, so a very small number keeps its original strokes.
@@ -1404,6 +1443,7 @@ export async function readCardNumber(
     if (!decision.accepted) decision = acceptStrongGroup(decision) ?? decision;
   }
 
+  markTiming('compact-corner-stage');
   return finalize(decision);
 }
 
@@ -1415,15 +1455,22 @@ export async function readCardText(
     numberCanvas?: HTMLCanvasElement;
     tightCanvas?: HTMLCanvasElement;
     profile?: OcrProfile;
+    /** Reuse a collector-number reading already computed for the same card crop. */
+    numberReading?: NumberReading;
   } = {}
 ): Promise<CardTextReading> {
   const profile = options.profile ?? 'latin';
+  const numberStart = performance.now();
   // The title reader (Tesseract.js) and the collector-number reader (PaddleOCR
   // or Tesseract fallback) are independent, so they run at the same time.
-  const numberPromise = readCardNumber(card, {
-    paddleCanvas: options.numberCanvas,
-    tightCanvas: options.tightCanvas,
-  });
+  const numberPromise = options.numberReading
+    ? Promise.resolve({ value: options.numberReading, ms: 0 })
+    : readCardNumber(card, {
+        paddleCanvas: options.numberCanvas,
+        tightCanvas: options.tightCanvas,
+        allowBareNumber: profile === 'japanese',
+      }).then((value) => ({ value, ms: performance.now() - numberStart }));
+  const nameStart = performance.now();
   let name = await readCardName(card, profile);
   const log: string[] = [];
   // A detected box can cut off the top of a tilted card or case. If no valid
@@ -1438,7 +1485,14 @@ export async function readCardText(
       log.push(...expanded.debug.map((item) => `name expanded-${item.label}: "${item.text}" [${item.confidence}%]`));
     }
   }
-  const number = await numberPromise;
+  const nameMs = performance.now() - nameStart;
+  const numberResult = await numberPromise;
+  const number = numberResult.value;
+  log.push(
+    options.numberReading
+      ? `Stage timing: title ${Math.round(nameMs)} ms, number reused from the first reading pass.`
+      : `Stage timing: title ${Math.round(nameMs)} ms, number ${Math.round(numberResult.ms)} ms (run in parallel).`
+  );
   log.push(...name.debug.map((item) => `name ${item.label}: "${item.text}" [${item.confidence}%]`));
   log.push(...number.debug.filter((item) => item.text).map((item) => `number ${item.label}: "${item.text}" [${item.confidence}%]`));
 

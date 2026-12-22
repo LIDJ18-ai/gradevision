@@ -77,6 +77,16 @@ export function nameQueryScore(query: string, candidateName: string): number {
   const wholeTokens = qTokens.length > 0 && qTokens.every((qToken) => nTokens.some((nToken) => nToken === qToken));
   if (wholeTokens) return 0.92;
   if (q.length >= 3 && n.startsWith(q)) return q.length >= 4 ? 0.86 : 0.8;
+  // Japanese kana titles are often cut off by a card in front or misread in
+  // the last one or two characters. A shared leading run of at least four
+  // characters is still real prefix evidence, but never a full-name match.
+  if (/[\u3040-\u30ff\u3400-\u9fff]/u.test(q) && /[\u3040-\u30ff\u3400-\u9fff]/u.test(n)) {
+    const qChars = [...q];
+    const nChars = [...n];
+    let common = 0;
+    while (common < qChars.length && common < nChars.length && qChars[common] === nChars[common]) common += 1;
+    if (common >= 4) return 0.86;
+  }
   if (qTokens.length === 1 && q.length >= 4) {
     // A partial word, for example "zard" -> "Charizard".
     if (nTokens.some((token) => token.length >= 4 && token.includes(q))) return 0.82;

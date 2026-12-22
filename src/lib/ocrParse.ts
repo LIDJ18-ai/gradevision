@@ -31,7 +31,11 @@ const EXPLICIT_LANGUAGE_CODES: Record<string, LanguageCode> = {
 export function foldText(value: string): string {
   return value
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    // Strip diacritics only from Latin letters. Japanese voiced kana use the
+    // same combining-mark mechanism after NFD (ザ -> サ + dakuten); removing
+    // those marks would turn リザード into リサート and create false matches.
+    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
+    .normalize('NFC')
     .toLowerCase()
     .replace(/[’‘`´]/g, "'")
     .replace(/\s+/g, ' ')
@@ -225,8 +229,13 @@ export function extractNameQueries(cleanedLines: string[]): string[] {
   const lines = cleanedLines.slice(0, 8);
   const singleWordLines = lines.filter((line) => line.split(/\s+/).filter(Boolean).length === 1);
   const multiWordLines = lines.filter((line) => line.split(/\s+/).filter(Boolean).length > 1);
-  for (const line of [...singleWordLines, ...multiWordLines]) {
-    const japaneseLine = /[\u3040-\u30ff\u3400-\u9fff]/u.test(line);
+  const orderedLines = [...singleWordLines, ...multiWordLines];
+
+  // First pass: the core query for every line. Do this before any character
+  // fragments so a noisy first OCR line cannot use all ten query slots and
+  // hide the real title on a later line (observed on a Japanese card where
+  // line 1 was stamp noise and lines 2-3 contained the real partial title).
+  for (const line of orderedLines) {
     const rawWords = line.split(/\s+/).filter(Boolean);
     // Start at the longest word. This drops leading OCR noise such as the
     // "ie" in "ie Charizard ex", while keeping the form suffix for a specific
@@ -257,14 +266,25 @@ export function extractNameQueries(cleanedLines: string[]): string[] {
     const baseWords = base.split(/\s+/).filter(Boolean);
     if (baseWords.length > 1) add(baseWords.slice(0, 2).join(' '));
 
-    if (japaneseLine) {
-      for (const fragment of japaneseTitleFragments(line)) {
-        if (queries.length >= 10) break;
-        add(fragment);
-      }
+    // Japanese title with a small leading stamp/noise glyph: also add the
+    // kana run on its own. Partial titles such as "わるいリザー" are then
+    // matched against the Japanese catalogue as prefixes, never guessed.
+    if (/[\u3040-\u30ff\u3400-\u9fff]/u.test(line)) {
+      const kanaRun = line.match(/[\u3040-\u30ffー]{3,}.*$/u)?.[0]?.trim();
+      if (kanaRun && kanaRun !== line) add(kanaRun);
     }
-
     if (queries.length >= 10) break;
+  }
+
+  // Second pass: only if there is still room, add growing Japanese fragments
+  // for a partly misread title.
+  for (const line of orderedLines) {
+    if (queries.length >= 10) break;
+    if (!/[\u3040-\u30ff\u3400-\u9fff]/u.test(line)) continue;
+    for (const fragment of japaneseTitleFragments(line)) {
+      if (queries.length >= 10) break;
+      add(fragment);
+    }
   }
   return queries.slice(0, 10);
 }
@@ -745,6 +765,19 @@ function pairNameSimilarity(hypothesis: string, candidateName: string): number {
   // "Charizard" vs "Charizard ex"). Require a real prefix of reasonable length
   // and overlap so a random 4-letter fragment cannot get a near-perfect score.
   if (shorter >= 5 && shorter / longer >= 0.62 && (b.startsWith(a) || a.startsWith(b))) return 0.92;
+
+  // Japanese kana titles cut off by another card, or with a misread tail, share
+  // a real leading run with the catalogue name. Give that partial evidence the
+  // same score to every name with the shared prefix so a subtype (リザード vs
+  // わるいリザードン) cannot win by shorter length alone; the collector number
+  // or artwork must separate those candidates.
+  if (/[\u3040-\u30ff\u3400-\u9fff]/u.test(a) && /[\u3040-\u30ff\u3400-\u9fff]/u.test(b)) {
+    const ac = [...a];
+    const bc = [...b];
+    let common = 0;
+    while (common < ac.length && common < bc.length && ac[common] === bc[common]) common += 1;
+    if (common >= 4) return 0.8;
+  }
   // A shorter title fragment is allowed only when it equals a whole word of
   // the candidate (for example "Erika" for "Erika's Invitation").
   if (hypTokens.length === 1 && hypTokens[0].length >= 4 && candTokens.includes(hypTokens[0])) return 0.9;

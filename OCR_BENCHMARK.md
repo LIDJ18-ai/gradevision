@@ -1214,3 +1214,136 @@ All mobile rows were forced with `?ocrProfile=mobile` on the same desktop VM Chr
 - Mobile compact profile still has a quality gap: 1254 front became uncertain (desktop verified), and 1252/1256 Japanese readings differ from desktop. The 881 and binder fixes were verified on desktop Chromium with forced mobile profile, not on an iPhone.
 - No physical iPhone/Android test was performed; see `MOBILE_TEST_PROCEDURE.md` for the exact tests that remain.
 - Multi-card OCR time is 17–43 s for 2–4 cards on the VM (serialized by design to avoid memory spikes); real-device timing and heat remain untested.
+
+---
+
+## Phase 14 — Japanese identification, multi-card speed and false-detection reduction
+
+All Phase 12 images and ground truth in `public/benchmark/real/phase12-test-set.json` were kept unchanged. Phase 13 geometry fixes (polygon-overlap dedupe, merged-envelope rejection and the multi-card trust gate) were preserved. A dedicated Japanese physical-card benchmark was added at `public/benchmark/real/japanese-phase14-test-set.json` using only the two existing physical photos. It records the confirmed language/name (`わるいリザードン`) and keeps the exact printing unconfirmed because the collector number and part of the title are hidden; no ground truth was invented.
+
+### Root causes found
+
+1. **Japanese OCR and matching**
+   - `foldText` applied Unicode NFD and then stripped all combining marks. Japanese voiced kana use the same combining marks (`ザ` → `サ` + dakuten), so `リザード` became `リサート`. Garbage OCR query `リサート` then matched `リザード` with score 1.00 and pushed the correct `わるいリザ…` query out of the candidate list. This also made `わるいリザサー` unable to match `わるいリザードン` as a partial prefix.
+   - The first OCR line (`らるいリサートシら森林モッスす`) filled all query slots in `extractNameQueries`, so the real partial title `わるいリザー` never became a search query. Queries are now built in two passes: core title queries from every line first, then Japanese kana-run fragments.
+   - Japanese title crops included the stage stamp and neighbouring card edge, producing stamp noise. Two tight Japanese-only title bands (`x 0.18–0.98, y 0.08–0.22`, gray and inverted, no padding) were added; only the Japanese profile runs them.
+   - On `px-9661252` the real Japanese inner card quad (QC_5, score 0.81, partial, side support 0.97/0.73/0.49/0.98) overlapped the larger wrong V-shaped quad by 0.91 and was removed by dedupe. It is now kept as a separate partial rotated quad while inner artwork frames of one card are still dropped. The merged-envelope gate skips larger quads, so the correct inner quad is not treated as the envelope of the wrong larger quad.
+   - Japanese second pass reused the expensive collector-number reading from the first pass (unless the first pass rejected a bare number, which Japanese title/number format may accept). This avoids running the same Paddle/Tesseract number stages twice for the same card crop.
+2. **Multi-card OCR time**
+   - Profiling showed per-card ocr time dominated by the collector-number pipeline: on the wrong/partial 1252 crop, Paddle stages took 5.87 s, coarse Tesseract 1.01 s, layout bands 0.67 s and compact corner 0.66 s, with title reading in parallel. Unreadable inner cards run all fallback stages.
+   - The Japanese profile switch re-ran the same number stages on every card that contained any Japanese glyph or failed Latin reading. Reusing that reading removed about 10 s per such card in `px-9661252`: the same photo went from 45.9 s to about 36 s on the same VM. Desktop concurrency and per-card cache keys/isolation were not changed.
+3. **False face detections**
+   - Both Phase 13 false positives were low-score edge quads with one almost unsupported side: hand/wrist on `px-9343494` (score 0.78, support 1.00/0.87/0.23/0.81) and table fragment on `px-9661254` (score 0.80, support 0.62/0.77/0.69/0.20).
+   - A geometry/border gate rejects only edge quads with score < 0.81 and minimum side support < 0.26. Real partial cards with a weak side have either score ≥ 0.81 or minimum support ≥ 0.35 (measured 0.79/0.37, 0.81/0.49, 0.83/0.08, 0.84/0.08) and remain.
+4. **Mobile compact profile**
+   - On `px-9661254` the tiny Paddle model read the confirmed Base Set 2 Charizard number as slash-less `41130`; the parser already produced `41/130` with alternative `4`, and the candidate `4/130` verified when the clean Latin title `charizard` was kept.
+   - The multi-scan profile chooser replaced that clean Latin reading with the Japanese second pass because the Latin text contained one stray kana (`心`) and the reused number was accepted. A clean Latin title line (Latin letters, confidence ≥ 55) now keeps the Latin reading while Japanese OCR still runs independently. No threshold was lowered; the compact model and memory-safe one-worker setup are unchanged.
+
+### Changes by file
+
+- `src/lib/cardDetect.ts`: keep `sideSupport` on detected quads; skip larger quads in `isMergedEnvelope`; allow a partial rotated quad next to a full quad without keeping inner frames; add `isWeakBorderQuad` gate; remove verbose temporary debug lines.
+- `src/lib/cardReader.ts`: tighter Japanese title bands and optional zero-padding; `foldText` fix is in `ocrParse.ts`; allow Japanese bare numbers; stage timing logs in Diagnostics; `numberReading` reuse option.
+- `src/lib/ocrParse.ts`: Latin-only diacritic stripping in `foldText`; Japanese partial prefix evidence in `nameQueryScore`/`nameSimilarity`; two-pass Japanese query extraction.
+- `src/lib/catalogueIndex.ts`: Japanese shared-prefix partial score (0.86) without letting a subtype win by length.
+- `src/lib/multiScan.ts`: reuse collector-number reading in the Japanese second pass; keep clean Latin title line over mixed Japanese garbage.
+- `src/tests/phase14.test.ts`: 10 regression tests (false-detection gate on measured quads, partial/strong real-card preservation, envelope smaller-quad behaviour, kana folding, Japanese prefix scoring, query extraction, Japanese tie/wrong-number/no-number safety).
+- `public/benchmark/real/japanese-phase14-test-set.json`: dedicated Japanese physical-card benchmark (2 photos, confirmed name only, exact printing unconfirmed).
+- `OCR_BENCHMARK.md`: this Phase 14 section.
+
+### 1. Japanese benchmark results (2 physical faces, same photos)
+
+| Photo | Japanese face | Detection | OCR / catalogue evidence | Final outcome |
+| --- | --- | --- | --- | --- |
+| px-9661252.jpg | inner Dark Charizard | **1/1 correct partial inner quad** (QC_5) | Partial title `わるいリザサー`/`わるいリザザー`; top candidates `ja:PMCG4-015 わるいリザード` and `ja:PMCG4-017 わるいリザードン` tied at name 80%, match 64%; no collector number read | `needs-review`, auto top `ja:PMCG4-015`, **not verified**, no English substituted |
+| px-9661256.jpg | overexposed left card | detected partial face | OCR `cv esse`, no usable Japanese title or number | `unidentified`, **not verified** |
+
+- Japanese exact verified **0/2**; Japanese auto-added **0/2**; Japanese wrong-English auto-added **0**; Japanese correct-family candidate surfaced in review for **1/2** (`1252`).
+- Exact printing remains unconfirmed for both Japanese faces because the collector number/title tail is hidden. The partial title is real evidence but does not separate `PMCG4-015` from `PMCG4-017`; the tie is intentionally left for manual review.
+- No Japanese success or exact-printing accuracy percentage is claimed.
+
+### 2. Multi-card detection results (same 12 photos, desktop)
+
+| Metric | Phase 13 | Phase 14 |
+| --- | --- | --- |
+| Single visible faces detected | 6/6 | **6/6** |
+| Multi visible faces detected | 15/16 (93.8%) | **15/16 (93.8%)** |
+| All visible faces detected | 21/22 (95.5%) | **21/22 (95.5%)** |
+| Missed multi faces | 1 (`1256` middle) | **1** (`1256` middle) |
+| False face detections | 2 | **0** |
+| Duplicate crops | 0 | **0** |
+| Card-back photo handled as back | 1/1 | **1/1** |
+| Multi true-face status (verified / uncertain / NR / unid) | 2 / 1 / 4 / 8 | **2 / 1 / 4 / 8** |
+| Multi confirmed top-1 / verified correctness | 3/3 / 2/2 | **3/3 / 2/3** (1252 front remains Needs Review) |
+
+Per-photo desktop result (full profile):
+
+| Photo | Visible faces | Detected (true) | False / dup | Final results | Time |
+| --- | --- | --- | --- | --- | --- |
+| px-37743085.png | 0 (back pile) | 0 | 0 / 0 | `card-back`, no guess | 0.59 s |
+| px-8811594.jpg | 2 | 2/2 | 0 / 0 | left `unidentified` (glare); right **verified** `en:sma-SV49` `SV49/SV94` | 14.77 s |
+| px-9343494.jpg | 2 | 2/2 | 0 / 0 | left `uncertain` top SV49 (ground truth unconfirmed, not counted); right `unidentified`; hand false crop **removed** | 19.99 s |
+| px-9661252.jpg | 4 | 4/4 | 0 / 0 | V `unidentified`; Japanese `needs-review` (ja PMCG4-015/017 tie, not verified); GX `unidentified`; front `needs-review` top `en:base4-4` | 36.41 s |
+| px-9661254.jpg | 4 | 4/4 | 0 / 0 | front **verified** `en:base4-4` `4/130`; GX `needs-review` wrong top (not added); two rear `unidentified`; table false crop **removed** | 29.65 s |
+| px-9661256.jpg | 4 | 3/4 | 0 / 0 | left `unidentified`; middle missed; front/GX `needs-review` wrong top (not added); other `unidentified` | 34.24 s |
+
+- Confirmed exact ground-truth faces detected: 881 right **verified**, 1254 front **verified**, 1252 front **Needs Review top-1 correct** → top-1 **3/3**, verified **2/3**. No incorrect printing was auto-added or verified.
+
+### 3. False detections and missed cards
+
+- False face detections: **2 → 0** (hand/wrist removed on 934; table fragment removed on 1254). Both were `unidentified`/not added in Phase 13; neither was counted as correct.
+- Missed cards: **1 → 1** (middle card on 1256). No new missed card was introduced by the false-detection gate; all 15 previously detected true faces remain detected, and the 1252 Japanese face now uses its correct inner quad instead of the wrong neighbour-including quad.
+- No hidden card area was invented; partial cards still appear as partial detections for review.
+
+### 4. Desktop vs mobile profile (same photos, desktop Chromium with forced mobile UA/profile — NOT a real iPhone)
+
+| Metric | Desktop full | Mobile compact (tiny) |
+| --- | --- | --- |
+| Single verified / uncertain / NR / unid | 5 / 1 / 0 / 0 | **5 / 1 / 0 / 0** |
+| Single top-1 / name / number | 6/6 / 6/6 / 5/6 | **6/6 / 6/6 / 5/6** |
+| Single times | cold 8.68 s; warm avg 4.52 s, median 4.64 s | cold 9.16 s; warm avg 6.04 s, median 5.05 s |
+| Multi detection | 15/16, 0 false, 0 dup | **15/16, 0 false, 0 dup** |
+| Multi true-face status (verified / uncertain / NR / unid) | 2 / 1 / 4 / 8 | **2 / 1 / 4 / 8** |
+| Multi confirmed top-1 / verified correctness | 3/3 / 2/3 | **3/3 / 2/3** |
+| Multi face-photo times | 14.77–36.41 s, avg 27.01 s, median 29.65 s | 17.37–32.53 s, avg 26.34 s, median 25.90 s |
+
+- Phase 13 gap on `1254` front is closed in the compact-profile test: tiny Paddle read `41130`, parser kept alternative `4`, clean `charizard` title kept, and `en:base4-4` (`4/130`) verifies on both profiles. No threshold was lowered; compact model, one-worker mobile OCR and memory-safe init are unchanged.
+- Mobile compact still shows mixed/noisy title text on several overlapping inner cards (`awry`, `chariza`, `basie char`) and stays unidentified/Needs Review; these failures are visible in Diagnostics.
+- Multi-photo mobile timings above were measured in short browser page batches on the VM; the first photo in each fresh page includes engine initialization. Real iPhone time, heat and memory were not measured.
+
+### 5. OCR timing before and after (same VM, same photos)
+
+| Measurement | Phase 13 | Phase 14 | Change |
+| --- | --- | --- | --- |
+| Desktop multi face-photo average | 33.15 s | **27.01 s** | **−18.5%** |
+| Desktop multi face-photo range | 17.71–43.12 s | **14.77–36.41 s** | faster |
+| Desktop `px-9661252` | 38.57 s | **36.41 s** | −2.16 s (also adds correct Japanese quad) |
+| Desktop single cold first scan | 8.17 s | **8.68 s** | not improved |
+| Desktop single warm average | 4.53 s | **4.52 s** | unchanged |
+| Mobile compact single warm average | 5.61 s | 6.04 s | slower on VM batch |
+| Mobile compact multi face average | not recorded as average (range 10.70–22.73 s) | 26.34 s | slower on VM batch |
+
+- Cold means first scan after a fresh page load (models downloaded/initialized); warm means later scans in the same page/worker pool. No speed target is claimed for the mobile profile; the desktop multi-card improvement is measured and comes mainly from not repeating the collector-number stages in the Japanese second pass. Per-card cache keys, OCR isolation, cancellation and stale-result guards are unchanged.
+
+### 6. Test and build results
+
+- `npx tsc --noEmit -p tsconfig.app.json`: passed.
+- `npm run lint`: passed.
+- `npm test -- --run`: passed (265 tests, 27 files; includes 10 new Phase 14 tests and all 255 Phase 13/baseline tests).
+- `npm run build`: passed.
+- Existing regression coverage for Single, Multi, Japanese, English, backs, overlapping/fanned geometry, duplicate protection, continuous camera, Needs Review, Manual Crop, History, Buying List and Cardmarket pricing was kept; no existing test was removed or weakened.
+
+### 7. Remaining limitations
+
+- Japanese exact printing is still **not identified or verified** for either physical Japanese card. `px-9661252` surfaces the correct Japanese family in Needs Review but the hidden number cannot separate `PMCG4-015` from `PMCG4-017`; `px-9661256` remains unreadable. No confirmed Japanese collector number exists in the current physical test set.
+- One visible face is still missed (`px-9661256` middle card). The false-detection gate is tuned on measured edge scores/side support; a hand or table object with four strong borders and score ≥ 0.81 could still pass.
+- Mobile compact title OCR remains weak on overlapped/glare cards; several inner cards stay unidentified. Only `1254` front was recovered in this dataset.
+- Mobile timings on the VM did not improve; real-device performance, memory and heat remain unknown.
+- No real iPhone validation was done; all mobile results come from desktop Chromium with a forced mobile user agent/profile.
+
+### 8. Tests that still require a physical iPhone
+
+- Rear-camera continuous scanning, focus/exposure and frame-rate behaviour on real iPhone hardware.
+- Memory use, thermal throttling and multi-card scan time with the compact `PP-OCRv6 tiny` model on a real low-memory phone.
+- iOS Safari IndexedDB Tesseract language cache, first-load time and model re-use after reload.
+- Japanese OCR with the iPhone camera on a physical card whose collector number is visible, to confirm exact Japanese printing (not testable from this photo set).
+- Camera permission flows, safe-area/layout, rotation/background interruptions, Diagnostics log visibility and share/save behaviour on iOS.

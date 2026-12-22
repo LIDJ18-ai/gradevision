@@ -434,16 +434,36 @@ async function analyzeDetectedCard(
     // Japanese script is never matched through the Latin reading path.
     if (shouldRunJapaneseReader(textReading)) {
       emit(0.3, 'ocr', `Card ${cardIndex + 1}: trying the Japanese reader…`);
-      const japanese = await readCardText(cropCanvas, { nameCanvas: expandedWarp, numberCanvas, tightCanvas: numberTightCanvas, profile: 'japanese' });
+      // A clean Latin title line (for example "charizard") is stronger evidence
+      // than a mixed Japanese pass that also contains stray kana. Keep the
+      // clean Latin reading even though the Japanese reader ran independently.
+      const cleanLatinTitle =
+        textReading.name.accepted &&
+        textReading.name.confidence >= 55 &&
+        textReading.name.lines.some((line) => /^[A-Za-z][A-Za-z0-9 .'\-:]{2,}$/.test(line.trim()));
+      // The collector-number stages are the expensive part and use the same
+      // crop and engine in both passes. Reuse that work unless the first pass
+      // rejected a bare number, which Japanese title/number format may accept.
+      const numberRejectedBare = /bare number/i.test(textReading.number.reason);
+      const japanese = await readCardText(cropCanvas, {
+        nameCanvas: expandedWarp,
+        numberCanvas,
+        tightCanvas: numberTightCanvas,
+        profile: 'japanese',
+        numberReading: numberRejectedBare ? undefined : textReading.number,
+      });
       if (latinHasJapanese) {
         profile = 'japanese';
         if (
+          !cleanLatinTitle &&
           (japanese.name.accepted || japanese.number.accepted) &&
           (japanese.number.accepted ||
             japaneseLetterCount(japanese.topText) > japaneseLetterCount(textReading.topText) ||
             japanese.name.confidence > textReading.name.confidence + 15)
         ) {
           textReading = japanese;
+        } else if (cleanLatinTitle) {
+          profile = 'latin';
         }
       } else if (japanese.name.accepted || japanese.number.accepted) {
         textReading = japanese;

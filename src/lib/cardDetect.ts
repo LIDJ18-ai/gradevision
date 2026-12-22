@@ -39,6 +39,8 @@ export interface DetectedCard {
   areaFraction: number;
   detectionScore: number;
   source: 'foreground' | 'hough-split' | 'fallback' | 'manual';
+  /** Aligned-edge support for each side (top, right, bottom, left) of an edge quad. */
+  sideSupport?: [number, number, number, number];
   /** Rotation applied after perspective correction (manual crop editor). */
   rotation?: 0 | 90 | 180 | 270;
   /** True when a side was inferred/hidden, so only part of the card is visible. */
@@ -1666,8 +1668,13 @@ export function isMergedEnvelope(
   for (const other of others) {
     if (other === candidate) continue;
     if (other.detectionScore < candidate.detectionScore - 0.02) continue;
+    // An envelope is larger than the real cards inside it; a smaller partial
+    // card lying over a big quad is not the envelope.
+    const candidateArea = polygonArea(candidate.corners);
+    const otherArea = polygonArea(other.corners);
+    if (otherArea >= candidateArea * 0.95) continue;
     const overlap = quadOverlapFraction(candidate.corners, other.corners);
-    if (overlap < 0.55) continue;
+    if (overlap < 0.45) continue;
     if (!pointInPolygonRaw(other.center.x, other.center.y, candidate.corners)) continue;
     contained += 1;
   }
@@ -1724,6 +1731,27 @@ function dedupeDetected(cards: DetectedCard[], debugLog?: string[]): DetectedCar
   // A clean foreground component has precise corners; prefer it over a slightly
   // inset edge-line quad when both describe the same card.
   const rank = (card: DetectedCard) => card.detectionScore + (card.source === 'foreground' ? 0.35 : 0);
+  const supportMean = (card: DetectedCard) => {
+    const supports = card.sideSupport;
+    if (!supports) return 0;
+    return supports.reduce((sum, value) => sum + value, 0) / supports.length;
+  };
+  const supportMin = (card: DetectedCard) => (card.sideSupport ? Math.min(...card.sideSupport) : 0);
+  // Two edge quads at clearly different rotations can describe two overlapped
+  // cards even when one quad is mostly inside the other's polygon. A quad that
+  // is almost completely inside the other is an inner artwork frame, not a
+  // second card; require a small uncovered strip for the separate-card case.
+  const isSeparateRotatedQuad = (a: DetectedCard, b: DetectedCard, overlap: number, angleDelta: number): boolean => {
+    if (overlap > 0.95 || angleDelta < 30) return false;
+    // Only a partial edge quad may survive next to a full quad at another
+    // rotation (the overlapped inner card case). Two full quads at different
+    // rotations are usually inner artwork frames of the same card.
+    if (!a.partial || b.partial) return false;
+    if (a.source !== 'hough-split' || b.source !== 'hough-split') return false;
+    if (supportMean(a) < 0.65 || supportMin(a) < 0.35) return false;
+    if (b.sideSupport) return supportMean(b) >= 0.65 && supportMin(b) >= 0.35;
+    return b.detectionScore >= a.detectionScore - 0.02;
+  };
   const sorted = [...cards].filter((card) => !spansMultipleCleanCards(card, cleanForeground)).sort((a, b) => rank(b) - rank(a));
   const kept: DetectedCard[] = [];
   for (const card of sorted) {
@@ -1790,7 +1818,6 @@ function dedupeDetected(cards: DetectedCard[], debugLog?: string[]): DetectedCar
             debugLog?.push(`DEDUPE_REPLACE ${card.box.x},${card.box.y} ${card.detectionScore.toFixed(2)} replaces ${other.box.x},${other.box.y} ${other.detectionScore.toFixed(2)}`);
             kept.splice(k, 1);
           } else {
-            debugLog?.push(`DEDUPE_DROP ${card.box.x},${card.box.y} ${card.detectionScore.toFixed(2)} contained in ${other.box.x},${other.box.y} ${other.detectionScore.toFixed(2)}`);
             duplicate = true;
             break;
           }
@@ -1808,8 +1835,8 @@ function dedupeDetected(cards: DetectedCard[], debugLog?: string[]): DetectedCar
           kept.splice(k, 1);
           continue;
         }
+        if (isSeparateRotatedQuad(card, other, polyOverlap, angleDelta)) continue;
         if (otherIsCleanForeground || other.detectionScore >= card.detectionScore - 0.15) {
-          debugLog?.push(`DEDUPE_DROP heavy ${card.box.x},${card.box.y} ${card.detectionScore.toFixed(2)} vs ${other.box.x},${other.box.y} ${other.detectionScore.toFixed(2)}`);
           duplicate = true;
           break;
         }
@@ -1826,6 +1853,7 @@ function dedupeDetected(cards: DetectedCard[], debugLog?: string[]): DetectedCar
         const maxDim0 = Math.max(card.widthPx, card.heightPx, other.widthPx, other.heightPx);
         const distance0 = Math.hypot(card.center.x - other.center.x, card.center.y - other.center.y);
         const overlap0 = quadOverlapFraction(card.corners, other.corners);
+        if (isSeparateRotatedQuad(card, other, overlap0, angleDelta0)) return false;
         if (overlap0 > 0.3 && angleDelta0 <= 8 && distance0 < maxDim0 * 0.6) return true;
         // Different rotation and a clearly shifted centre means a second card
         // in a fan, not a duplicate quad of the same card.
@@ -1950,6 +1978,13 @@ function drawOverlay(
     ctx.fillText(label, labelX + 14, labelY + 15);
   }
   return canvas.toDataURL('image/jpeg', 0.82);
+}
+
+/** True for a low-score edge quad whose weakest side has almost no card border. */
+export function isWeakBorderQuad(score: number, sideSupport?: readonly number[]): boolean {
+  if (score >= 0.81) return false;
+  const minSupport = sideSupport && sideSupport.length > 0 ? Math.min(...sideSupport) : 1;
+  return minSupport < 0.26;
 }
 
 /**
@@ -2141,7 +2176,17 @@ export function detectCardsInCanvas(
   };
   let rejectedBlankQuads = 0;
   let rejectedForegroundQuads = 0;
+  let rejectedWeakBorderQuads = 0;
   for (const quad of quadCandidates) {
+    // A hand, wrist or table fragment can form a card-shaped edge quad, but
+    // usually has one weak side that has no printed card border. A real card
+    // with a covered side has either a higher score or stronger remaining
+    // border support. Reject only the low-score + weak-border combination;
+    // real partial cards with score >= 0.81 or minimum support >= 0.26 remain.
+    if (isWeakBorderQuad(quad.score, quad.sideSupport)) {
+      rejectedWeakBorderQuads += 1;
+      continue;
+    }
     const density = interiorEdgeDensity(quad.corners);
     // Smooth objects (figurines, shelves, dark plastic) can still have four
     // straight silhouette sides. They lack the dense printed edges of a card
@@ -2196,6 +2241,7 @@ export function detectCardsInCanvas(
       areaFraction: quad.areaFraction,
       detectionScore: quad.score,
       source: 'hough-split',
+      sideSupport: quad.sideSupport,
       partial:
         quad.kind === '1S' ||
         quad.corners.some((point) => point.x <= 1 || point.y <= 1 || point.x >= w - 1 || point.y >= h - 1),
@@ -2207,6 +2253,7 @@ export function detectCardsInCanvas(
   // card-proportioned rectangle inside each sizable component instead.
   debug.push(`QUADS_BLANK_REJECTED=${rejectedBlankQuads}`);
   debug.push(`QUADS_FOREGROUND_REJECTED=${rejectedForegroundQuads}`);
+  debug.push(`QUADS_WEAK_BORDER_REJECTED=${rejectedWeakBorderQuads}`);
   const edgeList = edges as EdgeField | null;
   // Colour-family pass: a card face is a compact, vivid region even when it
   // touches a hand, sleeve or shadow that defeats the border-connected
@@ -2457,12 +2504,11 @@ export function detectCardsInCanvas(
     if (!solidCardForeground && card.box.width > sourceWidth * 0.9 && card.box.height > sourceHeight * 0.45) return false;
     return true;
   });
+  // Reject merged envelopes before dedupe so a loose multi-card envelope
+  // cannot contain and remove a real inner-card quad.
   debug.push(`DETECTED_PREFILTER=${detected.length}`);
   let cards = dedupeDetected(detected, debug);
-  debug.push(
-    `AFTER_DEDUPE=${cards.length}`,
-    ...cards.slice(0, 20).map((card, i) => `DD_${i + 1}=src:${card.source},score:${card.detectionScore.toFixed(2)},fill:${card.fillRatio.toFixed(2)},partial:${Boolean(card.partial)},box:${Math.round(card.box.x)},${Math.round(card.box.y)}-${Math.round(card.box.x + card.box.width)},${Math.round(card.box.y + card.box.height)},corners:${card.corners.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(' ')}`)
-  );
+  debug.push(`AFTER_DEDUPE=${cards.length}`);
   // In a multi-candidate photo, a much weaker edge-line candidate next to a
   // clear card is usually a shelf object, a fragment of a card, or two cards
   // merged into one box. Keep only strong edge quads (foreground components
