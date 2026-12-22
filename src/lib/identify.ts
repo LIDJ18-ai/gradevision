@@ -304,7 +304,8 @@ async function shortlistByArtwork(
   crop: HTMLCanvasElement,
   items: PoolItem[],
   parse: OcrParse,
-  limit = 12
+  limit = 12,
+  maxCompare = 170
 ): Promise<PoolItem[]> {
   const hypothesesForOrder = [...parse.cleanedLines, ...parse.nameQueries];
   const unique = new Map<string, PoolItem>();
@@ -321,7 +322,7 @@ async function shortlistByArtwork(
       if (a.exactNumber !== b.exactNumber) return a.exactNumber ? -1 : 1;
       return nameSimilarity(hypothesesForOrder, b.brief.name) - nameSimilarity(hypothesesForOrder, a.brief.name) || a.order - b.order;
     })
-    .slice(0, 170);
+    .slice(0, maxCompare);
   const scored: Array<{ item: PoolItem; sim: number }> = [];
   const workers = Array.from({ length: 16 }, async () => {
     while (queue.length > 0) {
@@ -762,13 +763,14 @@ export async function identifyCardFromReading(
     });
 
   // The number was missing, misread or truncated. Catalogue names can return
-  // many artworks with the same name, so rank all briefs by artwork similarity
-  // and fetch the strongest details. This separates cards with similar names
-  // and artworks without relying on one noisy OCR pass.
-  if (!numberReliable && visualMatches.length < 6) {
-    // Fallback when the visual index is unavailable: compare artwork for the
-    // name-pool printings directly.
-    const shortlist = await shortlistByArtwork(crop, [...pool.values(), ...numberOnlyItems], parse, 8);
+  // many artworks with the same name (for example 126 Charizard printings), so
+  // rank the whole name pool by artwork similarity and fetch the strongest
+  // details. This adds missing printings (e.g. Base Set 2 4/130) to the
+  // candidate list even when the visual index alone found unrelated cards.
+  // Artwork only ranks candidates; verification thresholds are unchanged, and
+  // a missing collector number never auto-verifies a printing.
+  if (!numberReliable) {
+    const shortlist = await shortlistByArtwork(crop, [...pool.values(), ...numberOnlyItems], parse, 10, 24);
     const missing = shortlist.filter((item) => !candidateMap.has(`${item.language}:${item.brief.id}`));
     if (missing.length > 0) {
       for (const candidate of await fetchDetails(missing)) {

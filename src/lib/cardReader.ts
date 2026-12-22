@@ -309,8 +309,21 @@ function titleCandidatesFromRaw(rawLine: string): string[] {
       }
     }
   }
+  const addGxRepair = (text: string) => {
+    if (!/G\s*$/.test(text)) return;
+    // PaddleOCR can drop the final X of a GX suffix: "CharizardG" or
+    // "Charizard G". Add the full GX form as an extra query; catalogue
+    // validation rejects it when no such card exists, so this never invents a
+    // name that the catalogue does not contain.
+    const repaired = cleanTitleLine(text.replace(/G\s*$/, ' GX'));
+    if (repaired !== text && isPlausibleNameLine(repaired) && !out.includes(repaired)) {
+      out.push(repaired);
+    }
+  };
+  for (const base of [...out]) addGxRepair(base);
   const cleanedRaw = cleanTitleLine(rawLine);
   if (cleanedRaw && isPlausibleNameLine(cleanedRaw) && !out.includes(cleanedRaw)) out.push(cleanedRaw);
+  addGxRepair(cleanedRaw);
   return out;
 }
 
@@ -365,6 +378,44 @@ export async function readCardName(
       bestByLine.set(key, Math.max(bestByLine.get(key) ?? 0, candidate.score));
     }
   }
+  const tesseractLines = [...bestByLine.entries()]
+    .sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)
+    .map(([line]) => line)
+    .slice(0, 6);
+  const tesseractQueries: string[] = [];
+  for (const line of tesseractLines) {
+    for (const query of extractNameQueries([line])) {
+      const length = letterCount(query);
+      const minimum = /[\u3040-\u30ff\u3400-\u9fff]/u.test(query) ? 2 : 3;
+      if (length >= minimum && !tesseractQueries.includes(query)) tesseractQueries.push(query);
+      if (tesseractQueries.length >= 10) break;
+    }
+    if (tesseractQueries.length >= 10) break;
+  }
+  const tesseractConfidence = Math.round(debug.reduce((max, item) => Math.max(max, item.confidence), 0));
+
+  // Real photographed titles in sleeves, glare or rotation often defeat
+  // Tesseract. PaddleOCR is already loaded for collector numbers, so use it as
+  // a second title reader only when Tesseract's result is weak or noisy; clean
+  // synthetic titles skip this extra pass.
+  if (
+    profile === 'latin' &&
+    titleNeedsPaddleFallback({
+      accepted: tesseractQueries.length > 0,
+      confidence: tesseractConfidence,
+      lines: tesseractLines,
+    })
+  ) {
+    const paddle = await readPaddleTitle(card);
+    if (paddle) {
+      debug.push(paddle.debug);
+      for (const candidate of paddle.candidates) {
+        const key = candidate.text.toLowerCase();
+        bestByLine.set(key, Math.max(bestByLine.get(key) ?? 0, candidate.score));
+      }
+    }
+  }
+
   const lines = [...bestByLine.entries()]
     .sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)
     .map(([line]) => line)
@@ -532,6 +583,114 @@ function makePaddleNumberBand(card: HTMLCanvasElement): HTMLCanvasElement {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(card, 0, sy, card.width, sh, 0, 0, outW, outH);
   return band;
+}
+
+/**
+ * Wider bottom band for photos where the detected crop keeps a sleeve/hand
+ * margin: the collector number can sit above 84% of the crop height (for
+ * example Shiny Charizard GX SV49/SV94 in a toploader). PaddleOCR reads this
+ * band at 2200 px, which keeps the small fraction sharp enough to recognise.
+ */
+function makePaddleWideBottomBand(card: HTMLCanvasElement): HTMLCanvasElement {
+  const top = 0.75;
+  const sy = Math.round(card.height * top);
+  const sh = Math.max(1, card.height - sy);
+  const outW = 2200;
+  const outH = Math.max(32, Math.round((outW * sh) / Math.max(1, card.width)));
+  const band = makeCanvas(outW, outH);
+  const ctx = get2d(band);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(card, 0, sy, card.width, sh, 0, 0, outW, outH);
+  return band;
+}
+
+/** Map a line from the wider bottom band (top 75%) back to card coordinates. */
+function wideBottomBandInfo(polygon: Array<{ x: number; y: number }>, width: number, height: number): ReadingInfo | null {
+  if (polygon.length === 0) return null;
+  let minX = 1;
+  let minY = 1;
+  let maxX = 0;
+  let maxY = 0;
+  let sumX = 0;
+  for (const point of polygon) {
+    const x = point.x / width;
+    const y = 0.75 + (point.y / height) * 0.25;
+    const cx = Math.max(0, Math.min(1, x));
+    const cy = Math.max(0, Math.min(1, y));
+    minX = Math.min(minX, cx);
+    maxX = Math.max(maxX, cx);
+    minY = Math.min(minY, cy);
+    maxY = Math.max(maxY, cy);
+    sumX += cx;
+  }
+  const box = clampBox({ x0: minX, y0: minY, x1: maxX, y1: maxY });
+  if (!box) return null;
+  return { side: sumX / polygon.length < 0.5 ? 'left' : 'right', box };
+}
+
+/** PaddleOCR title strip: the top 30% of the upright crop at 1400 px wide. */
+function makePaddleTitleStrip(card: HTMLCanvasElement): HTMLCanvasElement {
+  const top = 0.3;
+  const outW = 1400;
+  const sourceH = Math.max(1, Math.round(card.height * top));
+  const outH = Math.max(48, Math.round((outW * sourceH) / Math.max(1, card.width)));
+  const canvas = makeCanvas(outW, outH);
+  const ctx = get2d(canvas);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(card, 0, 0, card.width, sourceH, 0, 0, outW, outH);
+  return canvas;
+}
+
+/** True when Tesseract's title result is weak or noisy enough to need a PaddleOCR second read. */
+export function titleNeedsPaddleFallback(name: Pick<NameReading, 'accepted' | 'confidence' | 'lines'>): boolean {
+  if (!name.accepted) return true;
+  if (name.confidence < 75) return true;
+  return name.lines.some(
+    (line) => /[^A-Za-z0-9'’.&:\- ]/.test(line) || line.split(/\s+/).filter(Boolean).length > 4
+  );
+}
+
+/**
+ * Read the card title with PaddleOCR, which is already loaded for collector
+ * numbers. It reads real photographed titles (sleeves, glare, rotation, glued
+ * form suffixes) far more reliably than Tesseract; lines are filtered with the
+ * same title rules and only the top title area is read.
+ */
+async function readPaddleTitle(card: HTMLCanvasElement): Promise<{
+  debug: NameVariantDebug;
+  candidates: Array<{ text: string; score: number }>;
+} | null> {
+  if (!isPaddleOcrConfigured() || !isPaddleOcrUsable()) return null;
+  try {
+    const strip = makePaddleTitleStrip(card);
+    const read = await recognizeWithPaddle(strip);
+    const debug: NameVariantDebug = {
+      label: 'paddle-title',
+      text: read.lines.map((line) => line.text).join(' | ').slice(0, 180),
+      confidence: Math.round(Math.max(0, ...read.lines.map((line) => line.score * 100))),
+      queries: [],
+    };
+    const candidates: Array<{ text: string; score: number }> = [];
+    for (const line of read.lines) {
+      const centerY = line.polygon.reduce((sum, point) => sum + point.y, 0) / Math.max(1, line.polygon.length);
+      // Keep the top title band only; lower lines are attack text or flavour text.
+      if (centerY > strip.height * 0.85) continue;
+      for (const cleaned of titleCandidatesFromRaw(line.text)) {
+        const queries = extractNameQueries([cleaned]).filter((query) => {
+          const length = letterCount(query);
+          return /[\u3040-\u30ff\u3400-\u9fff]/u.test(query) ? length >= 2 : length >= 3;
+        });
+        if (queries.length === 0) continue;
+        debug.queries.push(...queries.slice(0, 2));
+        candidates.push({ text: cleaned, score: nameLineScore(cleaned, line.score * 100) + 20 });
+      }
+    }
+    return { debug, candidates };
+  } catch {
+    return null;
+  }
 }
 
 const CORNER_WIDTH = 640;
@@ -917,6 +1076,41 @@ export async function readCardNumber(
     if (!paddleDecision.accepted) paddleDecision = acceptStrongGroup(paddleDecision) ?? paddleDecision;
     if (paddleDecision.accepted) {
       return finalize(paddleDecision);
+    }
+
+    // Stage 0c: wide bottom band (75% to 100%). A detected crop with a sleeve
+    // or hand margin can put the collector number above the 84% band; for
+    // example a Shiny Charizard GX in a toploader reads SV49/SV94 here.
+    try {
+      const wide = makePaddleWideBottomBand(paddleCard);
+      const paddle = await recognizeWithPaddle(wide);
+      paddle.lines.forEach((line, index) => {
+        addContext(line.text);
+        addNumberReading(
+          readings,
+          debug,
+          `paddle-wide-${index + 1}`,
+          line.text,
+          line.score * 100,
+          wideBottomBandInfo(line.polygon, wide.width, wide.height) ?? undefined
+        );
+      });
+      if (paddle.lines.length === 0) {
+        debug.push({ label: 'paddle-wide', text: '(no text)', confidence: 0, parsed: null });
+      }
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      debug.push({
+        label: 'paddle-wide',
+        text: `unavailable: ${detail}`.slice(0, 140),
+        confidence: 0,
+        parsed: null,
+      });
+    }
+    let wideDecision = decideCollectorNumber(readings);
+    if (!wideDecision.accepted) wideDecision = acceptStrongGroup(wideDecision) ?? wideDecision;
+    if (wideDecision.accepted) {
+      return finalize(wideDecision);
     }
   } else if (isPaddleOcrConfigured() && getPaddleOcrStatus().state === 'error') {
     const status = getPaddleOcrStatus();

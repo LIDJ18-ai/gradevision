@@ -244,7 +244,7 @@ describe('Pass 6 independent verification', () => {
     expect(outcome.notes.join(' ')).toMatch(/uncertain/i);
   });
 
-  it('adds a same-artwork close reprint as uncertain, never verified, until its collector number is confirmed', () => {
+  it('keeps a same-artwork close reprint in review when no collector number was read, and verifies only when its number is confirmed', () => {
     const top = candidate({
       key: 'en:base4-10',
       id: 'base4-10',
@@ -280,10 +280,12 @@ describe('Pass 6 independent verification', () => {
       matchScore: 0.86,
     });
     const noNumber = verifyIdentification([top, reprint], parse({ number: null }));
-    expect(noNumber.status).toBe('uncertain');
+    expect(noNumber.status).toBe('needs-review');
     expect(noNumber.status).not.toBe('verified');
-    expect(noNumber.selectedKey).toBe('en:base4-10');
+    expect(noNumber.selectedKey).toBeNull();
+    expect(noNumber.autoKey).toBe('en:base4-10');
     expect(noNumber.conflicts.join(' ')).toMatch(/collector number was not read/i);
+    expect(noNumber.conflicts.join(' ')).toMatch(/almost the same artwork/i);
 
     const confirmed = candidate({
       ...top,

@@ -893,3 +893,76 @@ The detection layer alone finds the exact card count on every synthetic composit
 - Tests (`npm test -- --run`): 241 passed in 24 files (new `src/tests/cardKind.test.ts`, 7 tests for card-back features, manual crop geometry/detection and bulk card-back/manual-index handling).
 - Production build (`npm run build`): pass, normal large-chunk warning only.
 - Preview deployment only; Production was not deployed. Preview URL: `https://gradevision-3o7zbz-preview.freebuff.site`.
+
+## Phase 11 — Real-photo OCR diagnosis and conditional fallbacks
+
+Starting commit: `330a96b75756ff4f8b95ca2f009151a40eb51b41`. No scanner/UI redesign, no new model, no paid API, and no verification threshold was lowered.
+
+### Diagnosis on the real images
+
+- **Tesseract title reads** failed on real photographs: sleeve reflections, low contrast, rotation and glare gave garbage lines (`"chormsieon"`, `"labiur a"`, `"rom charaseteon"`, `"ie Charizard ex"`). Tesseract was not reading the correct title on most physical crops before matching was touched.
+- **PaddleOCR title reads** on the same crops were accurate: manual Charizard V crop `"CharizardV" [99%]`, real singles `"blastoise"`, `"charizard"`, `"mewtwo"`, `"pikachu so hp"`, `px-9343494` left `"CharizardG" [100%]` and the hidden-fates card `"Charizard"`.
+- **Collector numbers**: `px-9661254` read `4/130★` at 95%. `px-8811594` right card reads `SV49/SV94` only in a wide full-bottom Paddle band (2200 px); a 1200–1800 px strip read `SV49/5V94`. `px-9661252` Base Set 2 `4/130` is visible but tiny/blurred near the bottom edge and still cannot be read reliably. `px-9661256` bottom-right is optically blurred/overexposed; the number is not resolvable in the photo. `px-9343494` left number is hidden; right title is clipped by the detected crop. These are capture limits, not threshold failures.
+- **Japanese/English**: the physical stress set is English except one inner Japanese card in `px-9661252` (わるいリザードン); it is overlapped and was not among the detected crops, so no physical Japanese OCR accuracy is claimed. Japanese OCR path is unchanged.
+- **Card backs**: `px-37743085.png` is still classified `card-back` with no OCR and no candidates.
+
+### Preprocessing and matching changes
+
+- **Conditional Paddle title fallback** (`cardReader.ts`): run a targeted title-strip Paddle read only when Tesseract title is missing/not accepted, confidence < 75, or the line has suspicious characters/too many words. Clean synthetic cards skip it. Added `titleNeedsPaddleFallback` and `readPaddleTitle`.
+- **Glued suffix cleaning** (`ocrParse.ts`): splits `CharizardV` → `Charizard V`, `PikachuVMAX` → `Pikachu VMAX`, `CharizardGX` → `Charizard GX`, and glued lowercase `ex`.
+- **Truncated GX repair** (`cardReader.ts`): adds a `GX` query for a trailing `G` read (`CharizardG` / `Charizard G`). Catalogue validation decides whether such a card exists, so no name is invented.
+- **Form-suffix specificity** (`ocrParse.ts`): when the leading OCR title has an explicit form suffix (`V`, `VMAX`, `VSTAR`, `GX`, `ex`, `BREAK`, …), a candidate without that suffix is capped, so plain `Charizard` cannot beat `Charizard V` through a generic fallback query.
+- **Wide-bottom collector-number fallback** (`cardReader.ts`): after normal corner/deep/full bottom passes fail, a full-width bottom band at 2200 px is read with Paddle. Tested widths: 1200, 1500, 1800 and 2200 px; only 2200 px read `SV49/SV94` reliably.
+- **Name-pool shortlist** (`identify.ts`): when no reliable collector number was read, always shortlist up to 24 candidates from the name pool by artwork (expanded from only 8 when the visual index was short), then fetch missing details for the top 10. 24 was chosen because comparing all 170 took over 100 s.
+- **Consistent scoring weights** (`ocrParse.ts`): one weighting scheme for visual and unvisualized candidates (name 0.42, number 0.36, language 0.03, set 0.05, rarity 0.02, artwork/visual 0.12, exact-number bonus 0.05). Missing artwork uses neutral 0.5; a candidate with real artwork above 0.5 now outranks an otherwise equal unvisualized candidate. Full text match still scores >0.95 and the messy Charizard ex read still scores >0.9.
+- **Same-artwork reprint guard** (`multiScan.ts`): when no collector number was read and another same-name printing has artwork within 0.06 (and ≥0.4), the card stays `needs-review` with no auto-selected key instead of being auto-added as uncertain.
+
+### Final real single-card measurements (physical photos; dev VM browser, skipCardmarket)
+
+| Photo | OCR name correct | Collector number read | Top-1 card match | Status | Time |
+| --- | --- | --- | --- | --- | --- |
+| real-blastoise-case.jpg | yes (`blastoise`) | `2/130` | Blastoise · Base Set 2 2 | verified | 5.01 s |
+| real-blastoise-dark.jpg | yes (`blastoise`) | `2/130` | Blastoise · Base Set 2 2 | verified | 4.92 s |
+| real-charizard-binder.jpg | yes (`charizard` in queries; raw line had `charmeleon`) | `4/130` | Charizard · Base Set 2 4 | verified | 4.72 s |
+| real-charizard-upside-down.png | yes (`charizard`) | `4/130` | Charizard · Base Set 2 4 | verified | 5.33 s |
+| real-mewtwo-figurine.jpg | yes (`mewtwo`) | `10/130` | Mewtwo · Base Set 2 10 | verified | 4.13 s |
+| real-pikachu-neo-genesis.jpg | yes (`pikachu so hp`) | none (Paddle read 70/110, rejected) | Pikachu · Neo Genesis 70 | uncertain | 2.79 s |
+
+- OCR name accuracy: **6/6 (100%)** (correct card name present in the OCR reading/queries).
+- Collector-number accuracy: **5/6 (83.3%)**; Pikachu number was not reliably read.
+- Exact top-1 card match: **6/6 (100%)**, including Pikachu Neo Genesis 70.
+- Verified **5/6 (83.3%)**, uncertain **1/6 (16.7%)**, needs-review **0/6**, unidentified **0/6**.
+- Processing time range **2.79–5.33 s**, average **4.48 s** (desktop VM browser; includes Paddle title fallback on some photos).
+- Phase 10 baseline on the same six singles: 5 verified / 1 uncertain; no identity regression, times about 1–2 s longer on hard titles.
+
+### Final stress-photo measurements (physical photos, automatic detection, skipCardmarket)
+
+| Photo | Detected | Final result | Time |
+| --- | --- | --- | --- |
+| px-37743085.png | 1 card back | `card-back`, no candidates | 0.60 s |
+| px-8811594.jpg | 2 faces | left `unidentified`; right **verified** Charizard-GX · Hidden Fates Shiny Vault SV49 (`SV49/94`, score 0.94) | 15.42 s |
+| px-9343494.jpg | 2 faces | left `uncertain` top Charizard-GX · Hidden Fates Shiny Vault SV49 (score 0.75, visual 0.76, no number); right `unidentified` | 19.89 s |
+| px-9661252.jpg | 1 face (front Base Set 2 card) | `needs-review` top Charizard · Base Set 2 4 (score 0.73, visual 0.58; same-artwork reprint guard) | 10.43 s |
+| px-9661254.jpg | 1 face | **verified** Charizard · Base Set 2 4 (`4/130`, score 0.98) | 5.13 s |
+| px-9661256.jpg | 1 face | `needs-review` top Charizard · Dragon 100 (score 0.73, visual 0.54; wrong/low candidate, no auto-select) | 10.48 s |
+
+- Among **7 automatically detected face crops** across the five face photos: verified **2/7 (28.6%)**, uncertain **1/7 (14.3%)**, needs-review **2/7 (28.6%)**, unidentified **2/7 (28.6%)**. Correct top-1 card (including uncertain/needs-review) **4/7 (57.1%)**: 881 right, 934 left, 1252 front, 1254. The 1256 top candidate is wrong and is shown only for review.
+- Against all **16 visible card faces** in the six-photo set: 2 verified (12.5%), 1 uncertain, 2 needs-review, 2 unidentified; **9 inner/hidden faces were not automatically detected**, unchanged from Phase 10. No partially hidden card is claimed as detected.
+- Card-back handling remains correct: 1/1 pile classified `card-back`, 0 false faces.
+- Hard cases take **10–20 s** on the desktop VM because Paddle number/title calls are serialized; mobile tiny profile and model assets are unchanged, and no physical phone timing was measured.
+
+### Manually cropped Charizard V (exact Phase 10 quad)
+
+- Quad `[(424,656),(552,528),(704,752),(592,888)]`, rotation 0, from `px-9661252.jpg`.
+- OCR name: **recovered** — Paddle title `"CharizardV" [99%]` → `Charizard V` (query `charizard v`). Tesseract still failed on the rotated/sleeved crop.
+- Collector number: **not readable** in the crop (none in the quad/number zone), so status is `needs-review`; no verification threshold was lowered.
+- Top candidates are now Charizard V printings: SWSH Black Star Promos SWSH050 (0.71, visual 0.34) and Champion's Path 79 (0.70, visual 0.32), followed by Brilliant Stars 017, Crown Zenith 018, Darkness Ablaze 19. The correct card **name/form exists in the catalogue** (many Charizard V printings), but the **exact printing remains unresolved** from this crop without the collector number; no auto-selection or price is claimed.
+- Time: **11.8 s** (including catalogue lookups), down from 15.4 s before the form-suffix scoring fix; status `needs-review`.
+
+### Limitations
+
+- No physical iPhone/Android hardware; all timings are desktop VM browser timings. Paddle is still the compact mobile profile and no new model downloads were added.
+- Optically blurred/exposed collector numbers (`px-9661256`, `px-9661252` Base Set 2, `px-9343494`) cannot be recovered honestly by OCR preprocessing; they need a sharper photo or manual entry. Glare/overexposure on 881/1256 was not fully removable.
+- Automatic detection still misses inner/fanned/overlapped cards; manual crop remains necessary for those.
+- The Charizard V exact printing is not verified; only its name/form is recovered.
+- Physical Japanese OCR accuracy was not measured (the only Japanese card is an overlapped inner card not detected automatically).

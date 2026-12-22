@@ -165,6 +165,25 @@ export function verifyIdentification(candidates: IdentifiedCard[], parse: OcrPar
   const exactNumberFound = topNumberValue >= 0.9 && top.matchTotalMatched === true;
   const numberAbsent = parse?.number == null;
   const artworkAgrees = topArtworkValue != null && topArtworkValue >= 0.55;
+  // If no collector number was read, do not auto-add one printing when another
+  // printing of the same card has nearly the same artwork. Several sets share
+  // the same illustration, so without the printed number the exact printing is
+  // left for review instead of guessed from artwork.
+  const closeSameNameRival =
+    numberAbsent &&
+    topArtworkValue != null &&
+    candidates.some(
+      (candidate) =>
+        candidate.key !== top.key &&
+        candidate.name === top.name &&
+        visualOf(candidate) >= topArtworkValue - 0.06 &&
+        visualOf(candidate) >= 0.4
+    );
+  if (closeSameNameRival) {
+    conflicts.push(
+      `Another printing of ${top.name} has almost the same artwork, and no collector number was read. Check the set and number before using a price.`
+    );
+  }
   // If a card name was read, it must agree with the candidate for automatic
   // addition. A different Pokémon's exact-number match cannot override the
   // name that is printed on the card.
@@ -174,7 +193,8 @@ export function verifyIdentification(candidates: IdentifiedCard[], parse: OcrPar
     hardConflicts.length === 0 &&
     nameAgreesOrNoName &&
     (numberAbsent || numberConfirmed) &&
-    artworkAgrees
+    artworkAgrees &&
+    !closeSameNameRival
   ) {
     notes.push(
       'The best printing is clear, but not all printed evidence was complete. Added automatically as uncertain: check the collector number before using the price.'
