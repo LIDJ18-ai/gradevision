@@ -419,6 +419,7 @@ async function analyzeDetectedCard(
       areaFraction: detection.areaFraction,
       detectionScore: detection.detectionScore,
       detectionSource: detection.source,
+      partial: detection.partial,
       cropDataUrl,
       passLog,
       status: 'unidentified',
@@ -587,6 +588,7 @@ async function analyzeDetectedCard(
     areaFraction: detection.areaFraction,
     detectionScore: detection.detectionScore,
     detectionSource: detection.source,
+    partial: detection.partial,
     cropDataUrl,
     passLog,
     status,
@@ -656,6 +658,11 @@ export async function analyzeSinglePhoto(
   if (detection.totalFound > cardCount) {
     warnings.push(`Found ${detection.totalFound} card-like objects; analyzed the first ${cardCount} (the 10-card limit).`);
   }
+  if ((detection.discardedCandidates ?? 0) > 0) {
+    warnings.push(
+      `${detection.discardedCandidates} overlapping or unclear card region${detection.discardedCandidates === 1 ? '' : 's'} could not be separated reliably and ${detection.discardedCandidates === 1 ? 'was' : 'were'} left out. Cards that were detected are kept. If a card is missing, retake the photo from above with the cards spread apart.`
+    );
+  }
   onProgress({
     stage: 'detect',
     cardIndex: -1,
@@ -715,6 +722,7 @@ export async function analyzeSinglePhoto(
         areaFraction: fallbackDetection.areaFraction,
         detectionScore: fallbackDetection.detectionScore,
         detectionSource: fallbackDetection.source,
+        partial: fallbackDetection.partial,
         cropDataUrl: warpCardToCanvas(source, fallbackDetection.corners, 900).toDataURL('image/jpeg', 0.9),
         passLog: { detection: [], enhancement: [], ocr: [], artwork: [], catalogue: [], verification: [] },
         status: 'error',
@@ -750,6 +758,7 @@ export async function analyzeSinglePhoto(
     overlayDataUrl: detection.overlayDataUrl,
     cards: results,
     totalFound: detection.totalFound,
+    discardedCandidates: detection.discardedCandidates ?? 0,
     method: detection.method,
     totalMs: Math.round(totalMs),
     warnings,

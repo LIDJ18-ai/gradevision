@@ -796,3 +796,53 @@ visible for manual correction and are never auto-verified by guesswork.
 - Tests (`vitest run`): 231 passed in 22 files (new `bulkPerformance.test.ts` has 6 tests).
 - Production build (`vite build`): pass, normal large-chunk warning only.
 - Preview deployment only; Production was not deployed.
+
+## Phase 9 — Physical multi-card detection
+
+### Detection-only measurements on the six physical stress photos (dev VM browser)
+
+Detection runs on the 900 px working image; times exclude OCR. "Actual cards" are the visible card faces assessed by eye. These photos are unlabelled hard cases, not a labelled physical test set.
+
+| Photo | Actual card faces | Old detected (correct / false) | Phase 9 detected (correct / false) | Correct crops now | Notes |
+| --- | --- | --- | --- | --- | --- |
+| px-37743085.png | 0 faces (pile of card backs) | 1 fallback (0 / 1) | 1 (0 / 1) | 0 / 1 | Card-back pile still gives one non-face crop; OCR returns unidentified. |
+| px-8811594.jpg | 2 cards on stand | 2 (2 / 0, minor neighbour intrusion) | 2 (2 / 0) | 2 / 0 | Both cards now tight; left glare card kept via three strong sides plus density exception; stand false positive removed by confidence filter. |
+| px-9343494.jpg | 2 cards in hand | 3 (1 / 2 fragments) | 2 (2 / 0) | 2 / 0 | Both rotated cards full; phantom hand/background quad removed. |
+| px-9661252.jpg | 4 fanned cards | 2 (1 / 1 merged) | 1 (1 / 0) | 1 / 0 | Base Set front card correct; 3 fanned inner cards still missed, merged duplicate rejected. |
+| px-9661254.jpg | 4 overlapped cards | 3 (1 / 2) | 1 (1 / 0) | 1 / 0 | Front Base Set 2 card correct; 3 overlapped left cards still missed, duplicate/merged quads rejected. |
+| px-9661256.jpg | 4 cards in sleeves | 2 (0 / 2 wrong) | 1 (1 / 0) | 1 / 0 | Front Base Set Charizard full card now detected correctly (2S opposite short edges, white-table foreground exception); other 3 missed. |
+
+Totals across the six photos: correct detected cards 5 -> 7; false detections 8 -> 1. Hedged limitation: 6 of 11 actual card faces still missed, mostly fan/overlap inner cards; the one card-back photo still yields one non-face crop. Detection times 0.37–0.71 s per photo (old detector 0.4–1.8 s).
+
+### Full-pipeline run on the six stress photos (OCR, skipCardmarket, warm dev VM browser)
+
+| Photo | Cards detected | Correct identification | Result (top candidate / status) | Total time |
+| --- | --- | --- | --- | --- |
+| px-37743085.png | 1 | 0 | unidentified | 12.3 s |
+| px-8811594.jpg | 2 | 0 | left unidentified; right unconfirmed Prism Tower (wrong) | 13.2 s |
+| px-9343494.jpg | 2 | 0 | left needs-review Charizard McDonald's 2024 1/15 (wrong); right unidentified | 13.3 s |
+| px-9661252.jpg | 1 | 0 | needs-review Charizard McDonald's 2024 1/15 (wrong) | 6.9 s |
+| px-9661254.jpg | 1 | 1 | uncertain Charizard Base Set 2 4 (correct, unconfirmed) | 4.0 s |
+| px-9661256.jpg | 1 | 0 | needs-review Charizard McDonald's 2024 1/15 (wrong) | 6.9 s |
+
+Correct identifications: 1/7 detected crops (uncertain, Base Set 2 4/130); 0 verified. OCR identification on these hard photos remains unreliable (glare, rotation, sleeve reflections, tiny text). The 1252/1254/1256 photos produced a wrong "McDonald's Collection 2024 1/15" candidate shown only in review, never auto-verified.
+
+### Synthetic composite detection regression (not physical photos)
+
+The detection layer alone finds the exact card count on every synthetic composite: multi-3 3/3, multi-4 4/4, multi-5 5/5, multi-6 6/6, multi-8 8/8, ten-cards 10/10, all via foreground components, 0.40–0.50 s each. Full OCR pipeline timings for composites were not re-run in Phase 9; Phase 8 full-pipeline results above remain the last full run and the detection stage is unchanged for these images (sources still foreground).
+
+### UI and debug mode
+
+- `?debug=detect` or the header Debug mode button shows all detected numbered boundaries, every individual crop with source/score/angle/size/partial tag, and the detection debug log.
+- When overlapping or unclear candidates are dropped or boundaries are unreliable, the result page shows a visible warning with Retake the photo, while preserving every detected card below.
+- Detected cards with only part visible (inferred side or clipped at the frame edge) get a "Partially visible" badge and note that missing text is not guessed.
+- Tested in the Preview dev page by uploading `px-9661256.jpg`: debug panel showed overlay + 1 crop, warning had retake button, no partial badge on the full front card.
+
+### Phase 9 verification
+
+- TypeScript (`npx tsc --noEmit -p tsconfig.app.json`): pass.
+- Lint (`npm run lint`): pass.
+- Tests (`npm test -- --run`): 234 passed in 23 files (new `cardDetectPhase9.test.ts`, 3 tests).
+- Production build (`npm run build`): pass, normal large-chunk warning only.
+- Preview deployment only; Production was not deployed.
+- No physical iPhone/Android test was done; all timings are from the desktop VM browser.

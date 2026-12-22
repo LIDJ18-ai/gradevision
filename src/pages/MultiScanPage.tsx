@@ -498,7 +498,20 @@ function MultiCardItem({
                 <XCircle size={11} /> {status === 'error' ? 'Unreadable' : 'Not identified'}
               </span>
             )}
+            {card.partial && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full border border-sky-400/30 bg-sky-400/10 px-2 py-0.5 text-[10px] font-semibold text-sky-200"
+                data-testid={`multi-partial-${card.index}`}
+              >
+                Partially visible
+              </span>
+            )}
           </div>
+          {card.partial && (
+            <p className="mt-1 text-[11px] leading-relaxed text-sky-200/80" data-testid={`multi-partial-note-${card.index}`}>
+              Only part of this card is visible. Missing text and numbers are not guessed — check the match or retake the photo.
+            </p>
+          )}
           <h2
             className="mt-1 text-xl font-extrabold tracking-tight text-white sm:text-2xl"
             data-testid={`multi-name-${card.index}`}
@@ -893,6 +906,11 @@ export default function MultiScanPage({ photo, onRetake, onOpenBulkScan }: Multi
   const [bulkBusy, setBulkBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [showOverlay, setShowOverlay] = useState(false);
+  const [showDebug, setShowDebug] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const value = new URLSearchParams(window.location.search).get('debug');
+    return value === '1' || value === 'detect';
+  });
   const runIdRef = useRef(0);
 
   const percent = validPercent(percentageInput);
@@ -1288,15 +1306,36 @@ export default function MultiScanPage({ photo, onRetake, onOpenBulkScan }: Multi
             {single ? 'Check the card' : 'Check each card'}
           </h1>
         </div>
-        <button
-          type="button"
-          className="btn-secondary shrink-0"
-          onClick={onRetake}
-          data-testid="multi-new-scan"
-        >
-          <RefreshCw size={16} />
-          New scan
-        </button>
+        <div className="flex shrink-0 flex-wrap justify-end gap-2">
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => setShowDebug((value) => !value)}
+            data-testid="multi-debug-toggle"
+            aria-pressed={showDebug}
+          >
+            <ScanLine size={15} />
+            {showDebug ? 'Hide debug mode' : 'Debug mode'}
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={onRetake}
+            data-testid="multi-retake"
+          >
+            <RefreshCw size={15} />
+            Retake photo
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={onRetake}
+            data-testid="multi-new-scan"
+          >
+            <RefreshCw size={16} />
+            New scan
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -1312,6 +1351,75 @@ export default function MultiScanPage({ photo, onRetake, onOpenBulkScan }: Multi
         >
           {notice}
         </p>
+      )}
+      {result.warnings.length > 0 && (
+        <div
+          className="mb-4 rounded-xl border border-amber-400/25 bg-amber-400/[0.08] px-4 py-3 text-sm text-amber-100"
+          data-testid="multi-review-guidance"
+        >
+          <ul className="space-y-1.5">
+            {result.warnings.map((warning, index) => (
+              <li key={index} className="flex items-start gap-2">
+                <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-300" />
+                <span>{warning}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <button type="button" className="btn-secondary h-9 px-3 py-1.5 text-xs" onClick={onRetake} data-testid="multi-guidance-retake">
+              <RefreshCw size={13} /> Retake the photo
+            </button>
+            <span className="text-[11px] text-amber-200/80">
+              Cards already detected stay below and are not discarded.
+            </span>
+          </div>
+        </div>
+      )}
+
+      {showDebug && (
+        <section
+          className="panel mb-4 p-4"
+          data-testid="multi-debug-panel"
+          aria-label="Detection debug mode"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-accent-300">Debug mode · detected boundaries and crops</p>
+            <p className="num text-[11px] text-ink-400">
+              {result.cards.length} shown / {result.totalFound} found · {result.method} pass · {result.totalMs} ms
+            </p>
+          </div>
+          {result.overlayDataUrl && (
+            <img
+              src={result.overlayDataUrl}
+              alt="All detected card boundaries on the original photo"
+              className="mt-3 max-h-[28rem] w-auto max-w-full rounded-xl border border-ink-700 object-contain"
+              data-testid="multi-debug-overlay"
+            />
+          )}
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+            {result.cards.map((card) => (
+              <figure key={`debug-${card.id}`} className="rounded-lg border border-ink-700 bg-ink-950/50 p-2">
+                <img
+                  src={card.cropDataUrl}
+                  alt={`Debug crop ${card.index + 1}`}
+                  className="aspect-[63/88] w-full rounded-md border border-ink-700 object-cover"
+                  data-testid={`multi-debug-crop-${card.index}`}
+                />
+                <figcaption className="mt-1.5 text-[10px] leading-relaxed text-ink-400">
+                  <span className="font-semibold text-white">#{card.index + 1}</span> · {card.detectionSource} · score{' '}
+                  {card.detectionScore.toFixed(2)} · {card.angleDeg}° · {Math.round(card.widthPx)}×{Math.round(card.heightPx)}
+                  {card.partial ? ' · partially visible' : ''}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+          <details className="mt-3 rounded-lg border border-ink-700/70 bg-ink-950/40 px-3 py-2">
+            <summary className="cursor-pointer text-[11px] font-semibold text-ink-300">Detection debug log</summary>
+            <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words font-mono text-[10px] text-ink-400">
+              {result.debug.join('\n')}
+            </pre>
+          </details>
+        </section>
       )}
 
       <div className={`grid gap-4 ${single ? '' : 'xl:grid-cols-2'}`} data-testid="multi-card-grid">

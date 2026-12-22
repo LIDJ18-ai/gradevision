@@ -318,6 +318,8 @@ export interface MultiScanCard {
   areaFraction: number;
   detectionScore: number;
   detectionSource: 'foreground' | 'hough-split' | 'fallback';
+  /** True when only part of the card is visible and a side was inferred. */
+  partial?: boolean;
   /** Perspective-corrected, upright crop used for display, OCR and Bulk Scan. */
   cropDataUrl: string;
   passLog: MultiScanPassLog;
@@ -346,6 +348,8 @@ export interface MultiScanResult {
   overlayDataUrl: string;
   cards: MultiScanCard[];
   totalFound: number;
+  /** Overlapping or unclear card regions left out because boundaries were unreliable. */
+  discardedCandidates?: number;
   method: string;
   totalMs: number;
   warnings: string[];
