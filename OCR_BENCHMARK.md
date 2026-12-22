@@ -617,3 +617,21 @@ MOBILE_TEST_PROCEDURE.md on your iPhone and record the Diagnostics rows.
 - No real-iPhone run was available. Recognition of the reported iPhone cases
   (Fletchling, Riolu, Quilava, Ninetales, Reshiram) was not re-tested here.
 - Typecheck, lint, 213 tests and production build pass.
+
+## Bulk Scan multi-card flow (Phase 7, 2026-12-22)
+
+Audit findings:
+- Bulk Scan used the single-card ScanPage/IdentifyPage flow. One photo produced one card result and saved the full photo as the entry image.
+- `multiScan.ts` used one OCR cache key (`reading-v2`) for every card in a photo. Card 2..N reused card 1's OCR reading. The key is now per detected card (`reading-v3:<index>:<detectionId>`).
+- No bulk batch result model, per-card crop display, removal, correction or duplicate guard existed.
+
+Changes:
+- Bulk Scan now sends the photo to `analyzeSinglePhoto` (up to 10 cards), shows progress (detecting, crops, identifying card X of N, finalising), and renders one result row per detected card with its own crop, catalogue artwork, name, set, number, language and confidence status.
+- Verified exact printings auto-add from the card crop. Uncertain and needs-review cards stay visible and need a user action. Auto-add is guarded by a photo fingerprint + card index + detection id + candidate key, so the same card twice in one photo adds two copies while reprocessing the same photo does not add them again. Older photo results are discarded by a generation counter.
+- Users can accept a candidate, add as Uncertain, search the catalogue to correct a card, remove a false detection, remove an added card, add all verified cards, and see detected / identified / added / left-for-review counts.
+
+Synthetic tests (`src/tests/bulkBatch.test.ts`, 12 tests): one card, two side by side, four grid, close cards, rotations, overlap review, poor light, non-card object, one good + one difficult card, same card twice, conflict blocking, false-detection removal. These test the batch rules, not camera or OCR recognition.
+
+Preview checks:
+- `composite-multi-3.jpg` (synthetic catalogue collage, 3 cards): detected 3, identified 3 (Charizard Base Set 2 4/130, Blastoise 2/130, Mewtwo 10/130), 0 auto-added (all Uncertain), 3 left for review, each with its own crop. Processing time about 48 s in the VM cloud browser with three real OCR passes. The detected names/numbers match the collage cards.
+- Real-photo and iPhone checks: see final report. Desktop tests do not verify iPhone camera behaviour.

@@ -368,6 +368,8 @@ export interface BulkScanSession {
   /** Catalogue language remembered for this bulk session. */
   language: LanguageCode;
   entries: BulkScanEntry[];
+  /** Auto-add guard keys for photos already processed in this session. */
+  processedAutoKeys?: string[];
 }
 
 export interface BulkSessionSummary {

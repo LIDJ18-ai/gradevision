@@ -18,8 +18,9 @@ import type {
   BulkScanEntry,
   BulkScanSession,
   ConditionCode,
-  IdentifyResult,
+  IdentifiedCard,
   LanguageCode,
+  MultiScanResult,
   PhotoInput,
 } from '@/types';
 import { CONDITION_BY_CODE, LANGUAGES, conditionOptionsFor, languageLabel } from '@/data/languages';
@@ -48,9 +49,15 @@ import {
 } from '@/lib/preferences';
 import { openCameraStream, stopCameraStream } from '@/lib/camera';
 import { variantLabel } from '@/lib/variants';
-import { verifyIdentification } from '@/lib/multiScan';
+import { analyzeSinglePhoto } from '@/lib/multiScan';
+import {
+  bulkAutoAddKey,
+  bulkAutoCandidate,
+  hashPhotoFingerprint,
+  type BulkBatchItem,
+} from '@/lib/bulkBatch';
 import ScanPage from '@/pages/ScanPage';
-import IdentifyPage from '@/pages/IdentifyPage';
+import BulkBatchResults from '@/components/BulkBatchResults';
 import BulkEntryEditor from '@/components/BulkEntryEditor';
 
 const ACTIVE_SESSION_KEY = 'pokescan:bulk-active:v1';
@@ -126,9 +133,16 @@ export default function BulkScanPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const [photo, setPhoto] = useState<PhotoInput | null>(null);
-  const [analysis, setAnalysis] = useState<IdentifyResult | null>(null);
   const [autoOpenCamera, setAutoOpenCamera] = useState(false);
   const [lastPhotoSource, setLastPhotoSource] = useState<'camera' | 'upload'>('upload');
+  const [batchResult, setBatchResult] = useState<MultiScanResult | null>(null);
+  const [batchItems, setBatchItems] = useState<BulkBatchItem[]>([]);
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchProgress, setBatchProgress] = useState({ message: '', percent: 0 });
+  const [batchError, setBatchError] = useState<string | null>(null);
+  const batchGenerationRef = useRef(0);
+  const batchFingerprintRef = useRef('');
+  const autoAddedKeysRef = useRef<Set<string>>(new Set());
 
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
@@ -208,8 +222,7 @@ export default function BulkScanPage() {
       setSession(next);
       setStage('capture');
       setPhoto(null);
-      setAnalysis(null);
-      // Step 1–2 of the bulk workflow: the camera is ready straight away.
+        // Step 1–2 of the bulk workflow: the camera is ready straight away.
       setAutoOpenCamera(true);
       setCorrectingId(null);
       setRenamingId(null);
@@ -225,7 +238,6 @@ export default function BulkScanPage() {
     setError(null);
     setNotice(null);
     setPhoto(null);
-    setAnalysis(null);
     setCorrectingId(null);
     setRenamingId(null);
     const next = resume && target.paused ? { ...target, paused: false } : target;
@@ -244,7 +256,6 @@ export default function BulkScanPage() {
     setError(null);
     setNotice(null);
     setPhoto(null);
-    setAnalysis(null);
     setCorrectingId(null);
     setRenamingId(null);
     setAutoOpenCamera(false);
@@ -257,9 +268,9 @@ export default function BulkScanPage() {
   const handlePause = () => {
     if (!session) return;
     stopCameraStream();
+    resetBatch();
     commitSession({ ...session, paused: true }, 'Session paused.');
     setPhoto(null);
-    setAnalysis(null);
     setAutoOpenCamera(false);
     setCorrectingId(null);
     setStage('cards');
@@ -271,7 +282,6 @@ export default function BulkScanPage() {
     beginCamera();
     commitSession({ ...session, paused: false }, 'Session resumed.');
     setPhoto(null);
-    setAnalysis(null);
     setCorrectingId(null);
     setAutoOpenCamera(true);
     setStage('capture');
@@ -287,73 +297,213 @@ export default function BulkScanPage() {
     setError(null);
     setNotice(null);
     setPhoto(nextPhoto);
-    setAnalysis(null);
+    setBatchResult(null);
+    setBatchItems([]);
+    setBatchError(null);
+    setBatchProgress({ message: 'Detecting cards in the photo…', percent: 2 });
     setLastPhotoSource(source);
     setAutoOpenCamera(false);
     setStage('identify');
     scrollTop();
   };
 
-  const handleAnalysis = useCallback((result: IdentifyResult) => {
-    setAnalysis(result);
-  }, []);
+  const resetBatch = () => {
+    batchGenerationRef.current += 1;
+    batchFingerprintRef.current = '';
+    setBatchResult(null);
+    setBatchItems([]);
+    setBatchBusy(false);
+    setBatchError(null);
+    setBatchProgress({ message: '', percent: 0 });
+  };
+
+  // One photo -> detect every card separately -> identify each card on its own.
+  // A generation number discards results from an older photo.
+  useEffect(() => {
+    if (stage !== 'identify' || !photo) return;
+    const generation = ++batchGenerationRef.current;
+    const fingerprint = hashPhotoFingerprint(photo);
+    batchFingerprintRef.current = fingerprint;
+    setBatchBusy(true);
+    setBatchResult(null);
+    setBatchItems([]);
+    setBatchError(null);
+    setBatchProgress({ message: 'Detecting cards in the photo…', percent: 2 });
+    let active = true;
+    void (async () => {
+      try {
+        const result = await analyzeSinglePhoto(photo, {
+          maxCards: 10,
+          skipCardmarket: false,
+          overlay: true,
+          onProgress: (progress) => {
+            if (!active || batchGenerationRef.current !== generation) return;
+            setBatchProgress({ message: progress.message, percent: progress.percent });
+          },
+        });
+        if (!active || batchGenerationRef.current !== generation) return;
+        const nextItems: BulkBatchItem[] = result.cards.map((card) => ({
+          id: `${result.id}:${card.index}`,
+          index: card.index,
+          card,
+          state: 'pending' as const,
+        }));
+        // Add only verified exact printings. Uncertain and review cards stay
+        // visible below for a user decision.
+        const current = sessionRef.current;
+        if (current) {
+          let working = current;
+          let addedNow = 0;
+          for (const item of nextItems) {
+            const chosen = bulkAutoCandidate(item.card);
+            if (!chosen) continue;
+            const guardKey = bulkAutoAddKey(fingerprint, item.card, chosen.key);
+            if (autoAddedKeysRef.current.has(guardKey)) continue;
+            if (working.processedAutoKeys?.includes(guardKey)) continue;
+            const variant = pickDefaultVariant(chosen, item.card.finishHint?.finish ?? null);
+            if (!variant) continue;
+            const entry = makeBulkEntry({
+              imageDataUrl: item.card.cropDataUrl,
+              card: chosen,
+              variant,
+              condition: working.defaultCondition,
+              manual: null,
+              quantity: 1,
+            });
+            working = {
+              ...working,
+              entries: [...working.entries, entry],
+              processedAutoKeys: [...(working.processedAutoKeys ?? []), guardKey],
+            };
+            autoAddedKeysRef.current.add(guardKey);
+            item.state = 'added';
+            item.entryId = entry.id;
+            item.uncertain = false;
+            addedNow += 1;
+          }
+          if (addedNow > 0) {
+            commitSession(working, `${addedNow} verified card${addedNow === 1 ? '' : 's'} added automatically.`);
+          }
+        }
+        setBatchResult(result);
+        setBatchItems(nextItems);
+      } catch (batchFailure) {
+        if (!active || batchGenerationRef.current !== generation) return;
+        setBatchError(
+          batchFailure instanceof Error ? batchFailure.message : 'This photo could not be processed. Try another photo.'
+        );
+      } finally {
+        if (active && batchGenerationRef.current === generation) {
+          setBatchBusy(false);
+        }
+      }
+    })();
+    return () => {
+      active = false;
+      batchGenerationRef.current += 1;
+    };
+    // commitSession is stable; photo and stage drive each batch run.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage, photo]);
 
   const handleRetake = () => {
     const fromCamera = lastPhotoSource === 'camera';
     if (fromCamera) beginCamera();
+    resetBatch();
     setPhoto(null);
-    setAnalysis(null);
     setStage('capture');
     setAutoOpenCamera(fromCamera);
     scrollTop();
   };
 
-  const handleConfirm = (confirmed: Parameters<typeof makeBulkEntry>[0]['card']) => {
+  const addBatchCard = (item: BulkBatchItem, chosen: IdentifiedCard, uncertain: boolean) => {
     const current = sessionRef.current;
-    if (!current || !photo) return;
-    const variant = pickDefaultVariant(confirmed, analysis?.finishHint?.finish ?? null);
+    if (!current) return;
+    if (item.state === 'added') return;
+    const variant = pickDefaultVariant(chosen, item.card.finishHint?.finish ?? null);
     if (!variant) {
       setError('This card has no selectable printing.');
       return;
     }
     const entry = makeBulkEntry({
-      imageDataUrl: photo.dataUrl,
-      card: confirmed,
+      imageDataUrl: item.card.cropDataUrl,
+      card: chosen,
       variant,
       condition: current.defaultCondition,
       manual: null,
       quantity: 1,
     });
-    const fromCamera = lastPhotoSource === 'camera';
-    // The stream normally stays alive through identification. If it stopped,
-    // restart it here inside the confirmation click for an instant next scan.
-    if (fromCamera) beginCamera();
     commitSession(
       { ...current, entries: [...current.entries, entry] },
-      `${confirmed.name} added. Ready for the next card.`
+      `${chosen.name} added${uncertain ? ' as Uncertain' : ''}.`
     );
-    setPhoto(null);
-    setAnalysis(null);
-    setAutoOpenCamera(fromCamera);
-    setStage('capture');
-    scrollTop();
+    setError(null);
+    setBatchItems((previous) =>
+      previous.map((candidate) =>
+        candidate.id === item.id
+          ? { ...candidate, state: 'added', entryId: entry.id, uncertain }
+          : candidate
+      )
+    );
   };
 
-  // Fast batch mode: a clear, high-confidence match is added without an extra tap.
-  // Uncertain matches stay on the Identify screen for the user to choose.
-  const autoAddedPhotoRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (stage !== 'identify' || !photo || !analysis) return;
-    if (autoAddedPhotoRef.current === photo.dataUrl) return;
-    const top = analysis.candidates[0];
-    if (!top || top.confidence !== 'high') return;
-    const outcome = verifyIdentification(analysis.candidates, analysis.parse);
-    if (outcome.status !== 'verified') return;
-    autoAddedPhotoRef.current = photo.dataUrl;
-    handleConfirm(top);
-    // handleConfirm is recreated on each render but guarded by autoAddedPhotoRef.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stage, photo, analysis]);
+  const dismissBatchCard = (item: BulkBatchItem) => {
+    setBatchItems((previous) =>
+      previous.map((candidate) => (candidate.id === item.id ? { ...candidate, state: 'dismissed' } : candidate))
+    );
+  };
+
+  const removeAddedBatchCard = (item: BulkBatchItem) => {
+    const current = sessionRef.current;
+    if (!current || !item.entryId) return;
+    const entryId = item.entryId;
+    commitSession(
+      { ...current, entries: current.entries.filter((entry) => entry.id !== entryId) },
+      'Card removed from this session.'
+    );
+    setBatchItems((previous) =>
+      previous.map((candidate) =>
+        candidate.id === item.id ? { ...candidate, state: 'pending', entryId: undefined, uncertain: false } : candidate
+      )
+    );
+  };
+
+  const addAllVerifiedBatch = () => {
+    const current = sessionRef.current;
+    if (!current) return;
+    let working = current;
+    let addedNow = 0;
+    setBatchItems((previous) =>
+      previous.map((item) => {
+        if (item.state !== 'pending') return item;
+        const chosen = bulkAutoCandidate(item.card);
+        if (!chosen) return item;
+        const guardKey = bulkAutoAddKey(batchFingerprintRef.current, item.card, chosen.key);
+        if (working.processedAutoKeys?.includes(guardKey)) return item;
+        const variant = pickDefaultVariant(chosen, item.card.finishHint?.finish ?? null);
+        if (!variant) return item;
+        const entry = makeBulkEntry({
+          imageDataUrl: item.card.cropDataUrl,
+          card: chosen,
+          variant,
+          condition: working.defaultCondition,
+          manual: null,
+          quantity: 1,
+        });
+        working = {
+          ...working,
+          entries: [...working.entries, entry],
+          processedAutoKeys: [...(working.processedAutoKeys ?? []), guardKey],
+        };
+        autoAddedKeysRef.current.add(guardKey);
+        addedNow += 1;
+        return { ...item, state: 'added' as const, entryId: entry.id, uncertain: false };
+      })
+    );
+    if (addedNow > 0) {
+      commitSession(working, `${addedNow} verified card${addedNow === 1 ? '' : 's'} added.`);
+    }
+  };
 
   const handlePercentageInput = (value: string) => {
     if (!session) return;
@@ -373,8 +523,7 @@ export default function BulkScanPage() {
     if (!session) return;
     commitSession({ ...session, language: nextLanguage });
     saveLanguagePreference(nextLanguage);
-    // Re-identify the current photo in the newly selected language.
-    if (stage === 'identify') setAnalysis(null);
+    // Card language is detected from the card itself. This preference is used for manual searches and new scans.
   };
 
   const startRename = (target: BulkScanSession) => {
@@ -436,8 +585,7 @@ export default function BulkScanPage() {
         setSession(null);
         setStage('library');
         setPhoto(null);
-        setAnalysis(null);
-        setCorrectingId(null);
+            setCorrectingId(null);
       }
     } catch (deleteError) {
       setError(deleteError instanceof Error ? deleteError.message : 'The session could not be deleted.');
@@ -954,28 +1102,6 @@ export default function BulkScanPage() {
           )}
         </section>
 
-        {stage === 'identify' && (
-          <p
-            className="mt-4 flex items-start gap-2 rounded-xl border border-accent-500/20 bg-accent-500/[0.06] px-4 py-3 text-sm text-ink-200"
-            data-testid="bulk-identify-status"
-            role="status"
-          >
-            {!analysis ? (
-              <>
-                <Loader2 size={17} className="mt-0.5 shrink-0 animate-spin text-accent-400" />
-                <span>
-                  <span className="font-semibold text-white">Processing card…</span> Reading the name, set, number and
-                  price. The result appears below in a few seconds.
-                </span>
-              </>
-            ) : (
-              <span>
-                High-confidence matches are added automatically. For an unclear card, choose the match and press
-                Add and scan next for <span className="font-semibold text-white">{session.name}</span>.
-              </span>
-            )}
-          </p>
-        )}
       </div>
 
       {stage === 'capture' && (
@@ -991,16 +1117,24 @@ export default function BulkScanPage() {
       )}
 
       {stage === 'identify' && photo && (
-        <IdentifyPage
+        <BulkBatchResults
           photo={photo}
-          cached={analysis}
-          onAnalysis={handleAnalysis}
-          onConfirm={handleConfirm}
+          result={batchResult}
+          items={batchItems}
+          defaultLanguage={session.language}
+          busy={batchBusy}
+          progress={batchProgress}
+          error={batchError}
+          onAdd={addBatchCard}
+          onDismiss={dismissBatchCard}
+          onRemoveAdded={removeAddedBatchCard}
+          onAddAllVerified={addAllVerifiedBatch}
           onRetake={handleRetake}
-          language={session.language}
-          onLanguageChange={handleLanguageChange}
-          quickPrice={{ percentageInput: session.percentageInput, condition: session.defaultCondition }}
-          confirmLabel="Add and scan next"
+          onOpenCards={() => {
+            stopCameraStream();
+            setStage('cards');
+            scrollTop();
+          }}
         />
       )}
 

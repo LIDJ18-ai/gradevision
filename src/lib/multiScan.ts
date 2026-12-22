@@ -278,7 +278,9 @@ async function analyzeDetectedCard(
   const readingStart = performance.now();
   const prefilterPromise: Promise<VisualPrefilter | null> = prefilterCardVisual(cropCanvas, visualCrop).catch(() => null);
 
-  const cacheKey = 'reading-v2';
+  // Every detected card has its own OCR cache entry. A shared key made card 2..N
+  // reuse card 1's text inside the same multi-card photo.
+  const cacheKey = `reading-v3:${cardIndex}:${detection.id}`;
   let textReading: CardTextReading;
   let activeCrop = cropCanvas;
   let orientation: 0 | 180 = 0;
@@ -544,7 +546,7 @@ async function analyzeDetectedCard(
   emit(
     1,
     'verify',
-    `Card ${cardIndex + 1}: ${status === 'verified' ? 'verified' : status === 'uncertain' ? 'added as uncertain' : status === 'needs-review' ? 'needs review' : 'unidentified'}.`
+    `Card ${cardIndex + 1}: ${status === 'verified' ? 'verified' : status === 'uncertain' ? 'uncertain, check the collector number' : status === 'needs-review' ? 'needs review' : 'unidentified'}.`
   );
 
   return {
