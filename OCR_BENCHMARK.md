@@ -966,3 +966,114 @@ Starting commit: `330a96b75756ff4f8b95ca2f009151a40eb51b41`. No scanner/UI redes
 - Automatic detection still misses inner/fanned/overlapped cards; manual crop remains necessary for those.
 - The Charizard V exact printing is not verified; only its name/form is recovered.
 - Physical Japanese OCR accuracy was not measured (the only Japanese card is an overlapped inner card not detected automatically).
+
+## Phase 12 — Comprehensive real-world validation (baseline at `34d9a8e`)
+
+This phase is a validation pass. No recognition, preprocessing, scoring or threshold change was made. The only new tracked file is `public/benchmark/real/phase12-test-set.json` (ground truth and explicit missing-ground-truth record) plus this report. All measurements below are from the desktop VM browser using the existing full profile, unless they are in the separate mobile-profile section. Synthetic/composite images are not included in any physical accuracy figure.
+
+### Test set: 12 physical photographs, 22 visible card faces + 1 card-back pile
+
+- **6 single-card photos** (all English, exact identity confirmed):
+  - Blastoise · Base Set 2 `2/130` (hard case, tilted, cut edge)
+  - Blastoise · Base Set 2 `2/130` (dark lighting)
+  - Charizard · Base Set 2 `4/130` (binder page, sleeved, holo glare)
+  - Charizard · Base Set 2 `4/130` (upside-down in case on card backs)
+  - Mewtwo · Base Set 2 `10/130` (figurine/cluttered background)
+  - Pikachu · Neo Genesis `70/111` (sleeved, dark surface, angled, small number)
+- **6 multi-card photos** (5 with visible faces + 1 card-back pile):
+  - `px-37743085.png`: 0 faces, 1 card-back pile.
+  - `px-8811594.jpg`: 2 faces, toploaders and glare. Right card exact **Charizard-GX · Hidden Fates Shiny Vault `SV49/SV94`**. Left card exact printing **missing** (glare obscures title/number).
+  - `px-9343494.jpg`: 2 hand-held toploader faces, Charizard GX 250 HP and Charizard V 220 HP; exact printings **missing** (collector numbers covered/not visible).
+  - `px-9661252.jpg`: 4 fanned faces. Front exact **Charizard · Base Set 2 `4/130`**. Inner left English Charizard V, inner Japanese わるいリザードン and inner Charizard GX: exact printings **missing**.
+  - `px-9661254.jpg`: 4 overlapped toploader faces. Front exact **Charizard · Base Set 2 `4/130`**. Three rear cards: exact printings **missing**.
+  - `px-9661256.jpg`: 4 sleeved/toploader faces under overexposure. Front visible Charizard 120 HP and Japanese わるいリザードン + Charizard GX 250 HP behind; exact printings **missing** (front collector number is optically blurred/overexposed).
+- **Ground truth totals**: 9 faces confirmed exact (`en:base4-2` x2, `en:base4-4` x4, `en:base4-10` x1, `en:neo1-70` x1, `en:sma-SV49` x1: 6 singles + 881 right + 1252 front + 1254 front). **13 faces have missing exact ground truth** and are excluded from exact-printing accuracy. `phase12-test-set.json` records every card and the missing fields.
+- **Coverage**: vintage Base Set 2 (1999–2000), Neo Genesis (2000), modern Sword & Shield-era V and GX cards, English and Japanese, sleeves/hard case/toploaders/binder, dark lighting, holo glare, overexposure, upside-down rotation, angled/single/multi/fanned/overlapped shots.
+- **Coverage gaps (not present in available physical photos)**: no physical **VMAX** card, no physical **VSTAR** card, no confirmed full-art/illustration rare, no physical photos from Diamond & Pearl, Platinum, HeartGold & SoulSilver, Black & White, XY, Sun & Moon, Scarlet & Violet or Mega Evolution, no formal lighting/angle matrix, and no real phone camera test.
+
+### Complete pipeline results — single-card photos (6 photos, 6 visible faces)
+
+| Photo | Detected | OCR name | Collector number read | Exact top-1 | Status | Time |
+| --- | --- | --- | --- | --- | --- | --- |
+| real-blastoise-case.jpg | 1/1 | yes | `2/130` | confirmed | verified | 12.68 s (first scan, cold) |
+| real-blastoise-dark.jpg | 1/1 | yes | `2/130` | confirmed | verified | 4.47 s |
+| real-charizard-binder.jpg | 1/1 | yes (`charizard` in queries; raw first line also read `charmeleon`) | `4/130` | confirmed | verified | 4.97 s |
+| real-charizard-upside-down.png | 1/1 | yes | `4/130` | confirmed | verified | 5.14 s |
+| real-mewtwo-figurine.jpg | 1/1 | yes | `10/130` | confirmed | verified | 3.95 s |
+| real-pikachu-neo-genesis.jpg | 1/1 | yes | none (`70/110` read, rejected against `70/111`) | confirmed | uncertain | 3.01 s |
+
+- Detection recall **6/6 (100%)**; false detections **0**.
+- OCR name accuracy **6/6 (100%)**; collector-number accuracy **5/6 (83.3%)**; exact top-1 **6/6 (100%)**.
+- Verified **5/6 (83.3%)**, uncertain **1/6 (16.7%)**, Needs Review **0/6**, unidentified **0/6**.
+- Verified correctness: **5/5 (100%)** of verified results are exact correct printings.
+- Time: **3.01–5.14 s** warm (5-photo average 4.31 s); first cold scan 12.68 s (model/Tesseract cold start).
+
+### Complete pipeline results — multi-card photos (6 photos, 16 visible faces + 1 card-back pile)
+
+| Photo | Visible faces | Detected faces | Result | Time |
+| --- | --- | --- | --- | --- |
+| px-37743085.png | 0 (1 back pile) | 1 back crop | `card-back`, 0 candidates, no OCR | 0.45 s |
+| px-8811594.jpg | 2 | 2 (2/2) | left `unidentified`; right **verified** Charizard-GX · Hidden Fates Shiny Vault `SV49/SV94` | 15.06 s |
+| px-9343494.jpg | 2 | 2 (2/2) | left `uncertain` top Charizard-GX · Hidden Fates Shiny Vault SV49 (exact ground truth missing; not counted); right `unidentified` (crop clipped title) | 18.87 s |
+| px-9661252.jpg | 4 | 1 (1/4) | front `needs-review` top Charizard · Base Set 2 4 (confirmed exact; reprint guard, no number); 3 inner cards missed | 9.59 s |
+| px-9661254.jpg | 4 | 1 (1/4) | front **verified** Charizard · Base Set 2 4 (`4/130`); 3 rear cards missed | 4.62 s |
+| px-9661256.jpg | 4 | 1 (1/4) | `needs-review` top Charizard · Dragon 100 (inconsistent with vintage card; exact printing ground truth missing; not auto-added); 3 inner cards missed | 9.65 s |
+
+- Detection recall on visible multi-card faces: **7/16 (43.8%)**; false face detections **0**; card-back pile classified correctly **1/1** (0 false faces from it).
+- Among **7 detected face crops**: verified **2/7 (28.6%)**, uncertain **1/7 (14.3%)**, Needs Review **2/7 (28.6%)**, unidentified **2/7 (28.6%)**.
+- Among **16 visible multi-card faces**: verified **2/16 (12.5%)**, uncertain **1/16 (6.3%)**, Needs Review **2/16 (12.5%)**, auto-unidentified **2/16 (12.5%)**, **not detected 9/16 (56.3%)**.
+- Exact top-1 among the 3 multi-card faces with confirmed exact ground truth: **3/3 (100%)** (881 right, 1252 front, 1254 front). Verified among those confirmed cards: **2/3 (66.7%)**; 1 needs-review.
+- OCR name accuracy on detected multi-card crops with confirmed name ground truth: **5/6 (83.3%)**; the failure is the right card in `px-9343494` (crop clipped the title, raw OCR garbage). The unconfirmed left card in 881 is excluded from name accuracy, and the 9 undetected inner cards had no OCR.
+- Collector-number accuracy on multi-card faces with confirmed numbers: **2/3 (66.7%)** (881 `SV49/94` correct; 1254 `4/130` correct; 1252 front number not read). Other inner cards have missing number ground truth.
+- Time on face multi photos: **4.62–18.87 s** (average 11.55 s); card-back photo 0.45 s.
+- **Japanese separate**: 2 visible Japanese cards (わるいリザードン in 1252 and 1256); automatic detection **0/2 (0%)**; no Japanese OCR was run automatically; 0 false Japanese matches. A manual crop of the 1252 Japanese card returned `needs-review`: OCR title `わるいリザー` (partial), top candidate Japanese わるいリザード · ロケット団 `015` (score 0.69), no collector number, not verified, 10.13 s. Exact Japanese printing is unconfirmed; no accuracy percentage is claimed.
+
+### Combined physical totals (22 visible faces; card back separate)
+
+- Detection recall **13/22 (59.1%)**; false detections **0**.
+- OCR name accuracy on detected faces with confirmed name ground truth **11/12 (91.7%)** (singles 6/6 + multi 5/6).
+- Collector-number accuracy on faces with confirmed printed numbers **7/9 (77.8%)** (singles 5/6 + multi 2/3).
+- Exact top-1 printing among confirmed exact faces **9/9 (100%)**.
+- Verified **7/22 (31.8%)** of all visible faces, or **7/13 (53.8%)** of detected faces; uncertain **2/13** detected (15.4%), Needs Review **2/13** (15.4%), auto-unidentified **2/13** (15.4%). Nine faces were not detected.
+- **Verified identification accuracy: 7/7 verified results are correct exact printings (100%). No incorrect printing was automatically verified. No incorrect printing was auto-added.**
+
+### False / unresolved top-1 candidates investigated
+
+1. **`px-9661256` front — top Charizard · Dragon 100 (score 0.73, visual 0.538), `needs-review`.** Evidence wrong/missing: collector number was not read (optically blurred/overexposed); artwork similarity was low-quality because the crop is washed out; the name OCR was correct (`charizard`), so this is an artwork-ranking error among same-name cards, not a wrong name. The same-artwork reprint guard and low confidence kept it in Needs Review. It was **not** auto-added or verified. Exact printing of this front card is missing ground truth; Dragon 100 is inconsistent with the visible vintage Base Set-style layout.
+2. **Manual Charizard V crop from `px-9661252` (exact Phase 10 quad) — top Charizard V · SWSH Black Star Promos SWSH050 (0.71), second Champion's Path 79 (0.70), `needs-review`.** Name/form recovered (`CharizardV` → `Charizard V`), but collector number is outside/occluded and artwork scores were weak (0.34 / 0.32). Exact printing remains unresolved; not auto-selected or verified.
+3. **`px-9343494` right — unidentified.** Crop clipped the title; raw OCR was garbage; no top candidate. Evidence missing was title OCR/detection geometry, not catalogue scoring; no wrong match.
+4. **`px-8811594` left — unidentified.** Glare obscured title and number; no candidate. No false match.
+5. **`px-9343494` left — uncertain top SV49.** Name OCR correct (`charizard gx`); collector number hidden; visual 0.758 supported SV49 but exact ground truth is missing. It stayed uncertain and was not verified; not counted as exact accuracy.
+
+### Mobile profile test (desktop Chromium, 375x812, `?ocrProfile=mobile` forced)
+
+- No physical phone was available. The compact mobile Paddle profile (`PP-OCRv6 tiny`, about 6 MB models) was selected explicitly; Tesseract worker pool stays reduced on a phone-identifying user agent. These are desktop VM browser measurements, not iPhone/Android timings.
+- Paddle tiny cold load: **4.75 s**, worker mode, one successful load (`Worker: ready`), no repeated model loads. Model archives on disk: tiny detector 1.8 MB + tiny recognizer 4.4 MB; shared runtime assets are worker 11 MB + WASM about 24 MB on first use.
+- Main-thread JS heap (`performance.memory`, excludes worker/native memory): 77 MB before load, 94 MB after model load, 107 MB after first single scan, peak **234 MB** after the 2-card `px-8811594` run. No out-of-memory failure; this is not a measure of total phone memory.
+- Timings: first single scan after load **7.59 s** (cold Tesseract/initialization); second single (`px-9661254`) **2.93 s**; 2-card `px-8811594` **11.17 s** total (per-card OCR 8.17 s and 8.94 s, serialized Paddle calls).
+- Compact-profile accuracy differed from full profile in repeated runs: `px-9661254` raw number was read `41/130` by tiny Paddle, but the parser's alternative `4` matched `en:base4-4` and verified the correct printing (UI shows candidate number `4/130`); `px-8811594` right card did **not** verify as SV49 and went to Needs Review with a wrong McDonald's candidate. This is a mobile-profile quality gap, not fixed by lowering thresholds and not hidden in the full-profile tables.
+- At 375x812 viewport the scanner page had `scrollWidth = innerWidth = 375` (no horizontal overflow); visual layout was not screenshot-reviewed in this phase.
+
+### User workflow results (browser, development build; physical photos uploaded)
+
+- **FairScan upload flow**: uploading `real-blastoise-dark.jpg` reached `Identified Blastoise` (Base Set 2 2/130) in 7.67 s and added 1 entry; uploading `px-9661252.jpg` produced `Needs review: Charizard` (not auto-added); uploading the card-back pile produced `Needs review: card not identified` (no guess; continuous-scanner UI does not show the Bulk `card-back` badge).
+- **Needs Review**: confirming the 1252 candidate moved it to the added list (`3 Added`); Clear reviews changed Review 1→0 and showed Undo; Finish produced a session summary with 3 cards.
+- **Duplicate protection**: manual uploads of the same file are deliberately allowed and added two copies; this is the documented upload rule. Camera duplicate blocking was verified by unit tests (`decideFairCardAddition`: same key while present and within the 4 s window is blocked; upload never changes camera state) and with a synthetic canvas camera stream: the scanner stayed live, detected a card, queued Needs review, and did not add repeated frames while the same card stayed in view (counts stayed at 5 scanned / 2 review). This was not a real phone camera; focus, heat, battery and camera smoothness were not tested.
+- **Bulk Scan**: `px-9661254` produced 1 detected, 1 identified, 1 added verified card (Base Set 2 4/130, price shown); `px-9661252` took 10.92 s and produced 1 detected, 1 identified, 0 added, 1 left for review. Manual crop editor opened with 4 handles and live preview. Confirm started processing; Cancel processing kept the editor, preview and crop, showed “Processing cancelled. Your crop is still here.”; Confirm again appended the manual crop as a second card (2 detected, 1 identified, 0 added, 2 left for review). Card-back upload `px-37743085.png` took 2.87 s and showed `Card back · not identified`, 0 identified, 0 added, 1 left for review, no suggestion/add button.
+- **Continuous camera scan simulation**: a desktop Chromium canvas captureStream fake camera started the FairScan loop, detected cards, kept scanning, queued review candidates and blocked duplicate frames. It is not a physical camera validation.
+- **One-photo flow**: `real-charizard-binder.jpg` reached `multi-results` in 14.18 s, verified Base Set 2 4/130, value €190.22. Add to list only added one Buying List row; the button became disabled and a second click did not duplicate it. Save to history added a History row. One-photo card-back upload took 3.78 s and showed `Card back · not identified` with no buying/suggestion action.
+- **History / Buying List**: both pages rendered the saved card; Buying List had 1 row with total 1, History had the new row (plus an older row from earlier sessions in this browser).
+- **Cancel and retry**: verified on Bulk manual-crop processing (cancel keeps crop/editor; retry succeeds and appends the card). No recognition code was changed from this test.
+
+### Before / after measurements
+
+No recognition, preprocessing, scoring, verification or threshold changes were made in Phase 12. Before = after at commit `34d9a8e`; the measurements above re-validate that baseline. The only tracked additions are the Phase 12 physical test-set manifest and this report.
+
+### Remaining limitations and weaknesses
+
+- Automatic detection recall on physical multi-card photos is the largest weakness: 7/16 visible faces (43.8%); 9 inner/fanned/overlapped cards were missed. No hidden-card recovery is claimed.
+- Physical test coverage is small (12 photos, 22 faces) and lacks VMAX, VSTAR, confirmed full-art/illustration rares and most modern generations; no physical Japanese card was auto-detected.
+- No physical phone/camera validation: all timings are desktop VM browser; mobile results are a forced compact-profile simulation. Mobile tiny model showed a real quality gap on the hard SV49 card and raw-number misread on 1254 (canonical alternative still verified).
+- Overexposed/blurred collector numbers cannot be recovered honestly without a sharper photo.
+- Continuous scanner treats card backs as unidentified Needs Review rather than showing the Bulk `card-back` label; considered a UX gap for a future phase, not changed here.
+- Compliance with exact-printing verification and the reprint guard was preserved throughout; no verification threshold was lowered.

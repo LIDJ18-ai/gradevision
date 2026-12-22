@@ -1,0 +1,282 @@
+{
+  "schema": "pokescan-phase12-physical-test-set-v1",
+  "createdAt": "2026-12-22",
+  "note": "Physical photographs only. Exact card identity is recorded only where it is visible and confirmed. Missing ground truth is marked explicitly and is never inferred from a scanner result. No catalogue composite or synthetic image is part of this test set.",
+  "summary": {
+    "photos": 12,
+    "singleCardPhotos": 6,
+    "multiCardPhotos": 6,
+    "visibleCardFaces": 22,
+    "cardBackPiles": 1,
+    "visibleJapaneseCards": 2,
+    "confirmedExactCardIdentities": 9,
+    "unconfirmedExactPrintings": 13
+  },
+  "coverage": {
+    "englishCards": "Present in all 12 photos.",
+    "japaneseCards": "Visible in multi-card photos px-9661252 and px-9661256 (わるいリザードン). Both are overlapped inner cards and neither was detected automatically.",
+    "generationsObserved": [
+      "Base Set 2 (vintage, 1999-2000)",
+      "Neo Genesis (vintage, 2000)",
+      "Modern Sword & Shield era (Charizard V / GX cards; exact printings mostly unconfirmed)"
+    ],
+    "cardFormsObserved": [
+      "Charizard V (px-9661252 left card and px-9343494 right card; exact printings unconfirmed)",
+      "Charizard GX / Charizard-GX (px-8811594, px-9343494, px-9661252, px-9661254, px-9661256; only px-8811594 right card confirmed as Hidden Fates Shiny Vault SV49)",
+      "Vintage Charizard, Blastoise, Mewtwo, Pikachu"
+    ],
+    "missingCoverage": [
+      "No physical VMAX card photograph",
+      "No physical VSTAR card photograph",
+      "No confirmed full-art or illustration rare card photograph",
+      "No physical photographs from Diamond & Pearl, Platinum, HeartGold & SoulSilver, Black & White, XY, Sun & Moon, Scarlet & Violet or Mega Evolution",
+      "No formal lighting/angle matrix; photos are available snapshots",
+      "No real-phone or real-camera test was possible"
+    ],
+    "setups": [
+      "hard case",
+      "dark lighting",
+      "binder page with holo glare",
+      "upside-down rotation",
+      "figurine / cluttered background",
+      "sleeve on dark surface, angled",
+      "toploader display with glare",
+      "hand-held toploaders",
+      "fanned cards with overlap",
+      "overlapped cards in toploaders",
+      "sleeved/toploader cards under overexposure"
+    ]
+  },
+  "photos": [
+    {
+      "id": "real-blastoise-case",
+      "file": "real-blastoise-case.jpg",
+      "split": "single",
+      "expectedVisibleFaces": 1,
+      "expectedCardBacks": 0,
+      "cards": [
+        {
+          "groundTruth": { "language": "en", "key": "en:base4-2", "name": "Blastoise", "setName": "Base Set 2", "collectorNumber": "2/130" },
+          "groundTruthStatus": "confirmed",
+          "notes": "Hard case, tilted, cut top edge."
+        }
+      ]
+    },
+    {
+      "id": "real-blastoise-dark",
+      "file": "real-blastoise-dark.jpg",
+      "split": "single",
+      "expectedVisibleFaces": 1,
+      "expectedCardBacks": 0,
+      "cards": [
+        {
+          "groundTruth": { "language": "en", "key": "en:base4-2", "name": "Blastoise", "setName": "Base Set 2", "collectorNumber": "2/130" },
+          "groundTruthStatus": "confirmed",
+          "notes": "Dark lighting."
+        }
+      ]
+    },
+    {
+      "id": "real-charizard-binder",
+      "file": "real-charizard-binder.jpg",
+      "split": "single",
+      "expectedVisibleFaces": 1,
+      "expectedCardBacks": 0,
+      "cards": [
+        {
+          "groundTruth": { "language": "en", "key": "en:base4-4", "name": "Charizard", "setName": "Base Set 2", "collectorNumber": "4/130" },
+          "groundTruthStatus": "confirmed",
+          "notes": "Binder page, sleeved, holo glare."
+        }
+      ]
+    },
+    {
+      "id": "real-charizard-upside-down",
+      "file": "real-charizard-upside-down.png",
+      "split": "single",
+      "expectedVisibleFaces": 1,
+      "expectedCardBacks": 0,
+      "cards": [
+        {
+          "groundTruth": { "language": "en", "key": "en:base4-4", "name": "Charizard", "setName": "Base Set 2", "collectorNumber": "4/130" },
+          "groundTruthStatus": "confirmed",
+          "notes": "In case, upside down on card-back pile; single-card photo."
+        }
+      ]
+    },
+    {
+      "id": "real-mewtwo-figurine",
+      "file": "real-mewtwo-figurine.jpg",
+      "split": "single",
+      "expectedVisibleFaces": 1,
+      "expectedCardBacks": 0,
+      "cards": [
+        {
+          "groundTruth": { "language": "en", "key": "en:base4-10", "name": "Mewtwo", "setName": "Base Set 2", "collectorNumber": "10/130" },
+          "groundTruthStatus": "confirmed",
+          "notes": "Beside figurine, cluttered background."
+        }
+      ]
+    },
+    {
+      "id": "real-pikachu-neo-genesis",
+      "file": "real-pikachu-neo-genesis.jpg",
+      "split": "single",
+      "expectedVisibleFaces": 1,
+      "expectedCardBacks": 0,
+      "cards": [
+        {
+          "groundTruth": { "language": "en", "key": "en:neo1-70", "name": "Pikachu", "setName": "Neo Genesis", "collectorNumber": "70/111" },
+          "groundTruthStatus": "confirmed",
+          "notes": "Sleeved on dark surface, angled, small number."
+        }
+      ]
+    },
+    {
+      "id": "stress-card-backs",
+      "file": "stress/px-37743085.png",
+      "split": "multi",
+      "expectedVisibleFaces": 0,
+      "expectedCardBacks": 1,
+      "cards": [],
+      "notes": "Pile of card backs. No front-face identity applies; expected behavior is card-back classification and no guess."
+    },
+    {
+      "id": "stress-8811594",
+      "file": "stress/px-8811594.jpg",
+      "split": "multi",
+      "expectedVisibleFaces": 2,
+      "expectedCardBacks": 0,
+      "cards": [
+        {
+          "groundTruth": null,
+          "groundTruthStatus": "missing_exact_printing",
+          "visible": "Charizard-GX card in toploader, left; glare obscures title and collector number.",
+          "notes": "Do not score exact identity; left crop was unidentified."
+        },
+        {
+          "groundTruth": { "language": "en", "key": "en:sma-SV49", "name": "Charizard-GX", "setName": "Hidden Fates Shiny Vault", "collectorNumber": "SV49/SV94" },
+          "groundTruthStatus": "confirmed",
+          "visible": "Charizard-GX 250 HP, right toploader; SV49/SV94 visible.",
+          "notes": "Exact printing confirmed from the printed collector number."
+        }
+      ]
+    },
+    {
+      "id": "stress-9343494",
+      "file": "stress/px-9343494.jpg",
+      "split": "multi",
+      "expectedVisibleFaces": 2,
+      "expectedCardBacks": 0,
+      "cards": [
+        {
+          "groundTruth": null,
+          "groundTruthStatus": "missing_exact_printing",
+          "visible": "Charizard GX 250 HP, hand-held toploader left; collector number hidden.",
+          "notes": "Visible name and form are Charizard GX; exact printing unconfirmed."
+        },
+        {
+          "groundTruth": null,
+          "groundTruthStatus": "missing_exact_printing",
+          "visible": "Charizard V 220 HP, hand-held toploader right; collector number not visible/covered.",
+          "notes": "Visible name and form are Charizard V; exact printing unconfirmed."
+        }
+      ]
+    },
+    {
+      "id": "stress-9661252",
+      "file": "stress/px-9661252.jpg",
+      "split": "multi",
+      "expectedVisibleFaces": 4,
+      "expectedCardBacks": 0,
+      "cards": [
+        {
+          "groundTruth": null,
+          "groundTruthStatus": "missing_exact_printing",
+          "visible": "English Charizard V, leftmost in toploader, partially overlapped; manual crop target from Phase 10.",
+          "notes": "Name/form Charizard V; collector number hidden, exact printing unconfirmed."
+        },
+        {
+          "groundTruth": null,
+          "groundTruthStatus": "missing_exact_printing",
+          "visible": "Japanese わるいリザードン (Dark Charizard), inner left; overlapped.",
+          "language": "ja",
+          "notes": "Exact Japanese printing unconfirmed; automatic pipeline did not detect this card."
+        },
+        {
+          "groundTruth": null,
+          "groundTruthStatus": "missing_exact_printing",
+          "visible": "English Charizard GX 250 HP, inner right; partially covered.",
+          "notes": "Exact printing unconfirmed."
+        },
+        {
+          "groundTruth": { "language": "en", "key": "en:base4-4", "name": "Charizard", "setName": "Base Set 2", "collectorNumber": "4/130" },
+          "groundTruthStatus": "confirmed",
+          "visible": "Front Base Set 2 Charizard; collector number 4/130 visible on the card.",
+          "notes": "Exact printing confirmed."
+        }
+      ]
+    },
+    {
+      "id": "stress-9661254",
+      "file": "stress/px-9661254.jpg",
+      "split": "multi",
+      "expectedVisibleFaces": 4,
+      "expectedCardBacks": 0,
+      "cards": [
+        {
+          "groundTruth": null,
+          "groundTruthStatus": "missing_exact_printing",
+          "visible": "Rear overlapped card in toploader (Charizard GX area); exact printing unconfirmed."
+        },
+        {
+          "groundTruth": null,
+          "groundTruthStatus": "missing_exact_printing",
+          "visible": "Rear overlapped card in toploader; exact printing unconfirmed."
+        },
+        {
+          "groundTruth": null,
+          "groundTruthStatus": "missing_exact_printing",
+          "visible": "Rear overlapped card in toploader (partially visible Team Rocket-era border); exact printing unconfirmed."
+        },
+        {
+          "groundTruth": { "language": "en", "key": "en:base4-4", "name": "Charizard", "setName": "Base Set 2", "collectorNumber": "4/130" },
+          "groundTruthStatus": "confirmed",
+          "visible": "Front Base Set 2 Charizard; collector number 4/130 visible.",
+          "notes": "Exact printing confirmed."
+        }
+      ]
+    },
+    {
+      "id": "stress-9661256",
+      "file": "stress/px-9661256.jpg",
+      "split": "multi",
+      "expectedVisibleFaces": 4,
+      "expectedCardBacks": 0,
+      "cards": [
+        {
+          "groundTruth": null,
+          "groundTruthStatus": "missing_exact_printing",
+          "visible": "Overexposed Japanese わるいリザードン (Dark Charizard), left inner toploader.",
+          "language": "ja"
+        },
+        {
+          "groundTruth": null,
+          "groundTruthStatus": "missing_exact_printing",
+          "visible": "Middle inner card, blurred; exact printing unconfirmed."
+        },
+        {
+          "groundTruth": null,
+          "groundTruthStatus": "missing_exact_printing",
+          "visible": "Charizard GX 250 HP, right inner toploader; exact printing unconfirmed."
+        },
+        {
+          "groundTruth": null,
+          "groundTruthStatus": "missing_exact_printing",
+          "visible": "Front Charizard 120 HP; collector number is optically blurred/overexposed and not readable. Exact printing unconfirmed.",
+          "notes": "Do not guess the printing; the observed top candidate Charizard Dragon 100 is inconsistent with the vintage card layout and is not auto-verified."
+        }
+      ]
+    }
+  ]
+}
