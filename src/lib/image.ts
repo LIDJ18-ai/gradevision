@@ -118,9 +118,9 @@ export async function fileToPhoto(file: File): Promise<PhotoInput> {
 }
 
 /** Capture one video frame into a downscaled canvas (no JPEG encode/decode round trip). */
-export function captureVideoCanvas(video: HTMLVideoElement): HTMLCanvasElement {
+export function captureVideoCanvas(video: HTMLVideoElement, maxSide: number = MAX_PHOTO_SIDE): HTMLCanvasElement {
   if (!video.videoWidth || !video.videoHeight) throw new Error('The camera has not produced a frame yet.');
-  const scale = Math.min(1, MAX_PHOTO_SIDE / Math.max(video.videoWidth, video.videoHeight));
+  const scale = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight));
   const width = Math.round(video.videoWidth * scale);
   const height = Math.round(video.videoHeight * scale);
   const canvas = makeCanvas(width, height);

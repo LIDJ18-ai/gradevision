@@ -515,3 +515,58 @@ Code changes for phone reliability (not measured on a phone):
   the status badge shows a spinner while identifying.
 
 Manual phone test procedure: [MOBILE_TEST_PROCEDURE.md](MOBILE_TEST_PROCEDURE.md).
+
+## Phase 5 — iPhone OCR failure fix and diagnostics (2026-12-22)
+
+### Reported real-iPhone failure (previous Preview build)
+A real iPhone test of the previous Preview reported in Local Diagnostics:
+OCR worker status Failed, model loading Failed, error "no available backend
+found", and runtime error "wasm RangeError: Out of memory". The camera ran,
+but cards were often wrong or sent to Needs Review, and scanning was slow.
+That build loaded the 31 MB PP-OCRv6 small pair and 24 MB ORT WASM in a worker
+with no memory circuit breaker. No physical iPhone was available in this
+environment, so the Phase 5 fix is NOT verified on a real iPhone.
+
+### Changes
+- Phones (iOS, Android, or low-memory device) use PP-OCRv6 tiny det+rec
+  (1.8 MB + 4.4 MB) instead of the 31 MB small pair. Desktop keeps small.
+- Only one model pair is loaded. The worker is tried first; if it fails, the
+  main thread is tried once with the same models. After that the Paddle engine
+  stays failed (no reload on each camera frame) and card reading uses
+  Tesseract.js free OCR. Local Diagnostics has a safe "Retry OCR engine" button.
+- Number OCR predict calls run one at a time.
+- Phones use one Tesseract worker per language instead of four, and camera
+  frames are captured at 1600 px instead of 2400 px.
+- Local Diagnostics now shows: device profile, worker attempt, runtime/backend,
+  model loading, recovery attempts, memory-failure flag, number OCR reads,
+  OCR error text, and last scan duration.
+- Diagnostics query override `?ocrProfile=mobile` allows the compact profile to
+  be tested on desktop. It does not replace real phone testing.
+
+### Desktop Preview tests of the compact (mobile) profile (not real iPhone)
+Tested on the deployed Preview in the cloud desktop browser with
+`?ocrProfile=mobile`:
+- Engine load in worker: about 3 s; model 1.8 MB det + 4.4 MB rec.
+- Real physical Charizard binder photo (1400 px, upload): identified as
+  Charizard, Base Set 2 4/130. Added as Uncertain because tiny OCR did not
+  confirm the number. Scan 8.33 s (number OCR last read 1.37 s). Desktop small
+  model on the same photo: verified in 5.67 s.
+- Failure path with model downloads blocked: worker and main thread each
+  attempted once, status became "Failed — free OCR fallback active", recovery
+  attempts and error text appeared. The card was still read by Tesseract and
+  added with the amber Uncertain marker, not verified. Second scan made no new
+  model requests (4 total from the first attempt). Tapping "Retry OCR engine"
+  after restoring downloads returned the engine to Ready (Web Worker).
+- These are desktop timings for the compact profile. They are not iPhone
+  timings.
+
+### Identification safety
+- Verified still requires name/number/artwork rules with the exact printing;
+  a collector number that disagrees with the candidate blocks verification and
+  goes to Needs Review. Missing number with a clearly read name stays medium
+  confidence (Uncertain marker), never verified.
+- Set symbol remains supporting evidence only.
+
+### Real iPhone results
+None measured in this environment. Follow the OCR section in
+MOBILE_TEST_PROCEDURE.md on your iPhone and record the Diagnostics rows.

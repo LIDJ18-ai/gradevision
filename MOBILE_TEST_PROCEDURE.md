@@ -106,3 +106,23 @@ Check in portrait and landscape:
 
 Report only what you saw. Separate physical phone results from desktop
 results. Do not report composite or desktop results as phone results.
+
+## 9. iPhone OCR diagnostics retest (Phase 5)
+
+1. Open the Preview on the iPhone and allow the camera.
+2. Open **Diagnostics**. Wait for **OCR worker status** to settle.
+   - Expected on a phone: Device profile "Phone / low memory · mobile model
+     profile", runtime "Web Worker · wasm · phone profile · model tiny".
+   - Record the exact **Model loading**, **Recovery attempts**, **Memory failure
+     detected**, **OCR error**, **Number OCR reads** and **Last scan duration**
+     rows.
+3. Scan one clear physical card. Record: name, set, number, verified or
+   Uncertain, and scan duration.
+4. If status says "Failed — free OCR fallback active": scan three more cards.
+   Check that the card is never marked verified without a matching collector
+   number, and that Needs Review works. Tap **Retry OCR engine** once. Record
+   whether it returns to Ready or fails again.
+5. Scan 20 cards in one session. Note wrong names, wrong numbers, cards sent
+   to Needs Review, scan durations, phone heat, and whether the preview stays
+   smooth.
+6. Report the Diagnostics error text exactly as shown.

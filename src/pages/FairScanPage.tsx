@@ -39,6 +39,7 @@ import {
 } from '@/lib/camera';
 import { warmOcr } from '@/lib/ocr';
 import { getPaddleOcr } from '@/lib/paddleOcr';
+import { isMobileDevice } from '@/lib/deviceProfile';
 import {
   assessFrameQuality,
   frameSignature,
@@ -1213,7 +1214,9 @@ export default function FairScanPage({ onOpenBulkScan, onOpenOnePhoto, autoStart
         let frameCanvas: HTMLCanvasElement;
         let quality: FrameQuality;
         try {
-          frameCanvas = captureVideoCanvas(video);
+          // Phones capture a smaller frame (1600 px) to cut canvas memory and
+          // copy cost per camera frame; desktop keeps the 2400 px frame.
+          frameCanvas = captureVideoCanvas(video, isMobileDevice() ? 1600 : 2400);
           quality = assessFrameQuality(frameCanvas);
         } catch {
           break;

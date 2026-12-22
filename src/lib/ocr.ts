@@ -1,6 +1,7 @@
 import { createWorker, PSM } from 'tesseract.js';
 import { TESSERACT_JAPANESE_LANGUAGES, TESSERACT_LATIN_LANGUAGES } from '@/data/languages';
 import { extractCardNumber, pickBestNumber } from '@/lib/ocrParse';
+import { isMobileDevice } from '@/lib/deviceProfile';
 import type { OcrReading, ParsedNumber } from '@/types';
 import {
   OCR_CACHE_METHOD,
@@ -60,7 +61,11 @@ const PROFILE_LANGUAGES: Record<OcrProfile, string> = {
 
 // A small warm pool. One photo with 10 cards reuses these workers for every
 // crop instead of starting a worker per card; independent crops run in parallel.
-const MAX_WORKERS: Record<OcrProfile, number> = { latin: 4, japanese: 2 };
+// Phones keep one worker per profile to avoid memory pressure from several
+// WASM instances at the same time.
+const MAX_WORKERS: Record<OcrProfile, number> = isMobileDevice()
+  ? { latin: 1, japanese: 1 }
+  : { latin: 4, japanese: 2 };
 
 interface WorkerSlot {
   profile: OcrProfile;

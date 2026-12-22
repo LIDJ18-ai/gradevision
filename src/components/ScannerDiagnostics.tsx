@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
-import { getPaddleOcrStatus, subscribePaddleOcrStatus, type PaddleOcrStatus } from '@/lib/paddleOcr';
+import { RefreshCw, X } from 'lucide-react';
+import { getPaddleOcrStatus, subscribePaddleOcrStatus, retryPaddleOcr, type PaddleOcrStatus } from '@/lib/paddleOcr';
+import { getPaddleOcr } from '@/lib/paddleOcr';
+import { isMobileDevice } from '@/lib/deviceProfile';
 
 export interface ScannerDiagnosticsView {
   cameraMode: string;
@@ -35,27 +37,54 @@ function timeText(value: string | null): string {
 }
 
 function engineStateText(status: PaddleOcrStatus): string {
-  if (status.state === 'loading') return 'Loading';
-  if (status.state === 'ready') return 'Ready';
-  if (status.state === 'error') return 'Failed';
+  if (status.state === 'loading') return 'Loading models';
+  if (status.state === 'ready') return status.mode === 'worker' ? 'Ready (Web Worker)' : 'Ready (main thread fallback)';
+  if (status.state === 'error') return 'Failed — free OCR fallback active';
   return 'Not started';
 }
 
 function modelStateText(status: PaddleOcrStatus): string {
-  if (status.state === 'loading') return 'Loading PP-OCRv6 small models (about 31 MB on first use)';
-  if (status.state === 'ready') return 'PP-OCRv6 small detector and recogniser loaded';
+  if (status.state === 'loading') return `Loading ${status.modelLabel}`;
+  if (status.state === 'ready') return `${status.modelLabel} loaded`;
   if (status.state === 'error') return `Model loading failed: ${status.error ?? 'unknown error'}`;
-  return 'Not started';
+  return `Selected: ${status.modelLabel}`;
 }
 
 function ocrModeText(status: PaddleOcrStatus): string {
-  if (status.state !== 'ready') return '—';
+  const profile = `${status.profile === 'mobile' ? 'phone profile' : 'desktop profile'} · model ${status.profile === 'mobile' ? 'tiny' : 'small'}`;
+  if (status.state === 'error') return `wasm requested · worker ${status.workerState} · ${profile}`;
+  if (status.state !== 'ready') return `wasm requested · worker ${status.workerState} · ${profile}`;
   if (status.mode === 'main') {
     return status.fallbackReason
-      ? `Main thread fallback (worker failed: ${status.fallbackReason})`
-      : 'Main thread fallback';
+      ? `Main thread fallback after worker error · ${profile}`
+      : `Main thread fallback · ${profile}`;
   }
-  return 'Web Worker';
+  return `Web Worker · wasm · ${profile}`;
+}
+
+function workerStateText(status: PaddleOcrStatus): string {
+  if (status.workerState === 'ready') return 'Worker ready';
+  if (status.workerState === 'loading') return 'Starting worker';
+  if (status.workerState === 'failed') {
+    return `Worker failed: ${status.workerError ?? 'unknown error'}`;
+  }
+  return 'Not started';
+}
+
+function recoveryText(status: PaddleOcrStatus): string {
+  if (status.attempts.length === 0) return 'No attempt yet';
+  return status.attempts.join(' → ');
+}
+
+function predictText(status: PaddleOcrStatus): string {
+  if (status.predictCount === 0 && status.predictFailures === 0) return 'No number OCR read yet';
+  const parts: string[] = [];
+  if (status.predictCount > 0) {
+    parts.push(`${status.predictCount} ${status.predictCount === 1 ? 'read' : 'reads'}${status.lastReadMs != null ? ` · last ${status.lastReadMs} ms` : ''}`);
+  }
+  if (status.predictFailures > 0) parts.push(`${status.predictFailures} failed`);
+  if (status.lastBackend) parts.push(status.lastBackend);
+  return parts.join(' · ');
 }
 
 function memoryText(): string {
@@ -147,15 +176,43 @@ export default function ScannerDiagnostics({
 
         <div>
           <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-ink-400">OCR</p>
+          <Row label="Device profile" value={`${isMobileDevice() ? 'Phone / low memory' : 'Desktop'} · ${engine.profile} model profile`} testId="diag-device-profile" />
           <Row label="OCR worker status" value={engineStateText(engine)} testId="diag-ocr-status" />
-          <Row label="Runtime used" value={ocrModeText(engine)} testId="diag-ocr-mode" />
+          <Row label="Worker attempt" value={workerStateText(engine)} testId="diag-worker-status" />
+          <Row label="Runtime / backend" value={ocrModeText(engine)} testId="diag-ocr-mode" />
           <Row label="Model loading" value={modelStateText(engine)} testId="diag-model-status" />
+          <Row label="Recovery attempts" value={recoveryText(engine)} testId="diag-ocr-recovery" />
+          <Row label="Memory failure detected" value={engine.memoryFailure ? 'Yes — see OCR error' : 'No'} testId="diag-ocr-memory-failure" />
+          <Row label="Number OCR reads" value={predictText(engine)} testId="diag-ocr-reads" />
+          {engine.error && (
+            <Row label="OCR error" value={engine.error} testId="diag-ocr-error" />
+          )}
           <Row
             label="Browser support"
             value={`Worker ${workerSupported ? 'yes' : 'no'} · WebAssembly ${wasmSupported ? 'yes' : 'no'} · threads ${sharedMemory ? 'yes' : 'no'}`}
             testId="diag-browser-support"
           />
           <Row label="Memory (heap)" value={memoryText()} testId="diag-memory" />
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="btn-secondary h-9 px-3 text-xs"
+              disabled={engine.state === 'loading'}
+              onClick={() => {
+                retryPaddleOcr();
+                void getPaddleOcr().catch(() => {
+                  // The diagnostics rows show the failure details.
+                });
+              }}
+              data-testid="diag-retry-ocr"
+            >
+              <RefreshCw size={14} />
+              {engine.state === 'loading' ? 'Loading…' : 'Retry OCR engine'}
+            </button>
+            <span className="text-[10px] text-ink-500">
+              Name OCR and number OCR fall back to Tesseract.js when Paddle fails. A failed engine is not reloaded on each frame.
+            </span>
+          </div>
         </div>
       </div>
 

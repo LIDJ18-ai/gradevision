@@ -6,7 +6,7 @@ import {
 } from '@/lib/collectorNumber';
 import { cleanTitleLine, extractCardNumber, extractNameQueries, normalizeLocalId } from '@/lib/ocrParse';
 import { recognizeDetailed, type DetailedOcrResult } from '@/lib/ocr';
-import { isPaddleOcrConfigured, recognizeWithPaddle } from '@/lib/paddleOcr';
+import { getPaddleOcrStatus, isPaddleOcrConfigured, isPaddleOcrUsable, recognizeWithPaddle } from '@/lib/paddleOcr';
 import type { NormalizedBox, NumberSide } from '@/lib/cardLayout';
 import type { ParsedNumber } from '@/types';
 
@@ -833,7 +833,7 @@ export async function readCardNumber(
   // Stage 0: PaddleOCR (PP-OCRv6 small, on-device).
   //  0a: fast combined left+right number corners (handles every era layout).
   //  0b: full bottom band when the corners did not give a reliable number.
-  if (isPaddleOcrConfigured()) {
+  if (isPaddleOcrConfigured() && isPaddleOcrUsable()) {
     const paddleCard = options.paddleCanvas ?? card;
     try {
       const corners = makePaddleCornerBand(paddleCard);
@@ -932,6 +932,14 @@ export async function readCardNumber(
     if (paddleDecision.accepted) {
       return finalize(paddleDecision);
     }
+  } else if (isPaddleOcrConfigured() && getPaddleOcrStatus().state === 'error') {
+    const status = getPaddleOcrStatus();
+    debug.push({
+      label: 'paddle-stage-0',
+      text: `unavailable until manual retry: ${status.error ?? 'engine failed'}`.slice(0, 180),
+      confidence: 0,
+      parsed: null,
+    });
   }
 
   // Stage 1: coarse bottom-information localization.
