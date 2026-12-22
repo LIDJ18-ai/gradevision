@@ -18,6 +18,16 @@ import { profileForNumberSide } from '@/lib/cardLayout';
 import { classifyCardKindFromCanvas } from '@/lib/cardKind';
 import { manualCropToDetection, rotateCanvasBy, type CropRotation, type ManualQuad } from '@/lib/manualCrop';
 
+function japaneseLetterCount(text: string): number {
+  return (text.match(/[\u3040-\u30ff\u3400-\u9fff]/gu) ?? []).length;
+}
+
+/** True when Japanese OCR must run for a Latin-profile reading. */
+export function shouldRunJapaneseReader(reading: Pick<CardTextReading, 'topText' | 'name' | 'number'>): boolean {
+  if (japaneseLetterCount(`${reading.topText} ${reading.name.lines.join(' ')}`) > 0) return true;
+  return !reading.name.accepted && !reading.number.accepted;
+}
+
 export interface VerificationOutcome {
   status: 'verified' | 'uncertain' | 'needs-review' | 'unidentified';
   selectedKey: string | null;
@@ -291,6 +301,8 @@ async function analyzeDetectedCard(
   // The collector-number reader needs more pixels than the display crop:
   // tiny vintage fractions are about 10 px tall in a 900 px warp.
   const numberCanvas = rotateCanvasBy(warpCardToCanvas(source, detection.corners, 1400), rotation);
+  // One sharper warp is used only for the tight mobile/desktop number retry.
+  const numberTightCanvas = rotateCanvasBy(warpCardToCanvas(source, detection.corners, 2000), rotation);
   const cropDataUrl = cropCanvas.toDataURL('image/jpeg', 0.93);
   const expandedWarp = rotateCanvasBy(
     warpCardToCanvas(
@@ -316,7 +328,7 @@ async function analyzeDetectedCard(
   passLog.enhancement.push(
     logLine(
       cardIndex,
-      `Crops prepared: display ${cropCanvas.width}×${cropCanvas.height}, number ${numberCanvas.width}×${numberCanvas.height}, visual ${visualCrop.width}×${visualCrop.height}. Unused single-card scan zones were not built.`
+      `Crops prepared: display ${cropCanvas.width}×${cropCanvas.height}, number ${numberCanvas.width}×${numberCanvas.height}, tight number ${numberTightCanvas.width}×${numberTightCanvas.height}, visual ${visualCrop.width}×${visualCrop.height}. Unused single-card scan zones were not built.`
     )
   );
   throwIfAborted(signal);
@@ -415,11 +427,25 @@ async function analyzeDetectedCard(
       log: ['Reused the OCR reading from this photo.'],
     };
   } else {
-    textReading = await readCardText(cropCanvas, { nameCanvas: expandedWarp, numberCanvas, profile });
-    if (!textReading.name.accepted && !textReading.number.accepted) {
+    textReading = await readCardText(cropCanvas, { nameCanvas: expandedWarp, numberCanvas, tightCanvas: numberTightCanvas, profile });
+    const latinHasJapanese = japaneseLetterCount(`${textReading.topText} ${textReading.name.lines.join(' ')}`) > 0;
+    // A Japanese card can produce a Latin-profile line with Japanese glyphs
+    // (or no accepted text at all). Run the Japanese reader for both cases so
+    // Japanese script is never matched through the Latin reading path.
+    if (shouldRunJapaneseReader(textReading)) {
       emit(0.3, 'ocr', `Card ${cardIndex + 1}: trying the Japanese reader…`);
-      const japanese = await readCardText(cropCanvas, { nameCanvas: expandedWarp, numberCanvas, profile: 'japanese' });
-      if (japanese.name.accepted || japanese.number.accepted) {
+      const japanese = await readCardText(cropCanvas, { nameCanvas: expandedWarp, numberCanvas, tightCanvas: numberTightCanvas, profile: 'japanese' });
+      if (latinHasJapanese) {
+        profile = 'japanese';
+        if (
+          (japanese.name.accepted || japanese.number.accepted) &&
+          (japanese.number.accepted ||
+            japaneseLetterCount(japanese.topText) > japaneseLetterCount(textReading.topText) ||
+            japanese.name.confidence > textReading.name.confidence + 15)
+        ) {
+          textReading = japanese;
+        }
+      } else if (japanese.name.accepted || japanese.number.accepted) {
         textReading = japanese;
         profile = 'japanese';
       }
@@ -431,6 +457,7 @@ async function analyzeDetectedCard(
       const rotatedReading = await readCardText(rotated, {
         nameCanvas: rotatedExpanded,
         numberCanvas: rotateCanvas180(numberCanvas),
+        tightCanvas: rotateCanvas180(numberTightCanvas),
         profile: 'latin',
       });
       if (rotatedReading.name.accepted || rotatedReading.number.accepted) {

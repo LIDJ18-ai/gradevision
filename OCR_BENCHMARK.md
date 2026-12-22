@@ -1077,3 +1077,140 @@ No recognition, preprocessing, scoring, verification or threshold changes were m
 - Overexposed/blurred collector numbers cannot be recovered honestly without a sharper photo.
 - Continuous scanner treats card backs as unidentified Needs Review rather than showing the Bulk `card-back` label; considered a UX gap for a future phase, not changed here.
 - Compliance with exact-printing verification and the reprint guard was preserved throughout; no verification threshold was lowered.
+
+---
+
+## Phase 13 — Multi-card detection, Japanese OCR and mobile profile
+
+All Phase 12 images and ground truth in `public/benchmark/real/phase12-test-set.json` were kept unchanged. No new card identity was confirmed from these photos, so the manifest was not extended. Every comparison below uses the same 12 physical photographs and the same original files.
+
+### Root causes (measured before implementation)
+
+1. **Multi-card detection dropped real inner cards after finding them.** On `px-9661252`, `px-9661254` and `px-9661256` the Hough stage produced real quads for the inner cards, but later stages removed them:
+   - `dedupeDetected` used axis-aligned box overlap (`intersection / smaller area > 0.58`, `intersection / union > 0.45`). Overlapped cards have large box overlap even when their card quads are distinct (measured quad overlap 0.26–0.56 on separate overlapped cards versus 0.93–1.00 on duplicate frames). Genuinely overlapped cards were therefore merged away.
+   - A merged envelope candidate (score 0.72) could replace a higher-scoring real inner card (score 0.79) because the tie-break allowed a 0.08 score difference.
+   - The final multi-card trust filter required edge quads with `score >= 0.92` (and foreground coverage >= 0.5). Real partially covered inner-card quads scored 0.74–0.91 and were thrown away. Foreground blobs merged whole piles (fill 0.39–0.49, invalid), so Hough quads were the only source for inner cards.
+   - Result in Phase 12: only the top/front card was kept in 1252/1254/1256 (7/16 visible faces detected, 9 missed).
+2. **Japanese cards were missed for three separate reasons.**
+   - In 1252 the detected Japanese card quad was rotated/misaligned across the Japanese card and the neighbouring GX card. The crop showed the title vertically; OCR returned `ーーン` (noise), and 90/180/270° rotation did not recover a readable title.
+   - The Latin pass accepted a neighbouring English `charizard`/`charizard x` line, so the Japanese profile was never tried even when the crop text contained kana. Japanese title normalization did not join glyph gaps, and the plausible-name check accepted `ーーン`.
+   - Japanese name matching had a tie (`わるいリザー` scored 0.6914 against both `わるいリザード` and `わるいリザードン`). TCGdex has `PMCG4-017 わるいリザードン`; the tie was not broken by the missing final glyph.
+   - In 1256 the overexposed left Japanese card was not detected at all in Phase 12. In Phase 13 it is detected after the geometry fixes, but glare still prevents a usable Japanese title read.
+3. **Mobile OCR profile lost collector-number tails and slash glyphs.** With the compact `PP-OCRv6 tiny` model:
+   - The wide number band on the confirmed 881 right card (`SV49/SV94`) returned `*sV49/SV` / `*sV49/5V9` (missing tail or distorted total). The full profile read `SV49/SV94` correctly. Corner and deep-bottom stages read noise. Re-cropping tightly around the wide-band number line at higher source resolution made the tiny model read `SV49/SV94`.
+   - On the binder Charizard (`4/130`), tiny OCR read `4WI30`, `4U130`, `4W130` in the corner/wide bands. The parser correctly refused to invent a number. A tight crop around the corner line read `4130*`, which the existing slash-less parser accepted as `4/130` against the candidate's set total (no threshold was lowered).
+   - Raising the shared number warp to 1800 px made the full profile read `SV49/5V94` and fail, so the shared wide-band warp was kept at 1400 px. A separate 2000 px warp is used only for the tight retry.
+
+### Changes implemented
+
+- `src/lib/cardDetect.ts`
+  - Added convex polygon intersection helpers (`quadIntersectionArea`, `quadOverlapFraction`) and `isMergedEnvelope`.
+  - Replaced axis-aligned duplicate overlap with quad-overlap dedupe (threshold > 0.62); replacement of a lower-scoring candidate now requires a score within 0.02.
+  - Added `shouldKeepMultiCardCandidate` for the final trust gate: foreground coverage >= 0.5, edge quad score >= 0.74, merged envelopes rejected.
+- `src/lib/cardReader.ts`
+  - Added `tightNumberCropBox` and `makePaddleTightNumberCrop`; Stage 0d runs the same compact engine on a tight crop at higher source resolution (up to 3 number-like lines from wide band or number corners).
+  - Added `normalizeJapaneseTitle` (NFKC half-width conversion, joins spaces between CJK glyphs) and a stricter Japanese plausible-name check that rejects surface-only noise such as `ーーン`.
+- `src/lib/multiScan.ts`
+  - Added `shouldRunJapaneseReader`: the Japanese profile runs when the Latin text contains Japanese script or when both name and collector number were rejected; if Latin accepted a kana line it prefers the Japanese result when the number is accepted or the Japanese text has more letters / higher confidence.
+  - Keeps the 1400 px number warp for the wide band and prepares a separate 2000 px tight-number source canvas; all paths (including 180° rotation) pass it to `readCardText`.
+- `src/tests/phase13.test.ts`: 9 regression tests covering separate overlapped quads vs duplicate/frame quads, merged envelope rejection, 0.79 edge-quad trust vs 0.70 rejection, Japanese title normalization, Japanese reader trigger, Japanese query parsing, tight-crop bounds and edge clamping.
+
+No verification threshold was lowered, no API keys/billing were changed, and no existing feature was removed.
+
+### Phase 12 vs Phase 13 detection (same 12 photos)
+
+| Metric | Phase 12 | Phase 13 |
+| --- | --- | --- |
+| Single-card visible faces detected | 6/6 | 6/6 |
+| Multi-card visible faces detected | 7/16 (43.8%) | **15/16 (93.8%)** |
+| All visible faces detected | 13/22 (59.1%) | **21/22 (95.5%)** |
+| Missed multi-card faces | 9 | **1** (`px-9661256` middle inner card) |
+| False face detections | 0 | 2 (see below) |
+| Duplicate crops | 0 | 0 |
+| Card-back photo handled as back, not face | 1/1 | 1/1 |
+
+Per-photo detection and final result (desktop full OCR profile, browser VM, warm engine):
+
+| Photo | Visible faces | Detected (true) | False / duplicate | Final results | Time |
+| --- | --- | --- | --- | --- | --- |
+| px-37743085.png | 0 (1 back pile) | 0 | 0 / 0 | `card-back`, no guess | 0.55 s |
+| px-8811594.jpg | 2 | 2/2 | 0 / 0 | left `unidentified` (glare); right **verified** Charizard-GX · Hidden Fates Shiny Vault `SV49/SV94` | 17.71 s |
+| px-9343494.jpg | 2 | 2/2 | 1 / 0 | left `uncertain` top SV49 (ground truth missing; not counted); right `unidentified`; false hand crop `unidentified` | 28.94 s |
+| px-9661252.jpg | 4 | 4/4 | 0 / 0 | V-left `unidentified`; Japanese `needs-review` (wrong English top, not auto-added); GX `unidentified`; front `needs-review` top Base Set 2 4 (correct, reprint guard) | 38.57 s |
+| px-9661254.jpg | 4 | 4/4 | 1 / 0 | front **verified** Base Set 2 4 (`4/130`); GX `needs-review` (wrong McDonald's top, not auto-added); rear two `unidentified`; false table crop `unidentified` (read neighbour text `4/130` but was rejected: number/name conflict) | 37.44 s |
+| px-9661256.jpg | 4 | 3/4 | 0 / 0 | left Japanese partial `unidentified`; middle missed; GX `unidentified`; front `needs-review` top Charizard Dragon 100 (wrong, not auto-added) | 43.12 s |
+
+- Recall is measured against confirmed visible faces in the manifest, including faces whose exact printing is unconfirmed. The two false face detections are the bottom-right table/front fragment in 1254 and the hand/wrist region in 934. Neither was identified or added; the 1254 false crop was rejected because its number/name evidence conflicted.
+
+### A. Single-card photographs (desktop full profile, Phase 13)
+
+| Photo | Detection | Name | Number | Top-1 exact | Status | Time |
+| --- | --- | --- | --- | --- | --- | --- |
+| real-blastoise-case.jpg | 1/1 | Blastoise | `2/130` | confirmed | verified | 8.17 s (first scan after page load) |
+| real-blastoise-dark.jpg | 1/1 | Blastoise | `2/130` | confirmed | verified | 5.04 s |
+| real-charizard-binder.jpg | 1/1 | Charizard | `4/130` | confirmed | verified | 4.82 s |
+| real-charizard-upside-down.png | 1/1 | Charizard | `4/130` | confirmed | verified | 5.71 s |
+| real-mewtwo-figurine.jpg | 1/1 | Mewtwo | `10/130` | confirmed | verified | 4.38 s |
+| real-pikachu-neo-genesis.jpg | 1/1 | Pikachu | none (`70/110` rejected against `70/111`) | confirmed | uncertain | 2.69 s |
+
+- Detection recall **6/6**; false detections **0**.
+- Name accuracy **6/6 (100%)**; collector-number accuracy **5/6 (83.3%)**; exact top-1 **6/6 (100%)**; verified correctness **5/5 (100%)**.
+- Verified **5/6**, uncertain **1/6**, Needs Review **0**, unidentified **0**.
+- Time: warm 5-photo average **4.53 s** (4.38–5.71 s), median **5.04 s**; all-6 median **4.93 s**; first scan 8.17 s.
+
+### B. Multi-card photographs (desktop full profile, Phase 13)
+
+- Visible-face detection recall **15/16 (93.8%)**; missed faces **1** (middle card in 1256); false detections **2**; duplicate detections **0**.
+- Status among the **15 true detected faces**: verified **2**, uncertain **1**, Needs Review **4**, unidentified **8**. Unidentified includes glare/overlapped cards with unusable text. Auto-added: **3** (2 verified + 1 uncertain); no wrong card was auto-verified.
+- Among the 3 faces with confirmed exact ground truth: top-1 correct **3/3**; verified **2/3** (1254 front, 881 right); 1252 front stayed Needs Review because the number was not read.
+- Among the **2 false face crops**: both `unidentified`, neither added (0 false verified, 0 false added).
+- Name accuracy on detected crops with confirmed name ground truth: **5/6** (934 right crop still clips the title; left 881 has missing ground truth). Collector-number accuracy on confirmed numbers: **2/3** (881 `SV49/94`, 1254 `4/130`; 1252 front number not read).
+- Time on face multi photos: 17.71–43.12 s (average **33.15 s**); card-back photo 0.55 s. Multi-card time increased because 2–5 cards now run full OCR instead of 1.
+- Combined physical totals: verified **7/21 detected true faces** (7/22 visible faces; the 2 false crops were unidentified and not counted), verified correctness **7/7 (100%)**, exact top-1 on confirmed faces **9/9 (100%)**, and no incorrect printing auto-added.
+
+### C. Language: English vs Japanese
+
+- **English** (20 visible faces: 6 single + 14 multi): all 6 singles identified top-1 (5 verified, 1 uncertain); multi confirmed-exact top-1 3/3 with 2 verified. Multi English detected 13/14 (the missed middle card in 1256 is English). No English card was auto-verified wrongly.
+- **Japanese** (2 visible faces: わるいリザードン in 1252 and 1256): detected **2/2** (1252 full quad, 1256 partial left card; Phase 12 was 0/2). Japanese OCR/matching was run or enabled when Latin failed or returned kana, but neither card was correctly identified or verified:
+  - 1252: the detected quad is rotated across the Japanese card and neighbour. Latin text read `charizard x`; Japanese pass read noise `ーーン`. Final status `needs-review` with wrong English top candidate (McDonald's Collection 2024 1), not auto-added. Exact Japanese printing remains unconfirmed.
+  - 1256: left card detected but overexposed; Japanese profile produced no usable catalogue match. Final status `unidentified`, not auto-added.
+  - Japanese auto-verified **0/2**; Japanese auto-added **0/2**; wrong Japanese match **0**. No Japanese accuracy percentage is claimed because exact Japanese printing ground truth is missing.
+
+### D. Device profile: Desktop vs Mobile profile (same photos, desktop Chromium; NOT real iPhone)
+
+All mobile rows were forced with `?ocrProfile=mobile` on the same desktop VM Chromium; this is a compact-profile test, not real-device validation.
+
+| Set | Desktop full | Mobile compact (tiny) |
+| --- | --- | --- |
+| Single detection | 6/6, 0 false | 6/6, 0 false |
+| Single verified / uncertain / NR / unid | 5 / 1 / 0 / 0 | 5 / 1 / 0 / 0 |
+| Single top-1 / name / number | 6/6 / 6/6 / 5/6 | 6/6 / 6/6 / 5/6 |
+| Single times | warm avg 4.53 s, median 5.04 s (all-6 median 4.93 s) | avg 5.61 s, median 5.55 s (after 1.99 s engine init) |
+| Multi detection | 15/16, 2 false, 0 dup | 15/16, 2 false, 0 dup |
+| Multi true-face status (verified / uncertain / NR / unid) | 2 / 1 / 4 / 8 | 1 / 2 / 4 / 8 |
+| Multi confirmed top-1 / verified correctness | 3/3 / 2/2 | 3/3 / 1/1 |
+| Multi times (face photos) | 17.71–43.12 s | 10.70–22.73 s |
+
+- Model/engine: compact `PP-OCRv6 tiny` (about 6 MB on first use: detector ~1.8 MB + recognizer ~4.4 MB), worker mode, one load attempt. Initialization measured **1.99 s**; no repeated model download/init in the runs (one `Worker: ready`). Full profile uses the small model; no desktop-sized model is loaded on the mobile profile.
+- Main-thread JS heap (`performance.memory`, excludes worker/native memory) on the mobile-profile page: 453 MB before load, 453 MB after load, 732 MB after the full scan batch. This VM browser had prior page state; it is not comparable to the Phase 12 isolated 77→234 MB measurement and is not total phone memory.
+- Mobile fixes verified: 881 right now verifies `SV49/94` (tiny wide read `*sV49/SV`; tight retry read `SV49/SV94` from the same tiny engine); binder Charizard now verifies `4/130` from tight corner read `4130*` accepted as slash-less `4/130`; 1254 front became `uncertain` (tiny read `41130`, parser kept alternative `4`, name score low) instead of verified — the remaining compact-profile gap is not hidden.
+- Failures remain visible in Diagnostics pass logs (`paddle-tight-*` labels) and failed cards stay Needs Review/Uncertain; no failed OCR was shown as verified.
+
+### E. Image conditions (desktop, Phase 13)
+
+| Condition | Photos | Faces detected | Notes |
+| --- | --- | --- | --- |
+| Overlapping / fanned | 1252, 1254, 1256 | 11/12 | 1252 4/4, 1254 4/4, 1256 3/4 (middle missed); 2 false crops in 1254/934 overall |
+| Sleeves / toploaders | 1252, 1254, 1256, 881, 934, binder, pikachu, upside-down | all cards found | 881 left glare prevented reading; 1256 overexposed inner cards mostly unreadable |
+| Glare / dark / overexposure | blastoise-dark, binder, 881, 1256 | 1/1, 1/1, 2/2, 3/4 | dark and glare single photos verified; 1256 inner cards overexposed |
+| Rotated | upside-down Charizard | 1/1 | verified via 180° path |
+| Cluttered background | mewtwo-figurine | 1/1 | verified |
+| Card back | 37743085 | 1 back crop | classified `back`, no OCR/guess |
+
+### Remaining Phase 13 limitations
+
+- One visible face is still missed (middle card in 1256) and two false face detections remain (table/front fragment in 1254, hand/wrist in 934). They cannot be separated reliably with the current edge/coverage features without dropping real overlapped cards.
+- Japanese cards are now detected but not yet read/matched correctly. The 1252 detected quad for the Japanese card is still misaligned; the Japanese reader needs a better per-card quad and a real Japanese catalogue match for partial titles. No Japanese card can be auto-verified from this test set.
+- Mobile compact profile still has a quality gap: 1254 front became uncertain (desktop verified), and 1252/1256 Japanese readings differ from desktop. The 881 and binder fixes were verified on desktop Chromium with forced mobile profile, not on an iPhone.
+- No physical iPhone/Android test was performed; see `MOBILE_TEST_PROCEDURE.md` for the exact tests that remain.
+- Multi-card OCR time is 17–43 s for 2–4 cards on the VM (serialized by design to avoid memory spikes); real-device timing and heat remain untested.

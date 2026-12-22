@@ -126,3 +126,49 @@ results. Do not report composite or desktop results as phone results.
    to Needs Review, scan durations, phone heat, and whether the preview stays
    smooth.
 6. Report the Diagnostics error text exactly as shown.
+
+## 10. iPhone Phase 13 retest (multi-card, Japanese, mobile profile)
+
+Performed in Phase 13: desktop VM Chromium tests of the Preview build with
+`?ocrProfile=mobile` forced, using the 12 physical test-set photos. These are
+**not** iPhone results. Nothing below was performed on a physical iPhone.
+
+Use the latest Preview URL shown in the Phase 13 report:
+https://gradevision-3o7zbz-preview.freebuff.site
+
+1. Open the Preview URL in Safari on the iPhone and allow camera permission.
+2. Open **Diagnostics**. Confirm the OCR row shows the phone / low-memory
+   profile, model **tiny (about 6 MB)**, worker mode, one model load, no
+   repeated loading. Record model loading, recovery attempts, memory failure,
+   OCR error, number OCR reads and last scan duration.
+3. **One card at a time.** Show each of a clear vintage card, a sleeved card,
+   a toploader card and an upside-down card. Record name, number, status
+   (verified / uncertain / Needs review / unidentified) and scan duration.
+   The card must never show verified with a wrong collector number.
+4. **Several cards in one photo.** Photograph 2 cards in sleeves, then 3–4
+   fanned/overlapping cards (like the Phase 13 1252/1254/1256 setups).
+   Check that the camera/upload flow shows how many cards were detected and
+   how many still need review. Check each crop independently; no hidden card
+   area may be invented. Try **Manual crop** on a missed inner card.
+5. **Japanese cards.** Show a physical Japanese card (for example
+   わるいリザードン). Check whether a Japanese title/number is read or
+   whether it stays Needs review/unidentified. It must not be auto-verified
+   from artwork or translated into a wrong English printing. Record the exact
+   Diagnostics log text for the Japanese pass.
+6. **Continuous scanning while changing cards.** Start the camera scanner and
+   cycle 5–10 cards. After each new card: check old results do not remain in
+   the current card panel, the new card is scanned, and a previous card's
+   price/title is not shown for the new card. Remove the card and show it
+   again after 5 seconds to check duplicate blocking works as before.
+7. **Stability, lag, heat and memory.** Note preview smoothness while OCR
+   runs, time from card shown to result, any camera freeze/restart, phone
+   warmth after 10–20 cards, and any memory-related failure. If a failure
+   happens, open **Diagnostics** immediately and copy the exact error text;
+   check **Retry OCR engine** once.
+8. **Old results after a new card.** Present card A, then card B without
+   reloading. Check that card A's name/number/price is gone before card B's
+   result appears, and that an unfinished/failed scan of B never displays A's
+   verified result.
+9. Report back with the iPhone model, iOS version, Safari version, lighting,
+   card form (bare/sleeve/toploader), and what you actually saw. Separate
+   these physical results from desktop emulation results.

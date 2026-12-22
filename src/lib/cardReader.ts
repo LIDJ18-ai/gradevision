@@ -244,7 +244,13 @@ function isPlausibleNameLine(rawLine: string): boolean {
   const longest = Math.max(...words.map((word) => letterCount(word)));
   const totalLetters = letterCount(cleaned);
   const isJapanese = /[\u3040-\u30ff\u3400-\u9fff]/u.test(cleaned);
-  if (isJapanese) return longest >= 2 && words.length <= 3;
+  if (isJapanese) {
+    // Require at least two real kana/kanji characters (not only long-vowel
+    // marks). A Tesseract line such as "ーーン" is noise, not a title.
+    const core = cleaned.replace(/[ー\s]/gu, '');
+    if (core.length < 2 || new Set(core).size < 2) return false;
+    return longest >= 2 && words.length <= 3;
+  }
   const nonSpace = cleaned.replace(/\s+/g, '').length;
   // A card title is short (usually 1-3 words). Long OCR lines with stray
   // symbols or many one-letter tokens are instructions or noise.
@@ -292,8 +298,24 @@ const TITLE_VARIANTS: Array<{ label: string; region: Box; mode: CropMode; psm: '
  * reads a Latin card title on an English card (or a mixed line). Extracting the
  * ASCII part recovers that title instead of discarding the whole line.
  */
+export function normalizeJapaneseTitle(rawLine: string): string {
+  // OCR inserts spaces between Japanese glyphs and can return half-width
+  // katakana. Normalise width and join glyph gaps so catalogue name lookup
+  // sees the printed name as one word.
+  return rawLine
+    .normalize('NFKC')
+    .replace(/([\u3040-\u30ff\u3400-\u9fff])[ \t]+(?=[\u3040-\u30ff\u3400-\u9fff])/gu, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function titleCandidatesFromRaw(rawLine: string): string[] {
   const out: string[] = [];
+  const japaneseRaw = normalizeJapaneseTitle(rawLine);
+  if (/[\u3040-\u30ff\u3400-\u9fff]/u.test(japaneseRaw)) {
+    const cleanedJapanese = cleanTitleLine(japaneseRaw);
+    if (cleanedJapanese && isPlausibleNameLine(cleanedJapanese)) out.push(cleanedJapanese);
+  }
   const ascii = rawLine.replace(/[^\x20-\x7E]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (/[A-Za-z]{3,}/.test(ascii)) {
     const cleanedAscii = cleanTitleLine(ascii);
@@ -605,6 +627,68 @@ function makePaddleWideBottomBand(card: HTMLCanvasElement): HTMLCanvasElement {
   return band;
 }
 
+/**
+ * Tight high-resolution crop around a collector-number line found in the wide
+ * bottom band. The compact mobile model often reads only part of the small
+ * fraction at the full band width (for example "SV49/SV" instead of
+ * "SV49/SV94"). Cropping to the line position and upscaling to 1400 px keeps
+ * the same tiny model but gives the recogniser enough pixels for the tail.
+ */
+/** Card-relative bounds for the tight collector-number crop around one line. */
+export function tightNumberCropBox(box: NormalizedBox): NormalizedBox {
+  const padX = Math.max(0.04, (box.x1 - box.x0) * 0.28);
+  const padY = Math.max(0.03, (box.y1 - box.y0) * 1.2);
+  return {
+    x0: Math.max(0, box.x0 - padX),
+    x1: Math.min(1, box.x1 + padX),
+    y0: Math.max(0, box.y0 - padY),
+    y1: Math.min(1, box.y1 + padY),
+  };
+}
+
+function makePaddleTightNumberCrop(card: HTMLCanvasElement, box: NormalizedBox): {
+  canvas: HTMLCanvasElement;
+  infoFor: (polygon: Array<{ x: number; y: number }>) => ReadingInfo | null;
+} {
+  const { x0, x1, y0, y1 } = tightNumberCropBox(box);
+  const sx = Math.round(card.width * x0);
+  const sy = Math.round(card.height * y0);
+  const sw = Math.max(8, Math.round(card.width * (x1 - x0)));
+  const sh = Math.max(8, Math.round(card.height * (y1 - y0)));
+  const outW = 1400;
+  const outH = Math.max(48, Math.round((outW * sh) / sw));
+  const padPx = Math.round(outW * 0.08);
+  const padPy = Math.round(outH * 0.08);
+  const canvas = makeCanvas(outW + padPx * 2, outH + padPy * 2);
+  const ctx = get2d(canvas);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(card, sx, sy, sw, sh, padPx, padPy, outW, outH);
+  const infoFor = (polygon: Array<{ x: number; y: number }>): ReadingInfo | null => {
+    if (polygon.length === 0) return null;
+    let minX = 1;
+    let minY = 1;
+    let maxX = 0;
+    let maxY = 0;
+    let sumX = 0;
+    for (const point of polygon) {
+      const cx = Math.max(0, Math.min(1, x0 + ((point.x - padPx) / outW) * (x1 - x0)));
+      const cy = Math.max(0, Math.min(1, y0 + ((point.y - padPy) / outH) * (y1 - y0)));
+      minX = Math.min(minX, cx);
+      maxX = Math.max(maxX, cx);
+      minY = Math.min(minY, cy);
+      maxY = Math.max(maxY, cy);
+      sumX += cx;
+    }
+    const mapped = clampBox({ x0: minX, y0: minY, x1: maxX, y1: maxY });
+    if (!mapped) return null;
+    return { side: sumX / polygon.length < 0.5 ? 'left' : 'right', box: mapped };
+  };
+  return { canvas, infoFor };
+}
+
 /** Map a line from the wider bottom band (top 75%) back to card coordinates. */
 function wideBottomBandInfo(polygon: Array<{ x: number; y: number }>, width: number, height: number): ReadingInfo | null {
   if (polygon.length === 0) return null;
@@ -852,7 +936,7 @@ function bottomBandInfo(polygon: Array<{ x: number; y: number }>, width: number,
  */
 export async function readCardNumber(
   card: HTMLCanvasElement,
-  options: { paddleCanvas?: HTMLCanvasElement } = {}
+  options: { paddleCanvas?: HTMLCanvasElement; tightCanvas?: HTMLCanvasElement } = {}
 ): Promise<NumberReading> {
   const debug: NumberVariantDebug[] = [];
   const readings: NumberRead[] = [];
@@ -978,18 +1062,25 @@ export async function readCardNumber(
   //  0b: full bottom band when the corners did not give a reliable number.
   if (isPaddleOcrConfigured() && isPaddleOcrUsable()) {
     const paddleCard = options.paddleCanvas ?? card;
+    const cornerLines: Array<{
+      text: string;
+      polygon: Array<{ x: number; y: number }>;
+      info?: { side: 'left' | 'right' | null; box?: NormalizedBox | null };
+    }> = [];
     try {
       const corners = makePaddleCornerBand(paddleCard);
       const paddle = await recognizeWithPaddle(corners.canvas);
       paddle.lines.forEach((line, index) => {
         addContext(line.text);
+        const info = corners.infoFor(line.polygon) ?? undefined;
+        cornerLines.push({ text: line.text, polygon: line.polygon, info });
         addNumberReading(
           readings,
           debug,
           `paddle-corner-${index + 1}`,
           line.text,
           line.score * 100,
-          corners.infoFor(line.polygon) ?? undefined
+          info
         );
       });
       if (paddle.lines.length === 0) {
@@ -1081,9 +1172,13 @@ export async function readCardNumber(
     // Stage 0c: wide bottom band (75% to 100%). A detected crop with a sleeve
     // or hand margin can put the collector number above the 84% band; for
     // example a Shiny Charizard GX in a toploader reads SV49/SV94 here.
+    let wideLines: Array<{ text: string; polygon: Array<{ x: number; y: number }> }> = [];
+    let wideSize = { width: 1, height: 1 };
     try {
       const wide = makePaddleWideBottomBand(paddleCard);
+      wideSize = { width: wide.width, height: wide.height };
       const paddle = await recognizeWithPaddle(wide);
+      wideLines = paddle.lines;
       paddle.lines.forEach((line, index) => {
         addContext(line.text);
         addNumberReading(
@@ -1111,6 +1206,71 @@ export async function readCardNumber(
     if (!wideDecision.accepted) wideDecision = acceptStrongGroup(wideDecision) ?? wideDecision;
     if (wideDecision.accepted) {
       return finalize(wideDecision);
+    }
+
+    // Stage 0d: tight crop around a number-like line from the wide band or
+    // number corners. This uses the same model (the compact one on phones)
+    // and fixes reads where a band loses digits or reads "/" as "W"/"U".
+    const numberLike = (text: string) => {
+      if (!/[0-9]/.test(text)) return false;
+      if (/(?:\/|%|\.)/.test(text)) return true;
+      return text.length <= 10 && /^[0-9A-Za-z★*|]+$/.test(text) && /[A-Za-z]/.test(text);
+    };
+    const tightCandidates: Array<{ text: string; box?: NormalizedBox }> = [];
+    for (const line of wideLines) {
+      if (!numberLike(line.text)) continue;
+      tightCandidates.push({
+        text: line.text,
+        box: wideBottomBandInfo(line.polygon, wideSize.width, wideSize.height)?.box ?? undefined,
+      });
+    }
+    for (const line of cornerLines) {
+      if (!numberLike(line.text)) continue;
+      // Only corner lines that look like a fraction with a misread slash.
+      if (!/(?:\/|%|\.|[WIUwiu])/.test(line.text)) continue;
+      tightCandidates.push({ text: line.text, box: line.info?.box ?? undefined });
+    }
+    let tightAttempts = 0;
+    for (const candidate of tightCandidates) {
+      if (tightAttempts >= 3) break;
+      const info = candidate;
+      if (!info.box) continue;
+      tightAttempts += 1;
+      debug.push({
+        label: `paddle-tight-${tightAttempts}-box`,
+        text: `${info.box.x0.toFixed(3)},${info.box.y0.toFixed(3)}-${info.box.x1.toFixed(3)},${info.box.y1.toFixed(3)}`,
+        confidence: 0,
+        parsed: null,
+      });
+      try {
+        const tight = makePaddleTightNumberCrop(options.tightCanvas ?? paddleCard, info.box);
+        const paddle = await recognizeWithPaddle(tight.canvas);
+        paddle.lines.forEach((tightLine, index) => {
+          addContext(tightLine.text);
+          addNumberReading(
+            readings,
+            debug,
+            `paddle-tight-${tightAttempts}-${index + 1}`,
+            tightLine.text,
+            tightLine.score * 100,
+            tight.infoFor(tightLine.polygon) ?? undefined
+          );
+        });
+        if (paddle.lines.length === 0) {
+          debug.push({ label: `paddle-tight-${tightAttempts}`, text: '(no text)', confidence: 0, parsed: null });
+        }
+        let tightDecision = decideCollectorNumber(readings);
+        if (!tightDecision.accepted) tightDecision = acceptStrongGroup(tightDecision) ?? tightDecision;
+        if (tightDecision.accepted) return finalize(tightDecision);
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        debug.push({
+          label: `paddle-tight-${tightAttempts}`,
+          text: `unavailable: ${detail}`.slice(0, 140),
+          confidence: 0,
+          parsed: null,
+        });
+      }
     }
   } else if (isPaddleOcrConfigured() && getPaddleOcrStatus().state === 'error') {
     const status = getPaddleOcrStatus();
@@ -1250,12 +1410,20 @@ export async function readCardNumber(
 /** Run both reading stages and return a scanner-compatible OCR reading. */
 export async function readCardText(
   card: HTMLCanvasElement,
-  options: { nameCanvas?: HTMLCanvasElement; numberCanvas?: HTMLCanvasElement; profile?: OcrProfile } = {}
+  options: {
+    nameCanvas?: HTMLCanvasElement;
+    numberCanvas?: HTMLCanvasElement;
+    tightCanvas?: HTMLCanvasElement;
+    profile?: OcrProfile;
+  } = {}
 ): Promise<CardTextReading> {
   const profile = options.profile ?? 'latin';
   // The title reader (Tesseract.js) and the collector-number reader (PaddleOCR
   // or Tesseract fallback) are independent, so they run at the same time.
-  const numberPromise = readCardNumber(card, { paddleCanvas: options.numberCanvas });
+  const numberPromise = readCardNumber(card, {
+    paddleCanvas: options.numberCanvas,
+    tightCanvas: options.tightCanvas,
+  });
   let name = await readCardName(card, profile);
   const log: string[] = [];
   // A detected box can cut off the top of a tilted card or case. If no valid

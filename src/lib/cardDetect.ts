@@ -1581,6 +1581,120 @@ function boxOverlapArea(a: { x: number; y: number; width: number; height: number
   return ix * iy;
 }
 
+function signedArea(points: Point[]): number {
+  let sum = 0;
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i];
+    const b = points[(i + 1) % points.length];
+    sum += a.x * b.y - b.x * a.y;
+  }
+  return sum / 2;
+}
+
+function cross(o: Point, a: Point, b: Point): number {
+  return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+}
+
+function segmentIntersection(p1: Point, p2: Point, p3: Point, p4: Point): Point {
+  const d1x = p2.x - p1.x;
+  const d1y = p2.y - p1.y;
+  const d2x = p4.x - p3.x;
+  const d2y = p4.y - p3.y;
+  const denom = d1x * d2y - d1y * d2x;
+  if (Math.abs(denom) < 1e-9) return { x: p1.x, y: p1.y };
+  const t = ((p3.x - p1.x) * d2y - (p3.y - p1.y) * d2x) / denom;
+  return { x: p1.x + d1x * t, y: p1.y + d1y * t };
+}
+
+/** Sutherland-Hodgman clip of a convex polygon by another convex polygon. */
+function clipConvexPolygon(subject: Point[], clip: Point[]): Point[] {
+  let output = subject;
+  const orientation = signedArea(clip) >= 0 ? 1 : -1;
+  for (let i = 0; i < clip.length && output.length > 0; i++) {
+    const a = clip[i];
+    const b = clip[(i + 1) % clip.length];
+    const input = output;
+    output = [];
+    for (let j = 0; j < input.length; j++) {
+      const current = input[j];
+      const previous = input[(j + input.length - 1) % input.length];
+      const currentInside = cross(a, b, current) * orientation >= -1e-9;
+      const previousInside = cross(a, b, previous) * orientation >= -1e-9;
+      if (currentInside) {
+        if (!previousInside) output.push(segmentIntersection(previous, current, a, b));
+        output.push(current);
+      } else if (previousInside) {
+        output.push(segmentIntersection(previous, current, a, b));
+      }
+    }
+  }
+  return output;
+}
+
+/** Intersection area of two card quadrilaterals (source or working pixels). */
+export function quadIntersectionArea(a: Point[], b: Point[]): number {
+  if (a.length < 3 || b.length < 3) return 0;
+  const clipped = clipConvexPolygon(a, b);
+  return clipped.length >= 3 ? polygonArea(clipped) : 0;
+}
+
+/** Intersection area divided by the smaller quad area. */
+export function quadOverlapFraction(a: Point[], b: Point[]): number {
+  const smaller = Math.min(polygonArea(a), polygonArea(b));
+  if (smaller <= 0) return 0;
+  return quadIntersectionArea(a, b) / smaller;
+}
+
+function pointInPolygonRaw(x: number, y: number, pts: Point[]): boolean {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const xi = pts[i].x;
+    const yi = pts[i].y;
+    const xj = pts[j].x;
+    const yj = pts[j].y;
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi || 1e-9) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** True when a card quad is a merged envelope that contains two or more distinct cards. */
+export function isMergedEnvelope(
+  candidate: { corners: Point[]; center: Point; detectionScore: number },
+  others: Array<{ corners: Point[]; center: Point; detectionScore: number }>
+): boolean {
+  let contained = 0;
+  for (const other of others) {
+    if (other === candidate) continue;
+    if (other.detectionScore < candidate.detectionScore - 0.02) continue;
+    const overlap = quadOverlapFraction(candidate.corners, other.corners);
+    if (overlap < 0.55) continue;
+    if (!pointInPolygonRaw(other.center.x, other.center.y, candidate.corners)) continue;
+    contained += 1;
+  }
+  return contained >= 2;
+}
+
+/**
+ * Multi-card candidate gate. Foreground components keep their full-outline
+ * trust rule. Edge quads from fanned/overlapped cards typically score
+ * 0.74-0.91 because part of a border is covered by a neighbour, so they are
+ * kept once they are distinct card quads. Merged envelopes around two or more
+ * cards are rejected.
+ */
+export function shouldKeepMultiCardCandidate<
+  T extends {
+    corners: Point[];
+    center: Point;
+    detectionScore: number;
+    source: DetectedCard['source'];
+  }
+>(card: T, cards: readonly T[]): boolean {
+  if (card.source === 'foreground') return card.detectionScore >= 0.5;
+  if (card.detectionScore < 0.74) return false;
+  if (isMergedEnvelope(card, [...cards])) return false;
+  return true;
+}
+
 /**
  * A large edge-line quad can span several clean foreground cards (for example
  * a table edge through a grid of cards). It is not one card: reject any
@@ -1603,7 +1717,7 @@ export function spansMultipleCleanCards(
   return overlaps >= 2;
 }
 
-function dedupeDetected(cards: DetectedCard[]): DetectedCard[] {
+function dedupeDetected(cards: DetectedCard[], debugLog?: string[]): DetectedCard[] {
   const cleanForeground = cards
     .filter((card) => card.source === 'foreground' && card.fillRatio >= 0.62)
     .map((card) => card.box);
@@ -1639,8 +1753,17 @@ function dedupeDetected(cards: DetectedCard[]): DetectedCard[] {
         angleDelta >= 12 &&
         angleDelta <= 45 &&
         centerDistance > minSizeNow * 0.5;
+      // Overlapping physical cards have overlapping axis-aligned boxes even
+      // when their card quadrilaterals only share a narrow strip. Compare the
+      // actual card quads, not the bounding boxes.
+      const polyOverlap = quadOverlapFraction(card.corners, other.corners);
+      // A real card behind another visible card shares only part of its card
+      // quad (measured 0.26-0.56 in the fanned photos). A duplicate quad, an
+      // inner artwork frame or a partial half-card fragment is mostly
+      // contained in the better candidate (0.93-1.00). Use that difference to
+      // keep separate overlapped cards while removing duplicates.
       const heavyBoxOverlap =
-        smallerArea > 0 && inter / smallerArea > 0.58 && !separateStrongPair;
+        smallerArea > 0 && inter / smallerArea > 0.58 && polyOverlap > 0.62 && !separateStrongPair;
       if (heavyBoxOverlap) {
         const otherIsCleanForeground = other.source === 'foreground' && other.fillRatio >= 0.62;
         if (cardAreaPrecheck > otherAreaPrecheck * 1.15) {
@@ -1655,7 +1778,7 @@ function dedupeDetected(cards: DetectedCard[]): DetectedCard[] {
           const bothEdgeQuads =
             card.source === 'hough-split' &&
             other.source === 'hough-split' &&
-            card.detectionScore >= other.detectionScore - 0.08 &&
+            card.detectionScore >= other.detectionScore - 0.02 &&
             card.fillRatio >= other.fillRatio - 0.05;
           const clearlyBetterShape = card.detectionScore >= other.detectionScore + 0.05 && card.fillRatio >= other.fillRatio - 0.03;
           if (
@@ -1664,8 +1787,10 @@ function dedupeDetected(cards: DetectedCard[]): DetectedCard[] {
             bothEdgeQuads ||
             (largerIsTightForeground && card.fillRatio >= other.fillRatio)
           ) {
+            debugLog?.push(`DEDUPE_REPLACE ${card.box.x},${card.box.y} ${card.detectionScore.toFixed(2)} replaces ${other.box.x},${other.box.y} ${other.detectionScore.toFixed(2)}`);
             kept.splice(k, 1);
           } else {
+            debugLog?.push(`DEDUPE_DROP ${card.box.x},${card.box.y} ${card.detectionScore.toFixed(2)} contained in ${other.box.x},${other.box.y} ${other.detectionScore.toFixed(2)}`);
             duplicate = true;
             break;
           }
@@ -1684,6 +1809,7 @@ function dedupeDetected(cards: DetectedCard[]): DetectedCard[] {
           continue;
         }
         if (otherIsCleanForeground || other.detectionScore >= card.detectionScore - 0.15) {
+          debugLog?.push(`DEDUPE_DROP heavy ${card.box.x},${card.box.y} ${card.detectionScore.toFixed(2)} vs ${other.box.x},${other.box.y} ${other.detectionScore.toFixed(2)}`);
           duplicate = true;
           break;
         }
@@ -1695,15 +1821,15 @@ function dedupeDetected(cards: DetectedCard[]): DetectedCard[] {
       // enough. Two physically separate cards in a fan have different angles or
       // centres farther apart.
       {
-        const ix0 = Math.max(0, Math.min(card.box.x + card.box.width, other.box.x + other.box.width) - Math.max(card.box.x, other.box.x));
-        const iy0 = Math.max(0, Math.min(card.box.y + card.box.height, other.box.y + other.box.height) - Math.max(card.box.y, other.box.y));
-        const inter0 = ix0 * iy0;
-        const minArea0 = Math.max(1, Math.min(card.box.width * card.box.height, other.box.width * other.box.height));
         let angleDelta0 = Math.abs(card.angleDeg - other.angleDeg) % 180;
         if (angleDelta0 > 90) angleDelta0 = 180 - angleDelta0;
         const maxDim0 = Math.max(card.widthPx, card.heightPx, other.widthPx, other.heightPx);
         const distance0 = Math.hypot(card.center.x - other.center.x, card.center.y - other.center.y);
-        if (inter0 / minArea0 > 0.3 && angleDelta0 <= 8 && distance0 < maxDim0 * 0.6) return true;
+        const overlap0 = quadOverlapFraction(card.corners, other.corners);
+        if (overlap0 > 0.3 && angleDelta0 <= 8 && distance0 < maxDim0 * 0.6) return true;
+        // Different rotation and a clearly shifted centre means a second card
+        // in a fan, not a duplicate quad of the same card.
+        if (overlap0 > 0.62 && (angleDelta0 <= 12 || distance0 < maxDim0 * 0.22)) return true;
       }
       const ix = Math.max(0, Math.min(card.box.x + card.box.width, other.box.x + other.box.width) - Math.max(card.box.x, other.box.x));
       const iy = Math.max(0, Math.min(card.box.y + card.box.height, other.box.y + other.box.height) - Math.max(card.box.y, other.box.y));
@@ -1729,7 +1855,10 @@ function dedupeDetected(cards: DetectedCard[]): DetectedCard[] {
       const distance = Math.hypot(dx, dy);
       const minSize = Math.min(card.widthPx, card.heightPx, other.widthPx, other.heightPx);
       if (distance > minSize * 0.6) return false;
-      if (union > 0 && inter / union > 0.45) return true;
+      if (union > 0 && inter / union > 0.45 && quadOverlapFraction(card.corners, other.corners) > 0.45) {
+        debugLog?.push(`DEDUPE_SOME ${card.box.x},${card.box.y} ${card.detectionScore.toFixed(2)} vs ${other.box.x},${other.box.y} ${other.detectionScore.toFixed(2)}`);
+        return true;
+      }
       return false;
     });
     if (!duplicate) kept.push(card);
@@ -2328,7 +2457,12 @@ export function detectCardsInCanvas(
     if (!solidCardForeground && card.box.width > sourceWidth * 0.9 && card.box.height > sourceHeight * 0.45) return false;
     return true;
   });
-  let cards = dedupeDetected(detected);
+  debug.push(`DETECTED_PREFILTER=${detected.length}`);
+  let cards = dedupeDetected(detected, debug);
+  debug.push(
+    `AFTER_DEDUPE=${cards.length}`,
+    ...cards.slice(0, 20).map((card, i) => `DD_${i + 1}=src:${card.source},score:${card.detectionScore.toFixed(2)},fill:${card.fillRatio.toFixed(2)},partial:${Boolean(card.partial)},box:${Math.round(card.box.x)},${Math.round(card.box.y)}-${Math.round(card.box.x + card.box.width)},${Math.round(card.box.y + card.box.height)},corners:${card.corners.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(' ')}`)
+  );
   // In a multi-candidate photo, a much weaker edge-line candidate next to a
   // clear card is usually a shelf object, a fragment of a card, or two cards
   // merged into one box. Keep only strong edge quads (foreground components
@@ -2336,10 +2470,16 @@ export function detectCardsInCanvas(
   // passes, keep the single best candidate instead of several doubtful crops.
   let discardedCandidates = 0;
   if (cards.length > 1) {
-    const trusted = cards.filter((card) =>
-      card.source === 'foreground' ? card.detectionScore >= 0.5 : card.detectionScore >= 0.92
-    );
+    // Edge quads on real fanned/overlapped cards typically score 0.74-0.91
+    // (part of the border is covered by the neighbour). Keep these once they
+    // are distinct card quads, and drop any merged envelope around several
+    // cards. Foreground components stay trusted by their full outline.
+    const trusted = cards.filter((card) => shouldKeepMultiCardCandidate(card, cards));
     discardedCandidates = cards.length - trusted.length;
+    debug.push(
+      `TRUSTED=${trusted.length},DISCARDED=${discardedCandidates}`,
+      ...trusted.slice(0, 20).map((card, i) => `TR_${i + 1}=src:${card.source},score:${card.detectionScore.toFixed(2)},box:${Math.round(card.box.x)},${Math.round(card.box.y)}-${Math.round(card.box.x + card.box.width)},${Math.round(card.box.y + card.box.height)}`)
+    );
     cards = trusted.length > 0 ? trusted : [cards[0]];
   }
   const totalFound = cards.length;
