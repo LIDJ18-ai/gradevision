@@ -1,6 +1,6 @@
-import { FlaskConical, History, Layers, ScanLine, ShieldCheck, ShoppingCart } from 'lucide-react';
+import { ClipboardList, FlaskConical, History, Layers, ScanLine, ShieldCheck, ShoppingCart } from 'lucide-react';
 
-export type AppView = 'scan' | 'bulk-scan' | 'buying-list' | 'history' | 'limits' | 'benchmark';
+export type AppView = 'scan' | 'cart' | 'bulk-scan' | 'buying-list' | 'history' | 'limits' | 'benchmark';
 
 interface HeaderProps {
   view: AppView;
@@ -36,6 +36,20 @@ export default function Header({ view, onNavigate }: HeaderProps) {
           </button>
           <button
             type="button"
+            className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-sm font-bold transition-colors sm:px-3 ${
+              view === 'cart'
+                ? 'border-accent-300 bg-accent-400 text-ink-950'
+                : 'border-accent-500/35 bg-accent-500/10 text-accent-200 hover:bg-accent-500/20'
+            }`}
+            onClick={() => onNavigate('cart')}
+            aria-label="Cart"
+            data-testid="nav-cart"
+          >
+            <ShoppingCart size={16} />
+            <span>Cart</span>
+          </button>
+          <button
+            type="button"
             className={navClass(view === 'bulk-scan')}
             onClick={() => onNavigate('bulk-scan')}
             aria-label="Bulk scan"
@@ -49,8 +63,9 @@ export default function Header({ view, onNavigate }: HeaderProps) {
             className={navClass(view === 'buying-list')}
             onClick={() => onNavigate('buying-list')}
             aria-label="Buying list"
+            data-testid="nav-buying-list"
           >
-            <ShoppingCart size={16} />
+            <ClipboardList size={16} />
             <span className="hidden sm:inline">Buying list</span>
           </button>
           <button

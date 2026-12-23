@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Header, { type AppView } from '@/components/Header';
 import PhotoScanPage from '@/pages/PhotoScanPage';
+import CartPage from '@/pages/CartPage';
 import HistoryPage from '@/pages/HistoryPage';
 import LimitsPage from '@/pages/LimitsPage';
 import RealBenchmarkPage from '@/pages/RealBenchmarkPage';
@@ -13,7 +14,7 @@ function viewFromHash(): AppView {
   const hash = window.location.hash.replace(/^#\/?/, '');
   // Old continuous-scanner links now open the photo-first scanner.
   if (hash === 'fair-scan' || hash === 'one-photo') return 'scan';
-  return hash === 'bulk-scan' || hash === 'buying-list' || hash === 'history' || hash === 'limits' || hash === 'benchmark'
+  return hash === 'cart' || hash === 'bulk-scan' || hash === 'buying-list' || hash === 'history' || hash === 'limits' || hash === 'benchmark'
     ? hash
     : 'scan';
 }
@@ -78,6 +79,7 @@ export default function App() {
 
       <main className="flex-1">
         {view === 'scan' && <PhotoScanPage />}
+        {view === 'cart' && <CartPage />}
         {view === 'bulk-scan' && <BulkScanPage />}
         {view === 'buying-list' && <BuyingListPage onScan={scanNext} />}
         {view === 'history' && <HistoryPage onScan={scanNext} />}

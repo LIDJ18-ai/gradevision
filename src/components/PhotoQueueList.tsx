@@ -8,7 +8,9 @@ import { collectionPriceFor } from '@/lib/collection';
 import { variantLabel } from '@/lib/variants';
 import { searchCatalogueManual } from '@/lib/identify';
 import type { PhotoJob, PhotoJobDecision } from '@/lib/photoQueue';
+import { normalizeCartCondition, type CartDraft } from '@/lib/cart';
 import CardImage from '@/components/CardImage';
+import AddToCartDialog from '@/components/AddToCartDialog';
 
 const SEARCHABLE_LANGUAGES = LANGUAGES.filter((language) => language.tcgdex != null);
 
@@ -270,6 +272,18 @@ function QueueCardRow({
   const added = decision.status === 'added';
   const uncertain = decision.status === 'identified' || (added && decision.uncertain);
   const needsReview = decision.status === 'needs-review';
+  const cartDraft: CartDraft | null =
+    candidate && variant && !isBack && !detectionFailed && (added || uncertain)
+      ? {
+          card: candidate,
+          variant,
+          confidence: added && !decision.uncertain ? (decision.confirmedByUser ? 'confirmed' : 'verified') : 'uncertain',
+          condition: normalizeCartCondition(decision.condition),
+          source: 'photo',
+          sourceId: job.id,
+          note: added && !decision.uncertain ? null : 'Added from an uncertain scan result. No price until corrected.',
+        }
+      : null;
 
   return (
     <div className="flex gap-3 border-t border-ink-800/80 pt-3 first:border-t-0 first:pt-0" data-testid={`photo-card-${job.id}-${card.index}`} data-card-status={card.status}>
@@ -406,6 +420,17 @@ function QueueCardRow({
                 {showReview ? 'Hide choices' : uncertain ? 'Choose printing' : 'Review card'}
               </button>
             )}
+          </div>
+        )}
+
+        {cartDraft && (
+          <div className="mt-2">
+            <AddToCartDialog
+              draft={cartDraft}
+              label={cartDraft.confidence === 'uncertain' ? 'Add to cart · uncertain' : 'Add to cart'}
+              className={`min-h-[44px] px-3 text-xs ${cartDraft.confidence === 'uncertain' ? 'btn-secondary border-amber-400/40 text-amber-100' : 'btn-primary'}`}
+              testId={`photo-add-to-cart-${job.id}-${card.index}`}
+            />
           </div>
         )}
 

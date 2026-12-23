@@ -26,9 +26,9 @@ export default function CardImage({ imageBase, alt, size = 'low', className = ''
 
   if (!src || failed) {
     return (
-      <div className={`${baseClass} flex flex-col items-center justify-center gap-2 border border-ink-700 text-ink-400`}>
+      <div className={`${baseClass} flex flex-col items-center justify-center gap-2 border border-ink-700 text-ink-400`} data-testid="card-image-unavailable">
         <ImageOff size={22} />
-        <span className="px-2 text-center text-[10px] font-medium uppercase tracking-wider">No card image</span>
+        <span className="px-2 text-center text-[10px] font-medium uppercase tracking-wider">Image unavailable</span>
       </div>
     );
   }

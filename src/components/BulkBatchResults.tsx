@@ -14,7 +14,10 @@ import {
   type BulkBatchItem,
   type BulkReviewFilter,
 } from '@/lib/bulkBatch';
+import { pickDefaultVariant } from '@/lib/bulkScan';
+import type { CartDraft } from '@/lib/cart';
 import CardImage from '@/components/CardImage';
+import AddToCartDialog from '@/components/AddToCartDialog';
 
 const SEARCH_LANGUAGES = LANGUAGES.filter((language) => language.tcgdex != null);
 
@@ -44,6 +47,18 @@ function BulkBatchCard({ item, defaultLanguage, onAdd, onDismiss, onRemoveAdded 
   const cardRef = useRef<HTMLElement | null>(null);
   const errorLine = bulkCardErrorText(card);
   const added = item.state === 'added';
+  const cartVariant = added && suggested ? pickDefaultVariant(suggested, card.finishHint?.finish ?? null) : null;
+  const cartDraft: CartDraft | null =
+    added && suggested && cartVariant
+      ? {
+          card: suggested,
+          variant: cartVariant,
+          confidence: item.uncertain ? 'uncertain' : 'confirmed',
+          condition: 'NM',
+          source: 'bulk',
+          sourceId: item.id,
+        }
+      : null;
   const isCardBack = card.status === 'card-back' || card.cardKind === 'back';
   const isManual = card.detectionSource === 'manual';
   const printingConfirmed = added ? !item.uncertain : disposition === 'verified';
@@ -175,6 +190,14 @@ function BulkBatchCard({ item, defaultLanguage, onAdd, onDismiss, onRemoveAdded 
               >
                 <Check size={14} /> Add as Uncertain
               </button>
+            )}
+            {added && cartDraft && (
+              <AddToCartDialog
+                draft={cartDraft}
+                label={cartDraft.confidence === 'uncertain' ? 'Add to cart · uncertain' : 'Add to cart'}
+                className={`min-h-[40px] px-3 text-xs ${cartDraft.confidence === 'uncertain' ? 'btn-secondary border-amber-400/40 text-amber-100' : 'btn-primary'}`}
+                testId={`bulk-card-add-to-cart-${item.id}`}
+              />
             )}
             {added && (
               <button

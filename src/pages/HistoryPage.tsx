@@ -7,6 +7,7 @@ import {
   Pencil,
   ScanLine,
   Search,
+  ShoppingCart,
   Trash2,
   X,
 } from 'lucide-react';
@@ -29,7 +30,10 @@ import { variantLabel } from '@/lib/variants';
 import { enrichCardWithCardmarket } from '@/lib/cardmarketEnrich';
 import { searchCatalogueManual } from '@/lib/identify';
 import { listPhotoJobs, summarizeQueue } from '@/lib/photoQueue';
+import { cartDraftFromCollectionEntry } from '@/lib/cart';
+import { exactCardImageBase } from '@/lib/cardImage';
 import CardImage from '@/components/CardImage';
+import AddToCartDialog from '@/components/AddToCartDialog';
 
 interface HistoryPageProps {
   onScan: () => void;
@@ -114,15 +118,7 @@ function CollectionEntryCard({
     <article className="panel p-4 sm:p-5" data-testid="collection-row">
       <div className="flex gap-4">
         <div className="w-16 shrink-0 self-start sm:w-20">
-          {entry.imageDataUrl ? (
-            <img
-              src={entry.imageDataUrl}
-              alt={`Photo of ${entry.card.name}`}
-              className="aspect-[63/88] w-full rounded-lg border border-ink-700 bg-ink-800 object-cover"
-            />
-          ) : (
-            <CardImage imageBase={entry.card.imageBase} alt={entry.card.name} size="low" />
-          )}
+          <CardImage imageBase={exactCardImageBase(entry.card)} alt={entry.card.name} size="low" />
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -170,6 +166,14 @@ function CollectionEntryCard({
 
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-ink-700/60 pt-3">
             <p className="mr-auto text-[10px] text-ink-500">Captured {formatDateTime(entry.capturedAt)}</p>
+            {cartDraftFromCollectionEntry(entry) && (
+              <AddToCartDialog
+                draft={cartDraftFromCollectionEntry(entry)!}
+                label="Add to cart"
+                className="btn-primary min-h-[44px] px-3 text-xs"
+                testId={`collection-add-to-cart-${entry.id}`}
+              />
+            )}
             <button
               type="button"
               className="btn-secondary min-h-[44px] px-3 text-xs"
@@ -246,7 +250,7 @@ function CollectionEntryCard({
                       data-testid={`collection-search-result-${result.id}`}
                     >
                       <div className="w-10 shrink-0">
-                        <CardImage imageBase={result.imageBase} alt={result.name} size="low" />
+                        <CardImage imageBase={exactCardImageBase(result)} alt={result.name} size="low" />
                       </div>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-xs font-semibold text-white">{result.name}</span>
@@ -450,6 +454,9 @@ export default function HistoryPage({ onScan }: HistoryPageProps) {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
+            <a href="#/cart" className="btn-primary min-h-[44px] px-3 text-xs" data-testid="collection-open-cart">
+              <ShoppingCart size={14} /> Open cart
+            </a>
             <span className="chip" data-testid="collection-count-total">{collectionCounts.total} cards</span>
             <span className="chip border-accent-500/35 bg-accent-500/10 text-accent-300">Verified {collectionCounts.verified}</span>
             <span className="chip border-amber-400/35 bg-amber-400/10 text-amber-200">Uncertain {collectionCounts.uncertain}</span>
