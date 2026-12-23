@@ -117,6 +117,11 @@
   .num {
     @apply font-mono tabular-nums;
   }
+
+  /* Large shutter and queue dock stay above the iPhone home indicator. */
+  .photo-dock {
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  }
 }
 
 @layer utilities {

@@ -1,15 +1,19 @@
 export const DB_NAME = 'pokescan';
-export const DB_VERSION = 4;
+export const DB_VERSION = 5;
 export const SCANS_STORE = 'scans';
 export const BUYING_LIST_STORE = 'buyingList';
 export const BULK_SESSIONS_STORE = 'bulkSessions';
 export const CARDMARKET_STORE = 'cardmarket';
 export const CARDMARKET_MAPPINGS_STORE = 'cardmarketMappings';
+export const PHOTO_QUEUE_STORE = 'photoQueue';
+export const COLLECTION_STORE = 'collection';
 
 /**
  * One IndexedDB database holds scan history, the buying list and bulk sessions.
- * Version 3 added the bulk sessions store. Version 4 adds the official Cardmarket
- * catalogue cache and the persistent Cardmarket mapping store. Existing data is kept.
+ * Version 3 added the bulk sessions store. Version 4 added the official Cardmarket
+ * catalogue cache and the persistent Cardmarket mapping store. Version 5 adds the
+ * photo queue (captured photographs waiting for analysis) and the personal
+ * collection (cards added by the photo scanner). Existing data is kept.
  */
 export function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -38,6 +42,15 @@ export function openDatabase(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(CARDMARKET_MAPPINGS_STORE)) {
         const store = db.createObjectStore(CARDMARKET_MAPPINGS_STORE, { keyPath: 'key' });
         store.createIndex('cardId', 'cardId', { unique: false });
+      }
+      if (!db.objectStoreNames.contains(PHOTO_QUEUE_STORE)) {
+        const store = db.createObjectStore(PHOTO_QUEUE_STORE, { keyPath: 'id' });
+        store.createIndex('captureOrder', 'captureOrder', { unique: false });
+      }
+      if (!db.objectStoreNames.contains(COLLECTION_STORE)) {
+        const store = db.createObjectStore(COLLECTION_STORE, { keyPath: 'id' });
+        store.createIndex('capturedAt', 'capturedAt', { unique: false });
+        store.createIndex('fingerprint', 'fingerprint', { unique: false });
       }
     };
     request.onsuccess = () => resolve(request.result);

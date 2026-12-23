@@ -37,6 +37,32 @@ function validQuery(value) {
   );
 }
 
+/**
+ * Read-only connection state for Diagnostics. It never returns a key, URL or
+ * any other secret; only whether the listings provider is configured.
+ */
+export function handleCardmarketStatusRequest(request, env = {}) {
+  if (request.method !== 'GET') {
+    return jsonResponse({ status: 'error', reason: 'Use GET for the Cardmarket connection status.' }, 405);
+  }
+  const apiKey = typeof env.CARDMARKET_LISTINGS_API_KEY === 'string' ? env.CARDMARKET_LISTINGS_API_KEY.trim() : '';
+  const apiUrl = typeof env.CARDMARKET_LISTINGS_API_URL === 'string' ? env.CARDMARKET_LISTINGS_API_URL.trim() : '';
+  const configured = Boolean(apiKey && apiUrl);
+  const provider = typeof env.CARDMARKET_LISTINGS_PROVIDER === 'string' && env.CARDMARKET_LISTINGS_PROVIDER.trim()
+    ? env.CARDMARKET_LISTINGS_PROVIDER.trim()
+    : null;
+  return jsonResponse(
+    {
+      status: 'ok',
+      listingsConfigured: configured,
+      provider: configured ? provider || 'Approved listings provider' : null,
+      mode: configured ? 'listings+price-guide' : 'price-guide-only',
+      priceGuideSource: 'Cardmarket official public Price Guide',
+    },
+    200
+  );
+}
+
 export async function handleListingsRequest(request, env = {}, fetcher = fetch) {
   if (request.method !== 'POST') {
     return jsonResponse({ status: 'error', reason: 'Use POST with a listing query.' }, 405);

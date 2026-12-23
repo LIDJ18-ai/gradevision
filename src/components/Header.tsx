@@ -1,6 +1,6 @@
 import { FlaskConical, History, Layers, ScanLine, ShieldCheck, ShoppingCart } from 'lucide-react';
 
-export type AppView = 'scan' | 'one-photo' | 'fair-scan' | 'bulk-scan' | 'buying-list' | 'history' | 'limits' | 'benchmark';
+export type AppView = 'scan' | 'bulk-scan' | 'buying-list' | 'history' | 'limits' | 'benchmark';
 
 interface HeaderProps {
   view: AppView;
@@ -26,13 +26,13 @@ export default function Header({ view, onNavigate }: HeaderProps) {
         <nav className="flex min-w-0 items-center gap-0.5 overflow-x-auto sm:gap-1" aria-label="Main navigation">
           <button
             type="button"
-            className={navClass(view === 'scan' || view === 'one-photo' || view === 'fair-scan')}
+            className={navClass(view === 'scan')}
             onClick={() => onNavigate('scan')}
-            aria-label="Scanner"
+            aria-label="Photo scan"
             data-testid="nav-scan"
           >
             <ScanLine size={16} />
-            <span className="hidden sm:inline">Scanner</span>
+            <span className="hidden sm:inline">Photo scan</span>
           </button>
           <button
             type="button"

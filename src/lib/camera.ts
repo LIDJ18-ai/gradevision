@@ -74,20 +74,22 @@ const CAMERA_ATTEMPTS: MediaStreamConstraints[] = [
   // 1440p is requested first so tiny collector numbers keep enough pixels.
   // The browser may return a lower mode; the later attempts step down to 1080p
   // and 720p so slower devices still start quickly.
-  {
-    audio: false,
-    video: {
-      facingMode: { ideal: 'environment' },
-      width: { ideal: 2560 },
-      height: { ideal: 1440 },
-    },
-  },
+  // 1920x1080 is enough for card text and uses less memory on phones than a
+  // 1440p stream. A device that can only offer a higher mode still tries it.
   {
     audio: false,
     video: {
       facingMode: { ideal: 'environment' },
       width: { ideal: 1920 },
       height: { ideal: 1080 },
+    },
+  },
+  {
+    audio: false,
+    video: {
+      facingMode: { ideal: 'environment' },
+      width: { ideal: 2560 },
+      height: { ideal: 1440 },
     },
   },
   {
@@ -216,12 +218,15 @@ async function tryRearCameraUpgrade(current: MediaStream): Promise<MediaStream> 
   }
 }
 
+/** True only when the camera track is live and not muted (delivering frames). */
+export function isUsableCameraTrack(stream: MediaStream | null | undefined): boolean {
+  const track = stream?.getVideoTracks?.()[0];
+  return Boolean(track && track.readyState === 'live' && !track.muted);
+}
+
 export function getLiveCameraStream(): MediaStream | null {
   if (!activeStream) return null;
-  const track = activeStream.getVideoTracks()[0];
-  // A muted track is not delivering frames. Treat it as dead so the caller
-  // stops it and opens a fresh stream instead of showing a frozen preview.
-  const usable = Boolean(track && track.readyState === 'live' && !track.muted);
+  const usable = isUsableCameraTrack(activeStream);
   if (usable) return activeStream;
   const stale = activeStream;
   activeStream = null;

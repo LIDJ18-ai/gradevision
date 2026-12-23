@@ -147,6 +147,24 @@ export async function getEnglishImageBase(id: string): Promise<string | null> {
   }
 }
 
+/** Language lists that the public TCGdex v2 API exposes for the card catalogue. */
+export const TCGDEX_CARD_LANGUAGES: TcgdexLanguage[] = [
+  'en',
+  'de',
+  'fr',
+  'es',
+  'it',
+  'pt',
+  'ja',
+  'nl',
+  'pl',
+  'ru',
+  'ko',
+  'zh-tw',
+  'zh-cn',
+  'es-mx',
+];
+
 export function catalogueAssetUrl(imageBase: string | null, size: 'low' | 'high' = 'low'): string | null {
   if (!imageBase) return null;
   return `${imageBase}/${size}.webp`;

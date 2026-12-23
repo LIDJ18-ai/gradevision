@@ -69,6 +69,10 @@ If a provider cannot distinguish a specific finish or condition, do not return r
 
 Use an approved API or an approved data provider. Do not add unauthorised scraping or bypass Cardmarket access restrictions. The provider adapter is replaceable; the interface is in `src/lib/priceProviders.ts`.
 
+## Connection status (Diagnostics)
+
+`GET /api/cardmarket/status` returns whether the listings provider is configured. It never returns a key, URL or other secret. The photo scanner shows **Not connected — Price Guide only** when no approved provider is configured.
+
 ## Without credentials
 
 The proxy returns HTTP 501 with `status: "not-configured"`. PokeScan keeps working and shows:
