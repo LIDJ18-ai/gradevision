@@ -17,6 +17,7 @@ import { enrichCardsWithCardmarket } from '@/lib/cardmarketEnrich';
 import { profileForNumberSide } from '@/lib/cardLayout';
 import { classifyCardKindFromCanvas } from '@/lib/cardKind';
 import { manualCropToDetection, rotateCanvasBy, type CropRotation, type ManualQuad } from '@/lib/manualCrop';
+import { buildPhotoTrace } from '@/lib/photoTrace';
 
 function japaneseLetterCount(text: string): number {
   return (text.match(/[\u3040-\u30ff\u3400-\u9fff]/gu) ?? []).length;
@@ -370,6 +371,7 @@ async function analyzeDetectedCard(
       cardKind: 'back',
       partial: detection.partial,
       cropDataUrl,
+      cropRotation: rotation,
       passLog,
       status: 'card-back',
       reading: null,
@@ -572,6 +574,7 @@ async function analyzeDetectedCard(
       cardKind: 'unknown',
       partial: detection.partial,
       cropDataUrl,
+      cropRotation: rotation,
       passLog,
       status: 'unidentified',
       reading,
@@ -738,10 +741,12 @@ async function analyzeDetectedCard(
     heightPx: detection.heightPx,
     areaFraction: detection.areaFraction,
     detectionScore: detection.detectionScore,
+    ...(typeof detection.borderContrast === 'number' ? { borderContrast: detection.borderContrast } : {}),
     detectionSource: detection.source,
     cardKind: 'face',
     partial: detection.partial,
     cropDataUrl,
+    cropRotation: rotation,
     passLog,
     status,
     reading,
@@ -821,6 +826,11 @@ export async function analyzeSinglePhoto(
     sourceCanvas?: HTMLCanvasElement;
     overlay?: boolean;
     signal?: AbortSignal;
+    /** Links the local trace to the queue job that owns this photograph. */
+    captureId?: string;
+    fingerprint?: string;
+    /** Keep an OCR-input thumbnail in the trace for the local ?debug=photo view. */
+    debugTrace?: boolean;
   } = {}
 ): Promise<MultiScanResult> {
   throwIfAborted(options.signal);
@@ -838,10 +848,73 @@ export async function analyzeSinglePhoto(
   const detectMs = performance.now() - detectStart;
   const cardCount = detection.cards.length;
 
-  if (detection.method === 'fallback') {
-    warnings.push(
-      'No clear card boundary was found. PokeScan analyzed the whole photo as one card so you can still correct it without taking another photo.'
-    );
+  // Never send a centred fallback crop or a carpet-only image to OCR. Show
+  // the original photograph and let the user draw the card boundary.
+  if (cardCount === 0) {
+    const totalMs = Math.round(performance.now() - startedAt);
+    const now = new Date().toISOString();
+    const warning =
+      'No card boundary was found in this photograph. OCR was skipped so a carpet-only crop is never analyzed. Draw a crop around the card to identify it.';
+    const placeholder: MultiScanCard = {
+      id: 'no-card-boundary',
+      index: 0,
+      corners: [],
+      box: { x: 0, y: 0, width: 0, height: 0 },
+      center: { x: 0, y: 0 },
+      angleDeg: 0,
+      widthPx: 0,
+      heightPx: 0,
+      areaFraction: 0,
+      detectionScore: 0,
+      detectionSource: 'none',
+      partial: false,
+      detectionFailed: true,
+      cropDataUrl: '',
+      passLog: {
+        detection: ['No reliable card outline was found. OCR was not run on the full photo.'],
+        enhancement: [],
+        ocr: [],
+        artwork: [],
+        catalogue: [],
+        verification: [],
+      },
+      status: 'unidentified',
+      reading: null,
+      parse: null,
+      candidates: [],
+      selectedKey: null,
+      autoKey: null,
+      confidence: 'low',
+      warnings: [warning],
+      conflicts: [],
+      ocrError: null,
+      finishHint: null,
+      processingMs: totalMs,
+      passTimingsMs: { detect: Math.round(detectMs), enhance: 0, ocr: 0, catalogue: 0, verify: 0 },
+    };
+    const result: MultiScanResult = {
+      id: newMultiScanId(),
+      createdAt: now,
+      photo,
+      overlayDataUrl: detection.overlayDataUrl,
+      cards: [placeholder],
+      totalFound: 0,
+      discardedCandidates: 0,
+      method: 'none',
+      totalMs,
+      warnings: [warning],
+      debug: [...detection.debug, `DETECT_MS=${Math.round(detectMs)}`, `TOTAL_MS=${totalMs}`, 'OCR_SKIPPED=no_card_boundary'],
+    };
+    result.trace = buildPhotoTrace({
+      captureId: options.captureId,
+      fingerprint: options.fingerprint,
+      photo,
+      result,
+      debug: options.debugTrace,
+      reason: warning,
+    });
+    onProgress({ stage: 'complete', cardIndex: -1, cardCount: 0, message: 'Card boundary not found. Draw a crop around the card.', percent: 100 });
+    return result;
   }
   if (detection.totalFound > cardCount) {
     warnings.push(`Found ${detection.totalFound} card-like objects; analyzed the first ${cardCount} (the 10-card limit).`);
@@ -939,7 +1012,7 @@ export async function analyzeSinglePhoto(
     percent: 100,
   });
 
-  return {
+  const result: MultiScanResult = {
     id: newMultiScanId(),
     createdAt: new Date().toISOString(),
     photo,
@@ -952,6 +1025,14 @@ export async function analyzeSinglePhoto(
     warnings,
     debug: [...detection.debug, `DETECT_MS=${Math.round(detectMs)}`, `TOTAL_MS=${Math.round(totalMs)}`],
   };
+  result.trace = buildPhotoTrace({
+    captureId: options.captureId,
+    fingerprint: options.fingerprint,
+    photo,
+    result,
+    debug: options.debugTrace,
+  });
+  return result;
 }
 
 export { toProgressMessage };

@@ -16,6 +16,10 @@ import {
 interface CardCropEditorProps {
   photo: PhotoInput;
   existingCorners?: MultiScanPoint[][];
+  /** Pre-fill the crop with the automatic detection when one exists. */
+  initialQuad?: MultiScanPoint[];
+  /** Photo Scan correction edits the whole job; Bulk Scan adds a missing card. */
+  mode?: 'bulk' | 'photo';
   busy: boolean;
   progress?: string;
   error?: string | null;
@@ -53,6 +57,8 @@ function pointToSvg(svg: SVGSVGElement, clientX: number, clientY: number, width:
 export default function CardCropEditor({
   photo,
   existingCorners = [],
+  initialQuad,
+  mode = 'bulk',
   busy,
   progress,
   error,
@@ -65,7 +71,12 @@ export default function CardCropEditor({
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const [sourceCanvas, setSourceCanvas] = useState<HTMLCanvasElement | null>(null);
-  const [quad, setQuad] = useState<ManualQuad>(() => defaultQuad(width, height));
+  const [quad, setQuad] = useState<ManualQuad>(() => {
+    if (initialQuad && initialQuad.length === 4 && manualQuadIsValid(initialQuad, width, height)) {
+      return orderManualQuad(initialQuad) ?? defaultQuad(width, height);
+    }
+    return defaultQuad(width, height);
+  });
   const [rotation, setRotation] = useState<CropRotation>(0);
   const [selectedCorner, setSelectedCorner] = useState(0);
   const [previewUrl, setPreviewUrl] = useState('');
@@ -220,7 +231,7 @@ export default function CardCropEditor({
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="eyebrow text-accent-300">Manual crop</p>
-            <h2 className="mt-0.5 text-lg font-extrabold text-white">Crop a missing card</h2>
+            <h2 className="mt-0.5 text-lg font-extrabold text-white">{mode === 'photo' ? 'Crop the card in this photo' : 'Crop a missing card'}</h2>
             <p className="mt-1 text-xs leading-relaxed text-ink-300">
               Drag on the photo to draw a rectangle. Then drag the four round corners to fit the card. You can rotate the crop and check the preview before identification.
             </p>
@@ -438,7 +449,9 @@ export default function CardCropEditor({
                 {busy ? 'Cancel processing' : 'Cancel'}
               </button>
               <p className="text-[10px] leading-relaxed text-ink-500">
-                Other detected cards are kept. This crop is added as a new card and goes through OCR and catalogue matching on its own.
+                {mode === 'photo'
+                ? 'This exact crop goes through the normal identification pipeline. The original photograph is kept.'
+                : 'Other detected cards are kept. This crop is added as a new card and goes through OCR and catalogue matching on its own.'}
               </p>
             </div>
           </div>

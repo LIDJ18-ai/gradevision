@@ -89,15 +89,25 @@ export async function fileToPhoto(file: File): Promise<PhotoInput> {
   try {
     if ('createImageBitmap' in window) {
       const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-      const scale = Math.min(1, MAX_PHOTO_SIDE / Math.max(bitmap.width, bitmap.height));
-      const width = Math.round(bitmap.width * scale);
-      const height = Math.round(bitmap.height * scale);
+      const originalWidth = bitmap.width;
+      const originalHeight = bitmap.height;
+      const scale = Math.min(1, MAX_PHOTO_SIDE / Math.max(originalWidth, originalHeight));
+      const width = Math.round(originalWidth * scale);
+      const height = Math.round(originalHeight * scale);
       const canvas = makeCanvas(width, height);
       get2d(canvas).drawImage(bitmap, 0, 0, width, height);
       bitmap.close();
       // Keep uploads lossless: JPEG conversion adds artefacts that can change
       // a collector number (006 -> 206) before OCR reads it.
-      return { dataUrl: canvas.toDataURL('image/png'), width, height };
+      return {
+        dataUrl: canvas.toDataURL('image/png'),
+        width,
+        height,
+        originalWidth,
+        originalHeight,
+        orientation: width > height ? 'landscape' : height > width ? 'portrait' : 'square',
+        captureMethod: 'file-bitmap',
+      };
     }
   } catch {
     // Fall through to the <img> loader below.
@@ -106,12 +116,22 @@ export async function fileToPhoto(file: File): Promise<PhotoInput> {
   const objectUrl = URL.createObjectURL(file);
   try {
     const image = await loadImage(objectUrl, false);
-    const scale = Math.min(1, MAX_PHOTO_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
-    const width = Math.round(image.naturalWidth * scale);
-    const height = Math.round(image.naturalHeight * scale);
+    const originalWidth = image.naturalWidth;
+    const originalHeight = image.naturalHeight;
+    const scale = Math.min(1, MAX_PHOTO_SIDE / Math.max(originalWidth, originalHeight));
+    const width = Math.round(originalWidth * scale);
+    const height = Math.round(originalHeight * scale);
     const canvas = makeCanvas(width, height);
     get2d(canvas).drawImage(image, 0, 0, width, height);
-    return { dataUrl: canvas.toDataURL('image/png'), width, height };
+    return {
+      dataUrl: canvas.toDataURL('image/png'),
+      width,
+      height,
+      originalWidth,
+      originalHeight,
+      orientation: width > height ? 'landscape' : height > width ? 'portrait' : 'square',
+      captureMethod: 'file-img',
+    };
   } finally {
     URL.revokeObjectURL(objectUrl);
   }

@@ -41,6 +41,8 @@ export interface DetectedCard {
   source: 'foreground' | 'hough-split' | 'fallback' | 'manual';
   /** Aligned-edge support for each side (top, right, bottom, left) of an edge quad. */
   sideSupport?: [number, number, number, number];
+  /** Colour step between the inside and outside of each side (0..1). Carpet texture scores near 0. */
+  borderContrast?: number;
   /** Rotation applied after perspective correction (manual crop editor). */
   rotation?: 0 | 90 | 180 | 270;
   /** True when a side was inferred/hidden, so only part of the card is visible. */
@@ -1069,6 +1071,127 @@ function aspectScoreOf(aspect: number): number {
   return clamp(1 - Math.abs(aspect - CARD_ASPECT) / 0.16, 0, 1);
 }
 
+interface BorderContrast {
+  /** One 0..1 score per side: top, right, bottom, left. */
+  sides: [number, number, number, number];
+  mean: number;
+  bestTwo: number;
+  strongSides: number;
+}
+
+/**
+ * Measure the real boundary of a physical card. A card edge changes the average
+ * colour across a side: card face or sleeve on one side, background on the
+ * other. Carpet fibres, wood grain and cloth texture make strong local edges,
+ * but their average colour outside and inside a random texture line is nearly
+ * equal. This separates real card outlines from carpet/table texture quads.
+ */
+export function cardBorderContrast(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  corners: readonly Point[]
+): BorderContrast {
+  if (corners.length !== 4) {
+    return { sides: [0, 0, 0, 0], mean: 0, bestTwo: 0, strongSides: 0 };
+  }
+  const cx = (corners[0].x + corners[1].x + corners[2].x + corners[3].x) / 4;
+  const cy = (corners[0].y + corners[1].y + corners[2].y + corners[3].y) / 4;
+  const sampleAverage = (px: number, py: number): [number, number, number] | null => {
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    let count = 0;
+    for (let dy = -1; dy <= 1; dy++) {
+      const yy = Math.round(py + dy);
+      if (yy < 0 || yy >= height) continue;
+      for (let dx = -1; dx <= 1; dx++) {
+        const xx = Math.round(px + dx);
+        if (xx < 0 || xx >= width) continue;
+        const i = (yy * width + xx) * 4;
+        r += data[i];
+        g += data[i + 1];
+        b += data[i + 2];
+        count++;
+      }
+    }
+    return count > 0 ? [r / count, g / count, b / count] : null;
+  };
+  const sideScores: number[] = [];
+  for (let side = 0; side < 4; side++) {
+    const a = corners[side];
+    const b = corners[(side + 1) % 4];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const length = Math.hypot(dx, dy);
+    if (length < 12) {
+      sideScores.push(0);
+      continue;
+    }
+    let nx = -dy / length;
+    let ny = dx / length;
+    // Point the normal towards the card centre: positive offsets are inside.
+    if ((cx - a.x) * nx + (cy - a.y) * ny < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    const steps = Math.max(10, Math.min(64, Math.round(length / 4)));
+    const diffs: number[] = [];
+    for (let s = 1; s < steps; s++) {
+      const t = s / steps;
+      const x = a.x + dx * t;
+      const y = a.y + dy * t;
+      let rIn = 0;
+      let gIn = 0;
+      let bIn = 0;
+      let rOut = 0;
+      let gOut = 0;
+      let bOut = 0;
+      let nIn = 0;
+      let nOut = 0;
+      for (let off = 4; off <= 11; off += 2) {
+        const inner = sampleAverage(x + nx * off, y + ny * off);
+        if (inner) {
+          rIn += inner[0];
+          gIn += inner[1];
+          bIn += inner[2];
+          nIn++;
+        }
+        const outer = sampleAverage(x - nx * off, y - ny * off);
+        if (outer) {
+          rOut += outer[0];
+          gOut += outer[1];
+          bOut += outer[2];
+          nOut++;
+        }
+      }
+      if (nIn === 0 || nOut === 0) continue;
+      const diff = Math.hypot(rIn / nIn - rOut / nOut, gIn / nIn - gOut / nOut, bIn / nIn - bOut / nOut);
+      diffs.push(diff);
+    }
+    if (diffs.length === 0) {
+      sideScores.push(0);
+      continue;
+    }
+    const sorted = [...diffs].sort((p, q) => p - q);
+    // Median and mean together: a printed line close to one corner must not
+    // count as a card boundary, and a single shadow must not disqualify it.
+    const median = sorted[Math.floor(sorted.length / 2)];
+    const mean = diffs.reduce((sum, value) => sum + value, 0) / diffs.length;
+    const strongFraction = diffs.filter((value) => value >= 16).length / diffs.length;
+    const strength = 0.55 * clamp((median - 8) / 34, 0, 1) + 0.25 * clamp((mean - 8) / 34, 0, 1) + 0.2 * strongFraction;
+    sideScores.push(Math.round(clamp(strength, 0, 1) * 1000) / 1000);
+  }
+  const sides = sideScores as [number, number, number, number];
+  const sortedSides = [...sides].sort((a, b) => b - a);
+  return {
+    sides,
+    mean: Math.round((sides.reduce((sum, value) => sum + value, 0) / 4) * 1000) / 1000,
+    bestTwo: Math.round(((sortedSides[0] + sortedSides[1]) / 2) * 1000) / 1000,
+    strongSides: sides.filter((value) => value >= 0.32).length,
+  };
+}
+
 interface QuadCandidate {
   corners: [Point, Point, Point, Point];
   aspect: number;
@@ -1078,6 +1201,8 @@ interface QuadCandidate {
   angleDeg: number;
   /** Aligned-edge support for top, right, bottom and left sides (0..1). */
   sideSupport?: [number, number, number, number];
+  /** Colour step across the four sides. */
+  borderStep?: BorderContrast;
   /** True when at least one side is hidden or cut off by another card. */
   partial?: boolean;
   /** Which generator built this candidate (debug/diagnostics). */
@@ -1139,7 +1264,8 @@ export function detectCardQuads(
   width: number,
   height: number,
   debug?: string[],
-  edgeField?: EdgeField
+  edgeField?: EdgeField,
+  pixels?: Uint8ClampedArray
 ): QuadCandidate[] {
   const total = width * height;
   const maxDim = Math.max(width, height);
@@ -1254,8 +1380,21 @@ export function detectCardQuads(
       : 0.45 * sorted[0] + 0.35 * sorted[1] + 0.2 * sorted[2];
     const aspectScore = clamp(1 - Math.abs(aspect - CARD_ASPECT) / 0.2, 0, 1);
     const sizeScore = clamp(areaFraction / 0.09, 0, 1);
-    const score = Math.round((0.56 * boundary + 0.22 * aspectScore + 0.22 * sizeScore) * 1000) / 1000;
+    // Carpet, wood grain and fabric create dense local edges in every
+    // direction. A real card outline also creates a sustained average colour
+    // change from outside to inside along its sides. Without pixels (unit
+    // tests), keep the old score so pure geometry tests stay stable.
+    const borderStep = pixels ? cardBorderContrast(pixels, width, height, ordered) : null;
+    const borderScore = borderStep ? borderStep.mean * 0.65 + Math.min(1, borderStep.strongSides / 2) * 0.35 : 0.5;
+    const score = borderStep
+      ? Math.round((0.4 * boundary + 0.16 * aspectScore + 0.14 * sizeScore + 0.3 * borderScore) * 1000) / 1000
+      : Math.round((0.56 * boundary + 0.22 * aspectScore + 0.22 * sizeScore) * 1000) / 1000;
     if (score < 0.43) return;
+    // A quad whose sides have no colour step is a texture pattern, not a card.
+    // Covered or washed-out cards can have one or two weak sides, so require
+    // at least two sides with a measured boundary.
+    if (borderStep && (borderStep.bestTwo < 0.28 || borderStep.mean < 0.28)) return;
+    if (borderStep && borderStep.strongSides < 2) return;
     const partial = supports.filter((value) => value < 0.55).length > 0;
     candidates.push({
       corners: ordered,
@@ -1265,6 +1404,7 @@ export function detectCardQuads(
       score,
       angleDeg: Math.atan2(bl.x - tl.x, bl.y - tl.y) * (180 / Math.PI),
       sideSupport: supports,
+      borderStep: borderStep ?? undefined,
       partial,
       kind,
     });
@@ -1542,7 +1682,7 @@ export function detectCardQuads(
     ...kept.slice(0, 16).map((c, i) => {
       const box = boxForCorners(c.corners);
       const sup = c.sideSupport ? c.sideSupport.map((v) => v.toFixed(2)).join('/') : '?';
-      return `Q2_${i}=score:${c.score.toFixed(2)},kind:${c.kind},side:${sup},partial:${Boolean(c.partial)},aspect:${c.aspect.toFixed(2)},area:${(c.areaFraction * 100).toFixed(1)}%,box:${Math.round(box.x)},${Math.round(box.y)}-${Math.round(box.x + box.width)},${Math.round(box.y + box.height)}`;
+      return `Q2_${i}=score:${c.score.toFixed(2)},kind:${c.kind},side:${sup},step:${c.borderStep ? c.borderStep.sides.map((v) => v.toFixed(2)).join('/') : '?'},partial:${Boolean(c.partial)},aspect:${c.aspect.toFixed(2)},area:${(c.areaFraction * 100).toFixed(1)}%,box:${Math.round(box.x)},${Math.round(box.y)}-${Math.round(box.x + box.width)},${Math.round(box.y + box.height)}`;
     })
   );
   return kept;
@@ -1713,9 +1853,21 @@ export function spansMultipleCleanCards(
   cleanForeground: Array<{ x: number; y: number; width: number; height: number }>
 ): boolean {
   if (card.source === 'foreground' || cleanForeground.length === 0) return false;
+  // Two overlapping clean foreground boxes are usually fragments of one pale
+  // card whose colour leaked into the background flood (for example a pink
+  // card on a beige carpet). Do not count overlapping fragments as two cards.
+  const distinct = cleanForeground.filter((box, index) =>
+    cleanForeground.every((other, otherIndex) => {
+      if (index === otherIndex) return true;
+      const inter = boxOverlapArea(box, other);
+      const minArea = Math.max(1, Math.min(box.width * box.height, other.width * other.height));
+      return inter / minArea <= 0.08;
+    })
+  );
+  if (distinct.length < 2) return false;
   const cardArea = Math.max(1, card.box.width * card.box.height);
   let overlaps = 0;
-  for (const other of cleanForeground) {
+  for (const other of distinct) {
     const inter = boxOverlapArea(card.box, other);
     if (inter <= 0) continue;
     const minArea = Math.max(1, Math.min(cardArea, other.width * other.height));
@@ -1906,6 +2058,7 @@ export function chooseScanTarget<
     box: { x: number; y: number; width: number; height: number };
     detectionScore: number;
     areaFraction: number;
+    borderContrast?: number;
   }
 >(cards: T[], sourceWidth: number, sourceHeight: number): T {
   const frameCenterX = sourceWidth / 2;
@@ -1918,7 +2071,8 @@ export function chooseScanTarget<
     const distance = Math.hypot(card.center.x - frameCenterX, card.center.y - frameCenterY) / halfDiagonal;
     const centerScore = 1 - Math.min(1, distance);
     const sizeScore = Math.min(1, card.areaFraction / maxArea);
-    const score = 0.55 * centerScore + 0.25 * Math.min(1, Math.max(0, card.detectionScore)) + 0.2 * sizeScore;
+    const border = 'borderContrast' in card && typeof card.borderContrast === 'number' ? card.borderContrast : 0.5;
+    const score = 0.45 * centerScore + 0.2 * Math.min(1, Math.max(0, card.detectionScore)) + 0.2 * sizeScore + 0.15 * border;
     if (score > bestScore) {
       bestScore = score;
       best = card;
@@ -2037,10 +2191,18 @@ export function detectCardsInCanvas(
 
   const addComponents = (components: Component[], kind: DetectedCard['source']) => {
     const valid = components.filter((comp) => comp.shape.valid);
+    let added = 0;
     for (const comp of valid) {
-      detected.push(toDetectedCard(comp, 0, 1 / scale, sourceWidth, sourceHeight, kind));
+      const card = toDetectedCard(comp, 0, 1 / scale, sourceWidth, sourceHeight, kind);
+      const contrast = cardBorderContrast(data, w, h, [comp.tl, comp.tr, comp.br, comp.bl]);
+      card.borderContrast = contrast.mean;
+      // A segmented patch with no colour step across its outline is background
+      // texture (for example a carpet fold), not a card boundary.
+      if (kind === 'foreground' && contrast.bestTwo < 0.12) continue;
+      detected.push(card);
+      added += 1;
     }
-    return valid.length;
+    return added;
   };
   addComponents(plainForeground, 'foreground');
 
@@ -2116,7 +2278,7 @@ export function detectCardsInCanvas(
   // Edge-based quads: real photos often have the card touching a hand, sleeve,
   // case or textured table, so the colour flood merges them and fails the
   // shape gate. The card's four straight borders still form a card-shaped quad.
-  const quadCandidates = detectCardQuads(ensureLines(), w, h, debug, edges ?? undefined);
+  const quadCandidates = detectCardQuads(ensureLines(), w, h, debug, edges ?? undefined, data);
   debug.push(`QUADS=${quadCandidates.length}`);
   const edgeMask = new Uint8Array(total);
   const edgeListForQuads = edges as EdgeField | null;
@@ -2145,6 +2307,9 @@ export function detectCardsInCanvas(
     }
     return area > 0 ? count / area : 0;
   };
+  // Validate foreground components with the same colour-step test when they
+  // are passed to the result. A carpet fold can be segmented from its
+  // surroundings yet still lacks a sustained card edge on its outline.
   const pointInPolygon = (x: number, y: number, pts: Point[]): boolean => {
     let inside = false;
     for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
@@ -2185,6 +2350,7 @@ export function detectCardsInCanvas(
     // real partial cards with score >= 0.81 or minimum support >= 0.26 remain.
     if (isWeakBorderQuad(quad.score, quad.sideSupport)) {
       rejectedWeakBorderQuads += 1;
+      debug.push(`QUAD_REJECT_WEAK=${quad.kind ?? '?'} score=${quad.score.toFixed(2)} side=${(quad.sideSupport ?? []).map((v) => v.toFixed(2)).join('/')}`);
       continue;
     }
     const density = interiorEdgeDensity(quad.corners);
@@ -2200,6 +2366,7 @@ export function detectCardsInCanvas(
       (quad.sideSupport ?? []).filter((value) => value >= 0.6).length >= 3;
     if (density < 0.12 && !threeStrongSides) {
       rejectedBlankQuads++;
+      debug.push(`QUAD_REJECT_BLANK=${quad.kind ?? '?'} score=${quad.score.toFixed(2)} density=${density.toFixed(3)}`);
       continue;
     }
     // Straight wood grain and table edges can form card-proportioned quads.
@@ -2214,8 +2381,16 @@ export function detectCardsInCanvas(
         .sort((a, b) => b - a)
         .slice(0, 2)
         .every((value) => value >= 0.8);
-    if (!shortEdgePairStrong && foregroundCoverage(quad.corners) < 0.45) {
+    // A card can be close in colour to carpet or wood, so the border flood can
+    // leak into part of the card face. If at least three sides still show a
+    // strong outside/inside colour step, the card outline is real even when
+    // the foreground mask covers only part of it.
+    const strongColourBoundary =
+      Boolean(quad.borderStep) && (quad.borderStep?.strongSides ?? 0) >= 3 && (quad.borderStep?.bestTwo ?? 0) >= 0.5;
+    const coverage = foregroundCoverage(quad.corners);
+    if (!shortEdgePairStrong && !strongColourBoundary && coverage < 0.45) {
       rejectedForegroundQuads++;
+      debug.push(`QUAD_REJECT_FOREGROUND=${quad.kind ?? '?'} score=${quad.score.toFixed(2)} coverage=${coverage.toFixed(2)} step=${(quad.borderStep?.sides ?? []).map((v) => v.toFixed(2)).join('/')}`);
       continue;
     }
     const clamped = quad.corners.map((point) => ({
@@ -2242,6 +2417,7 @@ export function detectCardsInCanvas(
       detectionScore: quad.score,
       source: 'hough-split',
       sideSupport: quad.sideSupport,
+      borderContrast: quad.borderStep?.mean,
       partial:
         quad.kind === '1S' ||
         quad.corners.some((point) => point.x <= 1 || point.y <= 1 || point.x >= w - 1 || point.y >= h - 1),
@@ -2346,6 +2522,12 @@ export function detectCardsInCanvas(
     // do not give a rectangular edge outline even when they are solid shapes.
     // Small cards held in a hand can be as little as 2% of the photo.
     if (rect.edgeSupport < 0.3 || rect.areaFraction < 0.025) continue;
+    // The rectangle inside a segmented carpet fold or table patch still needs
+    // a real colour step across its outline. Otherwise it is background
+    // texture shaped like a card, not a card.
+    const rectContrast = cardBorderContrast(data, w, h, rect.corners);
+    debug.push(`COMP_RECT_STEP=${rectContrast.sides.map((v) => v.toFixed(2)).join('/')} bestTwo=${rectContrast.bestTwo.toFixed(2)}`);
+    if (rectContrast.bestTwo < 0.28 || rectContrast.mean < 0.28 || rectContrast.strongSides < 2) continue;
     const clamped = rect.corners.map((point) => ({
       x: clamp(point.x / scale, 0, sourceWidth),
       y: clamp(point.y / scale, 0, sourceHeight),
@@ -2369,6 +2551,7 @@ export function detectCardsInCanvas(
       areaFraction: rect.areaFraction,
       detectionScore: rect.score,
       source: 'hough-split',
+      borderContrast: rectContrast.mean,
     });
   }
 
@@ -2509,6 +2692,9 @@ export function detectCardsInCanvas(
   debug.push(`DETECTED_PREFILTER=${detected.length}`);
   let cards = dedupeDetected(detected, debug);
   debug.push(`AFTER_DEDUPE=${cards.length}`);
+  debug.push(
+    ...cards.slice(0, 16).map((card, i) => `AD_${i + 1}=src:${card.source},score:${card.detectionScore.toFixed(2)},border:${card.borderContrast?.toFixed(2) ?? '?'},box:${Math.round(card.box.x)},${Math.round(card.box.y)}-${Math.round(card.box.x + card.box.width)},${Math.round(card.box.y + card.box.height)}`)
+  );
   // In a multi-candidate photo, a much weaker edge-line candidate next to a
   // clear card is usually a shelf object, a fragment of a card, or two cards
   // merged into one box. Keep only strong edge quads (foreground components
@@ -2530,49 +2716,24 @@ export function detectCardsInCanvas(
   }
   const totalFound = cards.length;
 
-  // Last resort: no boundary found. Analyze the photo as one centred card and
-  // tell the UI why, so the user can correct it on the same photo.
+  // No reliable card boundary found. Do not invent a centred "card" crop:
+  // on a carpet that turns into a carpet-only OCR input. Return no cards so
+  // the UI can show the original photograph and ask for a manual crop.
   if (cards.length === 0) {
-    method = 'fallback';
-    const aspect = sourceWidth / sourceHeight;
-    let quad: [Point, Point, Point, Point];
-    if (aspect >= 0.58 && aspect <= 0.84) {
-      quad = [
-        { x: 0, y: 0 },
-        { x: sourceWidth, y: 0 },
-        { x: sourceWidth, y: sourceHeight },
-        { x: 0, y: sourceHeight },
-      ];
-    } else {
-      const cropHeight = Math.round(sourceHeight * 0.84);
-      const cropWidth = Math.round(cropHeight * CARD_ASPECT);
-      const x = Math.round((sourceWidth - cropWidth) / 2);
-      const y = Math.round((sourceHeight - cropHeight) / 2);
-      quad = [
-        { x, y },
-        { x: x + cropWidth, y },
-        { x: x + cropWidth, y: y + cropHeight },
-        { x, y: y + cropHeight },
-      ];
-    }
-    cards = [
-      {
-        id: 'card-1',
-        index: 0,
-        corners: quad,
-        box: boxForCorners(quad),
-        center: { x: sourceWidth / 2, y: sourceHeight / 2 },
-        angleDeg: 0,
-        widthPx: quad[1].x - quad[0].x,
-        heightPx: quad[3].y - quad[0].y,
-        aspect: (quad[1].x - quad[0].x) / (quad[3].y - quad[0].y),
-        fillRatio: 1,
-        areaFraction: ((quad[1].x - quad[0].x) * (quad[3].y - quad[0].y)) / (sourceWidth * sourceHeight),
-        detectionScore: 0,
-        source: 'fallback',
-      },
-    ];
-    debug.push('FALLBACK=centred crop (no card boundary found)');
+    method = 'none';
+    debug.push('NO_CARD_BOUNDARY=no reliable card outline; OCR skipped so a carpet crop is never analyzed');
+    return {
+      cards: [],
+      debug,
+      method: 'none',
+      workWidth: w,
+      workHeight: h,
+      sourceWidth,
+      sourceHeight,
+      totalFound: 0,
+      discardedCandidates: 0,
+      overlayDataUrl: options.overlay === false ? '' : drawOverlay(source, []),
+    };
   }
 
   cards = sortReadingOrder(dedupeDetected(cards));

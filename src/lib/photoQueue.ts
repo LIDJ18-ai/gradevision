@@ -53,6 +53,8 @@ export const PHOTO_QUEUE_LIMIT = 30;
 
 /** A captured photograph that is shown for Retake / Use photo before it enters the queue. */
 export interface PendingPhoto {
+  /** One id per capture; the queue job keeps this id so trace and preview match. */
+  id: string;
   photo: PhotoInput;
   source: 'camera' | 'upload';
   capturedAt: string;
@@ -61,9 +63,10 @@ export interface PendingPhoto {
 export function makePendingPhoto(
   photo: PhotoInput,
   source: PendingPhoto['source'] = 'camera',
-  now: string = new Date().toISOString()
+  now: string = new Date().toISOString(),
+  id: string = makePhotoJobId()
 ): PendingPhoto {
-  return { photo, source, capturedAt: now };
+  return { id, photo, source, capturedAt: now };
 }
 
 /** Retake discards the pending photo. It is not in the queue yet. */
@@ -76,7 +79,7 @@ export function commitPendingPhoto(
   jobs: PhotoJob[],
   pending: PendingPhoto
 ): { jobs: PhotoJob[]; job: PhotoJob } {
-  return enqueuePhotoJob(jobs, pending.photo, pending.source, { now: pending.capturedAt });
+  return enqueuePhotoJob(jobs, pending.photo, pending.source, { now: pending.capturedAt, id: pending.id });
 }
 
 export function makePhotoJobId(): string {
@@ -324,7 +327,17 @@ export function sanitizePhotoJob(raw: unknown): PhotoJob | null {
     id: value.id,
     captureOrder,
     capturedAt: typeof value.capturedAt === 'string' ? value.capturedAt : new Date().toISOString(),
-    photo: { dataUrl: value.photo.dataUrl, width: value.photo.width, height: value.photo.height },
+    photo: {
+      dataUrl: value.photo.dataUrl,
+      width: value.photo.width,
+      height: value.photo.height,
+      ...(typeof value.photo.originalWidth === 'number' && Number.isFinite(value.photo.originalWidth) ? { originalWidth: value.photo.originalWidth } : {}),
+      ...(typeof value.photo.originalHeight === 'number' && Number.isFinite(value.photo.originalHeight) ? { originalHeight: value.photo.originalHeight } : {}),
+      ...(value.photo.orientation === 'portrait' || value.photo.orientation === 'landscape' || value.photo.orientation === 'square'
+        ? { orientation: value.photo.orientation }
+        : {}),
+      ...(typeof value.photo.captureMethod === 'string' ? { captureMethod: value.photo.captureMethod as PhotoInput['captureMethod'] } : {}),
+    },
     source: value.source === 'upload' ? 'upload' : 'camera',
     fingerprint: typeof value.fingerprint === 'string' ? value.fingerprint : photoFingerprint(value.photo as PhotoInput),
     status,

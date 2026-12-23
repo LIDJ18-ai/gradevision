@@ -31,8 +31,11 @@ function cardImage(card: MultiScanCard, job: PhotoJob): string {
 }
 
 function reviewReason(card: MultiScanCard): string | null {
-  if (card.status === 'card-back' || card.cardKind === 'back') {
-    return 'This is the back of a Pokémon card. It is not sent to front-face identification, and no card is guessed.';
+  if (card.detectionFailed || card.detectionSource === 'none' || card.status === 'card-back' || card.cardKind === 'back') {
+    if (card.status === 'card-back' || card.cardKind === 'back') {
+      return 'This is the back of a Pokémon card. It is not sent to front-face identification, and no card is guessed.';
+    }
+    return 'No card boundary was found. OCR was skipped so a carpet-only crop is never analyzed. Draw a crop around the card to identify it.';
   }
   if (card.conflicts.length > 0) return card.conflicts[0];
   if (card.ocrError) return `The card text could not be read: ${card.ocrError}`;
@@ -164,6 +167,9 @@ export function resolvePhotoJobCard(
   if (!card) return { job, entry: null, duplicate: false, error: 'That card is not part of this photograph.' };
   if (card.status === 'card-back' || card.cardKind === 'back') {
     return { job, entry: null, duplicate: false, error: 'A card back cannot be added as a card face.' };
+  }
+  if (card.detectionFailed || card.detectionSource === 'none') {
+    return { job, entry: null, duplicate: false, error: 'Draw a crop around the card first. No OCR result exists for this photograph yet.' };
   }
   const candidate = choice.candidate ?? chosenCandidate(card);
   if (!candidate) return { job, entry: null, duplicate: false, error: 'Choose a catalogue card first.' };

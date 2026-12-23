@@ -71,11 +71,22 @@ function requestStreamWithTimeout(constraints: MediaStreamConstraints): Promise<
  * Every attempt keeps the rear-camera preference until the final basic fallback.
  */
 const CAMERA_ATTEMPTS: MediaStreamConstraints[] = [
-  // 1440p is requested first so tiny collector numbers keep enough pixels.
-  // The browser may return a lower mode; the later attempts step down to 1080p
-  // and 720p so slower devices still start quickly.
-  // 1920x1080 is enough for card text and uses less memory on phones than a
-  // 1440p stream. A device that can only offer a higher mode still tries it.
+  // Request the rear camera explicitly first. On iPhone this prevents Safari
+  // from picking the front camera when a rear lens is available. If the
+  // device has no rear camera (desktop), the exact request fails quickly and
+  // the later attempts fall back without opening a front camera silently.
+  {
+    audio: false,
+    video: { facingMode: { exact: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+  },
+  {
+    audio: false,
+    video: { facingMode: { exact: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+  },
+  {
+    audio: false,
+    video: { facingMode: { exact: 'environment' } },
+  },
   {
     audio: false,
     video: {
@@ -88,21 +99,9 @@ const CAMERA_ATTEMPTS: MediaStreamConstraints[] = [
     audio: false,
     video: {
       facingMode: { ideal: 'environment' },
-      width: { ideal: 2560 },
-      height: { ideal: 1440 },
-    },
-  },
-  {
-    audio: false,
-    video: {
-      facingMode: { ideal: 'environment' },
       width: { ideal: 1280 },
       height: { ideal: 720 },
     },
-  },
-  {
-    audio: false,
-    video: { facingMode: { exact: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
   },
   {
     audio: false,
@@ -224,10 +223,19 @@ export function isUsableCameraTrack(stream: MediaStream | null | undefined): boo
   return Boolean(track && track.readyState === 'live' && !track.muted);
 }
 
+/**
+ * A live track that is temporarily muted (iOS interruption, Control Center,
+ * returning from background) is still the camera stream. Do not kill it and
+ * show "Camera is off" while iOS can resume it on its own.
+ */
+export function isLiveCameraTrack(stream: MediaStream | null | undefined): boolean {
+  const track = stream?.getVideoTracks?.()[0];
+  return Boolean(track && track.readyState === 'live');
+}
+
 export function getLiveCameraStream(): MediaStream | null {
   if (!activeStream) return null;
-  const usable = isUsableCameraTrack(activeStream);
-  if (usable) return activeStream;
+  if (isLiveCameraTrack(activeStream)) return activeStream;
   const stale = activeStream;
   activeStream = null;
   stopTracks(stale);

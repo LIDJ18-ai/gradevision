@@ -187,6 +187,84 @@ export interface PhotoInput {
   dataUrl: string;
   width: number;
   height: number;
+  /** Dimensions reported by the camera frame or source file before size capping. */
+  originalWidth?: number;
+  originalHeight?: number;
+  orientation?: 'portrait' | 'landscape' | 'square';
+  /** How the image was captured, for the local trace. */
+  captureMethod?: 'camera-canvas' | 'file-bitmap' | 'file-img';
+}
+
+/** Local-only trace for one photo scan. No image bytes are included except optional debug thumbnails kept with the queue. */
+export interface PhotoAnalysisTrace {
+  captureId: string | null;
+  photoWidth: number;
+  photoHeight: number;
+  originalWidth: number;
+  originalHeight: number;
+  orientation: 'portrait' | 'landscape' | 'square';
+  fingerprint: string | null;
+  captureMethod: string | null;
+  detection: {
+    method: string;
+    source: string;
+    score: number;
+    borderContrast?: number;
+    confidence: 'high' | 'medium' | 'low' | 'none';
+    polygon: Array<{ x: number; y: number }>;
+    box: { x: number; y: number; width: number; height: number };
+    debug: string[];
+  };
+  perspective: {
+    succeeded: boolean;
+    outputWidth: number;
+    outputHeight: number;
+    rotation: number;
+  };
+  crop: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    polygon: Array<{ x: number; y: number }>;
+  };
+  ocrInput: {
+    source: 'perspective-corrected-card' | 'original-photo-fallback' | 'none';
+    width: number;
+    height: number;
+    dataUrl?: string;
+  };
+  ocr: {
+    engine: string;
+    model: string;
+    topText: string;
+    bottomText: string;
+    confidence: number | null;
+  };
+  candidates: Array<{
+    id: string;
+    name: string;
+    setName: string;
+    number: string;
+    language: string;
+    score: number;
+    nameScore: number | null;
+    numberScore: number | null;
+    visualScore: number | null;
+  }>;
+  outcome: {
+    status: string;
+    selectedKey: string | null;
+    reason: string | null;
+  };
+  timingsMs: {
+    detect: number;
+    enhance: number;
+    ocr: number;
+    catalogue: number;
+    verify: number;
+    total: number;
+  };
 }
 
 export interface ManualReference {
@@ -320,11 +398,17 @@ export interface MultiScanCard {
   heightPx: number;
   areaFraction: number;
   detectionScore: number;
-  detectionSource: 'foreground' | 'hough-split' | 'fallback' | 'manual';
+  /** Average colour step across the card boundary (0..1), when measured. */
+  borderContrast?: number;
+  detectionSource: 'foreground' | 'hough-split' | 'fallback' | 'manual' | 'none';
   /** Face, card back, or unknown card-like object. */
   cardKind?: CardKind;
   /** True when only part of the card is visible and a side was inferred. */
   partial?: boolean;
+  /** Rotation applied after perspective correction, when set by a manual crop. */
+  cropRotation?: 0 | 90 | 180 | 270;
+  /** True when the card boundary was not found and OCR was not run. */
+  detectionFailed?: boolean;
   /** Perspective-corrected, upright crop used for display, OCR and Bulk Scan. */
   cropDataUrl: string;
   passLog: MultiScanPassLog;
@@ -359,6 +443,8 @@ export interface MultiScanResult {
   totalMs: number;
   warnings: string[];
   debug: string[];
+  /** Local-only trace that connects capture, crop, OCR input and decision. */
+  trace?: PhotoAnalysisTrace;
 }
 
 export interface MultiScanProgress {

@@ -246,11 +246,13 @@ function QueueCardRow({
   card,
   defaultLanguage,
   onConfirmCard,
+  onOpenCrop,
 }: {
   job: PhotoJob;
   card: MultiScanCard;
   defaultLanguage: LanguageCode;
   onConfirmCard: (jobId: string, cardIndex: number, candidate: IdentifiedCard | null, confidence: CardDecision) => Promise<void>;
+  onOpenCrop: (jobId: string) => void;
 }) {
   const decision = decisionFor(job, card);
   const [showReview, setShowReview] = useState(decision.status === 'needs-review');
@@ -262,6 +264,9 @@ function QueueCardRow({
       ? collectionPriceFor(candidate, variant, decision.condition)
       : null;
   const isBack = card.status === 'card-back' || card.cardKind === 'back';
+  const detectionFailed = Boolean(
+    card.detectionFailed || card.detectionSource === 'none' || (!card.cropDataUrl && card.candidates.length === 0 && !isBack)
+  );
   const added = decision.status === 'added';
   const uncertain = decision.status === 'identified' || (added && decision.uncertain);
   const needsReview = decision.status === 'needs-review';
@@ -269,18 +274,14 @@ function QueueCardRow({
   return (
     <div className="flex gap-3 border-t border-ink-800/80 pt-3 first:border-t-0 first:pt-0" data-testid={`photo-card-${job.id}-${card.index}`} data-card-status={card.status}>
       <div className="w-16 shrink-0 sm:w-20">
-        {card.cropDataUrl ? (
-          <img
-            src={card.cropDataUrl}
-            alt={`Captured card ${card.index + 1}`}
-            className="aspect-[63/88] w-full rounded-lg border border-ink-700 bg-ink-800 object-cover"
-          />
-        ) : (
-          <img
-            src={job.photo.dataUrl}
-            alt="Captured photograph"
-            className="aspect-[63/88] w-full rounded-lg border border-ink-700 bg-ink-800 object-cover"
-          />
+        <img
+          src={card.cropDataUrl || job.photo.dataUrl}
+          alt={card.cropDataUrl ? `Detected card crop ${card.index + 1}` : 'Original photograph'}
+          data-testid={`photo-card-image-${job.id}-${card.index}`}
+          className={`aspect-[63/88] w-full rounded-lg border border-ink-700 bg-ink-800 ${card.cropDataUrl ? 'object-cover' : 'object-contain'}`}
+        />
+        {!card.cropDataUrl && (
+          <p className="mt-1 text-center text-[9px] leading-tight text-ink-500">Original photo</p>
         )}
       </div>
       <div className="min-w-0 flex-1">
@@ -314,6 +315,13 @@ function QueueCardRow({
           <p className="mt-1 text-xs leading-relaxed text-ink-300">
             This is the back of a Pokémon card. It is not sent to front-face identification, and no card is guessed.
           </p>
+        ) : detectionFailed ? (
+          <>
+            <h4 className="mt-1 text-sm font-bold leading-tight text-white">Card boundary not found</h4>
+            <p className="mt-1 text-[11px] leading-relaxed text-amber-100/85" data-testid={`photo-reason-${job.id}-${card.index}`}>
+              PokeScan could not find a reliable card outline in this photo. OCR did not run, so a carpet-only crop is never analyzed. Draw a crop around the card to identify it. The original photograph is kept.
+            </p>
+          </>
         ) : (
           <>
             {candidate ? (
@@ -368,7 +376,16 @@ function QueueCardRow({
 
         {!added && !isBack && (
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            {uncertain && candidate && (
+            <button
+              type="button"
+              className={`btn-secondary min-h-[44px] px-3 text-xs ${detectionFailed ? 'border-accent-400/60 text-accent-100' : ''}`}
+              onClick={() => onOpenCrop(job.id)}
+              data-testid={`photo-open-crop-${job.id}-${card.index}`}
+            >
+              <Search size={14} />
+              {detectionFailed ? 'Draw crop around card' : 'Correct crop'}
+            </button>
+            {!detectionFailed && uncertain && candidate && (
               <button
                 type="button"
                 className="btn-secondary min-h-[44px] border-amber-400/40 px-3 text-xs text-amber-100"
@@ -378,19 +395,21 @@ function QueueCardRow({
                 Add as uncertain · no price
               </button>
             )}
-            <button
-              type="button"
-              className="btn-secondary min-h-[44px] px-3 text-xs"
-              onClick={() => setShowReview((value) => !value)}
-              data-testid={`photo-review-toggle-${job.id}-${card.index}`}
-            >
-              {showReview ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-              {showReview ? 'Hide choices' : uncertain ? 'Choose printing' : 'Review card'}
-            </button>
+            {!detectionFailed && (
+              <button
+                type="button"
+                className="btn-secondary min-h-[44px] px-3 text-xs"
+                onClick={() => setShowReview((value) => !value)}
+                data-testid={`photo-review-toggle-${job.id}-${card.index}`}
+              >
+                {showReview ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                {showReview ? 'Hide choices' : uncertain ? 'Choose printing' : 'Review card'}
+              </button>
+            )}
           </div>
         )}
 
-        {!added && !isBack && showReview && (
+        {!added && !isBack && !detectionFailed && showReview && (
           <ReviewPanel
             job={job}
             card={card}
@@ -416,12 +435,14 @@ export default function PhotoQueueList({
   onRemove,
   onRetry,
   onConfirmCard,
+  onOpenCrop,
 }: {
   jobs: PhotoJob[];
   defaultLanguage: LanguageCode;
   onRemove: (jobId: string) => void;
   onRetry: (jobId: string) => void;
   onConfirmCard: (jobId: string, cardIndex: number, candidate: IdentifiedCard | null, confidence: CardDecision) => Promise<void>;
+  onOpenCrop: (jobId: string) => void;
 }) {
   if (jobs.length === 0) {
     return (
@@ -527,6 +548,7 @@ export default function PhotoQueueList({
                       card={card}
                       defaultLanguage={defaultLanguage}
                       onConfirmCard={onConfirmCard}
+                      onOpenCrop={onOpenCrop}
                     />
                   ))}
                   {job.decisions?.some((decision) => decision.duplicate) && (

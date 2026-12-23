@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, Check, ImagePlus, Loader2, RefreshCw, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
-import type { ConditionCode, IdentifiedCard, PhotoInput } from '@/types';
-import { captureVideoCanvas, fileToPhoto } from '@/lib/image';
+import type { ConditionCode, IdentifiedCard, MultiScanPoint, MultiScanResult, PhotoInput } from '@/types';
+import { captureVideoCanvas, dataUrlToCanvas, fileToPhoto } from '@/lib/image';
 import { warmOcr } from '@/lib/ocr';
 import { warmPaddleOcr } from '@/lib/paddleOcr';
 import { warmVisualCatalogue } from '@/lib/visualEngine';
@@ -11,13 +11,16 @@ import {
   cameraSupportError,
   describeCameraTrack,
   getLiveCameraStream,
+  isLiveCameraTrack,
   isUsableCameraTrack,
   openCameraStream,
   stopCameraStream,
   subscribeCamera,
 } from '@/lib/camera';
 import { isMobileDevice } from '@/lib/deviceProfile';
-import { analyzeSinglePhoto } from '@/lib/multiScan';
+import { analyzeManualCard, analyzeSinglePhoto } from '@/lib/multiScan';
+import { buildPhotoTrace } from '@/lib/photoTrace';
+import type { CropRotation, ManualQuad } from '@/lib/manualCrop';
 import { enrichCardWithCardmarket } from '@/lib/cardmarketEnrich';
 import { loadPreferences } from '@/lib/preferences';
 import {
@@ -27,7 +30,6 @@ import {
 } from '@/lib/cardmarketConnection';
 import { listCollection, putCollectionEntry } from '@/lib/collection';
 import {
-  applyJobResult,
   clearFinishedJobs,
   commitPendingPhoto,
   discardPendingPhoto,
@@ -50,6 +52,8 @@ import {
 import { evaluatePhotoResult, resolvePhotoJobCard } from '@/lib/photoScanRules';
 import PhotoQueueList from '@/components/PhotoQueueList';
 import PhotoDiagnostics from '@/components/PhotoDiagnostics';
+import PhotoDebugPanel from '@/components/PhotoDebugPanel';
+import CardCropEditor from '@/components/CardCropEditor';
 
 type CameraMode = 'idle' | 'starting' | 'camera';
 
@@ -87,6 +91,15 @@ export default function PhotoScanPage() {
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [cardmarketStatus, setCardmarketStatus] = useState<CardmarketConnectionStatus>(() =>
     notConnectedCardmarketStatus()
+  );
+  const [cropJobId, setCropJobId] = useState<string | null>(null);
+  const [cropBusy, setCropBusy] = useState(false);
+  const [cropProgress, setCropProgress] = useState('');
+  const [cropError, setCropError] = useState<string | null>(null);
+  const cropControllerRef = useRef<AbortController | null>(null);
+  const debugMode = useMemo(
+    () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('debug') === 'photo',
+    []
   );
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -184,6 +197,64 @@ export default function PhotoScanPage() {
     };
   }, []);
 
+  const commitAnalyzedResult = useCallback(
+    async (jobId: string, result: MultiScanResult, mode: 'auto' | 'manual'): Promise<boolean> => {
+      const job = jobsRef.current.find((item) => item.id === jobId);
+      if (!job) return false;
+      if (mode === 'auto' && job.status !== 'processing') return false;
+      const evaluated = evaluatePhotoResult(job, result, {
+        condition: defaultCondition,
+        existingFingerprints: collectionFingerprintsRef.current,
+      });
+      // Reserve fingerprints synchronously before any storage await, so two
+      // workers cannot add the same photograph at the same time.
+      for (const entry of evaluated.entries) collectionFingerprintsRef.current.add(entry.fingerprint);
+      let finalDecisions = evaluated.decisions;
+      for (const entry of evaluated.entries) {
+        try {
+          await putCollectionEntry(entry);
+        } catch {
+          collectionFingerprintsRef.current.delete(entry.fingerprint);
+          finalDecisions = finalDecisions.map((decision) =>
+            decision.collectionEntryId === entry.id
+              ? {
+                  ...decision,
+                  status: 'needs-review' as const,
+                  collectionEntryId: null,
+                  reason: 'The card could not be saved in this browser. Review it and try again.',
+                }
+              : decision
+          );
+          setStorageMessage('A card could not be saved in this browser. Check local storage space.');
+        }
+      }
+      const finalStatus = finalDecisions === evaluated.decisions ? evaluated.status : jobStatusFromDecisions(finalDecisions);
+      let committed = false;
+      commitJobs((current) => {
+        const present = current.find((item) => item.id === jobId);
+        if (!present) return current;
+        if (mode === 'auto' && present.status !== 'processing') return current;
+        committed = true;
+        return current.map((item) =>
+          item.id === jobId
+            ? {
+                ...item,
+                status: finalStatus,
+                result,
+                decisions: finalDecisions,
+                error: null,
+                progress: undefined,
+                processingMs: result.totalMs,
+                updatedAt: new Date().toISOString(),
+              }
+            : item
+        );
+      });
+      return committed;
+    },
+    [commitJobs, defaultCondition]
+  );
+
   const runJob = useCallback(
     async (jobId: string) => {
       if (activeIdsRef.current.has(jobId)) return;
@@ -195,51 +266,21 @@ export default function PhotoScanPage() {
       commitJobs((current) => markJobProcessing(current, jobId));
       try {
         const result = await analyzeSinglePhoto(job.photo, {
+          // Photo Scan is one card per photograph. maxCards: 1 selects the
+          // best central card-shaped target and never returns another
+          // carpet patch as "card 1 of N". Multi-card work lives in Bulk Scan.
+          maxCards: 1,
           signal: controller.signal,
+          captureId: job.id,
+          fingerprint: job.fingerprint,
+          debugTrace: debugMode,
           onProgress: (progress) => {
             if (controller.signal.aborted) return;
             commitJobs((current) => updateJobProgress(current, jobId, progress.percent, progress.message));
           },
         });
         if (controller.signal.aborted) return;
-        const still = jobsRef.current.find((item) => item.id === jobId);
-        if (!still || still.status !== 'processing') return;
-        const evaluated = evaluatePhotoResult(still, result, {
-          condition: defaultCondition,
-          existingFingerprints: collectionFingerprintsRef.current,
-        });
-        // Reserve fingerprints synchronously before any storage await, so two
-        // workers cannot add the same photograph at the same time.
-        for (const entry of evaluated.entries) collectionFingerprintsRef.current.add(entry.fingerprint);
-        let finalDecisions = evaluated.decisions;
-        for (const entry of evaluated.entries) {
-          try {
-            await putCollectionEntry(entry);
-          } catch {
-            collectionFingerprintsRef.current.delete(entry.fingerprint);
-            finalDecisions = finalDecisions.map((decision) =>
-              decision.collectionEntryId === entry.id
-                ? {
-                    ...decision,
-                    status: 'needs-review' as const,
-                    collectionEntryId: null,
-                    reason: 'The card could not be saved in this browser. Review it and try again.',
-                  }
-                : decision
-            );
-            setStorageMessage('A card could not be saved in this browser. Check local storage space.');
-          }
-        }
-        const finalStatus = finalDecisions === evaluated.decisions ? evaluated.status : jobStatusFromDecisions(finalDecisions);
-        if (controller.signal.aborted) return;
-        commitJobs((current) =>
-          applyJobResult(current, jobId, {
-            result,
-            decisions: finalDecisions,
-            status: finalStatus,
-            processingMs: result.totalMs,
-          })
-        );
+        await commitAnalyzedResult(jobId, result, 'auto');
       } catch (error) {
         if (controller.signal.aborted) return;
         const message =
@@ -252,7 +293,7 @@ export default function PhotoScanPage() {
         if (controllersRef.current.get(jobId) === controller) controllersRef.current.delete(jobId);
       }
     },
-    [commitJobs, defaultCondition]
+    [commitAnalyzedResult, commitJobs, debugMode]
   );
 
   // Queue runner: work on the oldest Captured photo when a worker slot is free.
@@ -282,6 +323,7 @@ export default function PhotoScanPage() {
         if (video.videoWidth > 0 && video.videoHeight > 0) {
           setCameraReady(true);
           setNeedsTap(false);
+          setCameraError(null);
           setVideoSize({ width: video.videoWidth, height: video.videoHeight });
         }
       };
@@ -306,8 +348,19 @@ export default function PhotoScanPage() {
       const onUnmute = () => {
         setTrackMuted(false);
         refreshTrackInfo(stream);
+        // iOS can resolve play() only after the track unmutes. Attach the
+        // stream again if Safari dropped the video source during interruption.
+        if (video.srcObject !== stream) video.srcObject = stream;
         const retry = video.play();
-        if (retry) retry.catch(() => setNeedsTap(true));
+        if (retry) {
+          retry
+            .then(() => {
+              setNeedsTap(false);
+              setCameraError(null);
+              markReady();
+            })
+            .catch(() => setNeedsTap(true));
+        }
       };
       track?.addEventListener('mute', onMute);
       track?.addEventListener('unmute', onUnmute);
@@ -416,13 +469,42 @@ export default function PhotoScanPage() {
     []
   );
 
+  // Re-attach and play the live stream after an iOS interruption. A muted
+  // track is still the camera stream: keep it and wait for iOS to release the
+  // camera instead of killing it and falsely showing "Camera is off".
+  const resumeCamera = useCallback(async (): Promise<boolean> => {
+    const stream = streamRef.current ?? getLiveCameraStream();
+    if (!stream || !isLiveCameraTrack(stream)) return false;
+    const video = videoRef.current;
+    if (!video) return false;
+    if (video.srcObject !== stream) {
+      attachStream(video, stream);
+    } else {
+      try {
+        await video.play();
+      } catch {
+        setNeedsTap(true);
+        return false;
+      }
+    }
+    setNeedsTap(false);
+    setCameraError(null);
+    refreshTrackInfo(stream);
+    setCameraNotice(cameraSelectionNotice(stream));
+    if (video.videoWidth > 0 && video.videoHeight > 0) {
+      setCameraReady(true);
+      setVideoSize({ width: video.videoWidth, height: video.videoHeight });
+    }
+    return true;
+  }, [attachStream, refreshTrackInfo]);
+
   // Returning from the background or locking the screen: reuse a healthy
   // stream, or show a clear recovery action instead of a frozen preview.
   useEffect(() => {
     const onVisibility = () => {
       if (document.hidden || modeRef.current !== 'camera') return;
       const stream = streamRef.current ?? getLiveCameraStream();
-      if (!stream || !isUsableCameraTrack(stream)) {
+      if (!stream || !isLiveCameraTrack(stream)) {
         stopCameraStream();
         streamRef.current = null;
         setCameraReady(false);
@@ -430,27 +512,28 @@ export default function PhotoScanPage() {
         setTrackMuted(false);
         setTrackInfo(IDLE_TRACK);
         setMode('idle');
-        setCameraError('The camera stopped while the app was away. Tap Start camera to scan again.');
+        setCameraError('The camera stopped while the app was away. Tap Open camera to scan again.');
         return;
       }
-      const video = videoRef.current;
-      if (video) {
-        if (video.srcObject !== stream) attachStream(video, stream);
-        else {
-          const playResult = video.play();
-          if (playResult) playResult.catch(() => setNeedsTap(true));
-        }
-      }
-      refreshTrackInfo(stream);
-      setCameraNotice(cameraSelectionNotice(stream));
+      void resumeCamera();
+      // iOS can take a moment to unmute the track after the app returns.
+      // Retry play once without closing the stream.
+      window.setTimeout(() => {
+        if (document.hidden || modeRef.current !== 'camera') return;
+        const current = streamRef.current ?? getLiveCameraStream();
+        if (!isLiveCameraTrack(current)) return;
+        void resumeCamera();
+      }, 700);
     };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pageshow', onVisibility);
+    window.addEventListener('focus', onVisibility);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pageshow', onVisibility);
+      window.removeEventListener('focus', onVisibility);
     };
-  }, [attachStream, refreshTrackInfo]);
+  }, [resumeCamera]);
 
   useEffect(() => {
     let cancelled = false;
@@ -464,17 +547,33 @@ export default function PhotoScanPage() {
 
   const capture = () => {
     const video = videoRef.current;
+    const stream = streamRef.current ?? getLiveCameraStream();
     if (!video || !cameraReady || !video.videoWidth || !video.videoHeight) {
-      setCameraError('The camera is still starting. Wait a moment and press the shutter again.');
+      setCameraError('The camera preview is not ready yet. Wait for the preview to appear and press the shutter again.');
+      return;
+    }
+    if (!isUsableCameraTrack(stream)) {
+      setCameraError('The camera is interrupted. Wait for the preview to resume, or tap Resume camera, then press the shutter again.');
+      return;
+    }
+    if (video.readyState < 2) {
+      setCameraError('The camera has not produced a current frame yet. Press the shutter again.');
       return;
     }
     try {
-      // Keep enough pixels for the collector number, without a 4K canvas on phones.
+      // Capture the exact visible video frame. Keep enough pixels for the
+      // collector number, without a 4K canvas on phones.
+      const videoWidth = video.videoWidth;
+      const videoHeight = video.videoHeight;
       const canvas = captureVideoCanvas(video, isMobileDevice() ? 1920 : 2400);
       const photo: PhotoInput = {
-        dataUrl: canvas.toDataURL('image/jpeg', 0.9),
+        dataUrl: canvas.toDataURL('image/jpeg', 0.92),
         width: canvas.width,
         height: canvas.height,
+        originalWidth: videoWidth,
+        originalHeight: videoHeight,
+        orientation: canvas.height > canvas.width ? 'portrait' : canvas.width > canvas.height ? 'landscape' : 'square',
+        captureMethod: 'camera-canvas',
       };
       setCameraError(null);
       setActionError(null);
@@ -523,12 +622,36 @@ export default function PhotoScanPage() {
   const resumePreview = () => {
     const video = videoRef.current;
     if (!video) return;
-    const playResult = video.play();
-    if (playResult) {
-      playResult
-        .then(() => setNeedsTap(false))
-        .catch(() => setNeedsTap(true));
-    }
+    void resumeCamera().then((ok) => {
+      if (!ok) {
+        const playResult = video.play();
+        if (playResult) {
+          playResult
+            .then(() => {
+              setNeedsTap(false);
+              setCameraError(null);
+            })
+            .catch(() => setNeedsTap(true));
+        }
+      }
+    });
+  };
+
+  const resumeCameraNow = () => {
+    void resumeCamera().then((ok) => {
+      if (!ok) {
+        const stream = streamRef.current ?? getLiveCameraStream();
+        if (!isLiveCameraTrack(stream)) {
+          stopCameraStream();
+          streamRef.current = null;
+          setCameraReady(false);
+          setTrackMuted(false);
+          setTrackInfo(IDLE_TRACK);
+          setMode('idle');
+          setCameraError('The camera stopped. Check camera permission or close other camera apps, then tap Open camera.');
+        }
+      }
+    });
   };
 
   const stopCamera = () => {
@@ -617,6 +740,15 @@ export default function PhotoScanPage() {
     [commitJobs, defaultCondition]
   );
 
+  const closeCropEditor = useCallback(() => {
+    cropControllerRef.current?.abort();
+    cropControllerRef.current = null;
+    setCropBusy(false);
+    setCropProgress('');
+    setCropError(null);
+    setCropJobId(null);
+  }, []);
+
   const removeJobById = useCallback(
     (jobId: string) => {
       const controller = controllersRef.current.get(jobId);
@@ -624,11 +756,12 @@ export default function PhotoScanPage() {
         controller.abort();
         controllersRef.current.delete(jobId);
       }
+      if (cropJobId === jobId) closeCropEditor();
       activeIdsRef.current.delete(jobId);
       commitJobs((current) => removeJob(current, jobId));
       setNotice('Photo removed from the queue.');
     },
-    [commitJobs]
+    [closeCropEditor, commitJobs, cropJobId]
   );
 
   const retryJobById = useCallback(
@@ -637,6 +770,76 @@ export default function PhotoScanPage() {
       commitJobs((current) => retryJob(current, jobId));
     },
     [commitJobs]
+  );
+
+  const openCropEditor = useCallback((jobId: string) => {
+    setCropJobId(jobId);
+    setCropBusy(false);
+    setCropProgress('');
+    setCropError(null);
+  }, []);
+
+  const confirmManualCrop = useCallback(
+    async (quad: ManualQuad, rotation: CropRotation) => {
+      const jobId = cropJobId;
+      if (!jobId) return;
+      const job = jobsRef.current.find((item) => item.id === jobId);
+      if (!job) {
+        closeCropEditor();
+        return;
+      }
+      setCropBusy(true);
+      setCropError(null);
+      setCropProgress('Preparing the confirmed crop…');
+      const controller = new AbortController();
+      cropControllerRef.current = controller;
+      try {
+        const source = await dataUrlToCanvas(job.photo.dataUrl);
+        const card = await analyzeManualCard(source, quad, {
+          rotation,
+          cardIndex: 0,
+          id: `${job.id}-manual`,
+          signal: controller.signal,
+          onProgress: (fraction, _stage, message) => {
+            if (!controller.signal.aborted) setCropProgress(`${Math.round(fraction * 100)}% · ${message}`);
+          },
+        });
+        if (controller.signal.aborted) return;
+        const previous = job.result;
+        const result: MultiScanResult = {
+          id: `${job.id}-manual-${Date.now()}`,
+          createdAt: new Date().toISOString(),
+          photo: job.photo,
+          overlayDataUrl: previous?.overlayDataUrl ?? '',
+          cards: [card],
+          totalFound: 1,
+          discardedCandidates: 0,
+          method: 'manual',
+          totalMs: card.processingMs,
+          warnings: card.warnings,
+          debug: ['MANUAL_CROP=user confirmed quad; OCR ran only on this crop'],
+        };
+        result.trace = buildPhotoTrace({
+          captureId: job.id,
+          fingerprint: job.fingerprint,
+          photo: job.photo,
+          result,
+          debug: debugMode,
+        });
+        await commitAnalyzedResult(jobId, result, 'manual');
+        if (!controller.signal.aborted) {
+          closeCropEditor();
+          setNotice('Crop confirmed and identified from the same original photograph.');
+        }
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setCropError(error instanceof Error && error.message ? error.message : 'The crop could not be analyzed. Try again.');
+      } finally {
+        if (cropControllerRef.current === controller) cropControllerRef.current = null;
+        if (!controller.signal.aborted) setCropBusy(false);
+      }
+    },
+    [closeCropEditor, commitAnalyzedResult, cropJobId, debugMode]
   );
 
   const clearCompleted = () => {
@@ -649,6 +852,11 @@ export default function PhotoScanPage() {
   const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
   const concurrency = photoQueueConcurrency(isMobileDevice(), cores);
   const cameraLive = mode === 'camera' && cameraReady;
+  const cropJob = cropJobId ? jobs.find((job) => job.id === cropJobId) ?? null : null;
+  const cropExistingCorners: MultiScanPoint[][] = (cropJob?.result?.cards ?? [])
+    .filter((card) => card.corners.length === 4)
+    .map((card) => card.corners);
+  const cropInitialQuad: MultiScanPoint[] | undefined = cropJob?.result?.cards.find((card) => card.corners.length === 4)?.corners;
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6 lg:py-8" data-testid="photo-scan-page">
@@ -782,13 +990,21 @@ export default function PhotoScanPage() {
             </p>
           )}
           {trackMuted && mode === 'camera' && (
-            <p
-              className="absolute inset-x-3 top-3 rounded-lg border border-amber-400/40 bg-ink-950/90 px-3 py-2 text-center text-xs font-semibold text-amber-100"
+            <div
+              className="absolute inset-x-3 top-3 flex flex-wrap items-center justify-center gap-2 rounded-lg border border-amber-400/40 bg-ink-950/90 px-3 py-2 text-center text-xs font-semibold text-amber-100"
               role="status"
               data-testid="photo-camera-interrupted"
             >
-              Camera interrupted. Waiting for the camera to resume. If it stays black, tap Start camera.
-            </p>
+              <span>Camera interrupted. Waiting for the camera to resume.</span>
+              <button
+                type="button"
+                className="btn-secondary min-h-[40px] px-3 text-xs"
+                onClick={resumeCameraNow}
+                data-testid="photo-resume-camera"
+              >
+                <RefreshCw size={14} /> Resume camera
+              </button>
+            </div>
           )}
         </div>
 
@@ -867,7 +1083,7 @@ export default function PhotoScanPage() {
                     type="button"
                     className="flex h-[88px] w-[88px] items-center justify-center rounded-full border-2 border-white/80 bg-ink-900/40 transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                     onClick={capture}
-                    disabled={!cameraLive || Boolean(pendingPhoto)}
+                    disabled={!cameraLive || trackMuted || Boolean(pendingPhoto)}
                     data-testid="photo-shutter"
                     aria-label="Capture photo"
                   >
@@ -891,16 +1107,26 @@ export default function PhotoScanPage() {
                 </div>
               </div>
               <div className="mt-2 text-center">
-                {cameraLive ? (
-                  <p className="flex items-center justify-center gap-1.5 text-[11px] text-ink-400">
+                {trackMuted && mode === 'camera' ? (
+                  <p className="flex items-center justify-center gap-1.5 text-[11px] text-amber-200" data-testid="photo-camera-status">
+                    <RefreshCw size={13} />
+                    Camera interrupted. Tap Resume camera if the preview does not return.
+                  </p>
+                ) : cameraLive ? (
+                  <p className="flex items-center justify-center gap-1.5 text-[11px] text-ink-400" data-testid="photo-camera-status">
                     <ShieldCheck size={13} className="text-accent-400" />
                     {summary.processing > 0
                       ? `Camera ready · ${summary.processing} photo${summary.processing === 1 ? '' : 's'} processing in background`
                       : 'Camera ready. Press the shutter for one card.'}
                   </p>
+                ) : mode === 'camera' ? (
+                  <p className="flex items-center justify-center gap-1.5 text-[11px] text-ink-400" data-testid="photo-camera-status">
+                    <Loader2 size={13} className="animate-spin" />
+                    Starting the camera preview…
+                  </p>
                 ) : (
-                  <p className="text-[11px] text-ink-400">
-                    {mode === 'starting' ? 'Starting the rear camera…' : 'Open the camera to photograph a card.'}
+                  <p className="text-[11px] text-ink-400" data-testid="photo-camera-status">
+                    {mode === 'starting' ? 'Starting the rear camera…' : 'Camera is off. Open the camera to photograph a card, or upload a photo.'}
                   </p>
                 )}
               </div>
@@ -945,7 +1171,25 @@ export default function PhotoScanPage() {
         onRemove={removeJobById}
         onRetry={retryJobById}
         onConfirmCard={confirmCard}
+        onOpenCrop={openCropEditor}
       />
+
+      {debugMode && <PhotoDebugPanel jobs={jobs} />}
+
+      {cropJob && (
+        <CardCropEditor
+          photo={cropJob.photo}
+          existingCorners={cropExistingCorners}
+          initialQuad={cropInitialQuad}
+          mode="photo"
+          busy={cropBusy}
+          progress={cropProgress}
+          error={cropError}
+          onClose={closeCropEditor}
+          onConfirm={(quad, rotation) => void confirmManualCrop(quad, rotation)}
+          onCancelProcessing={closeCropEditor}
+        />
+      )}
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
         <button
