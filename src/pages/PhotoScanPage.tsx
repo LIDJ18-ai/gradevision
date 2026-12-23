@@ -46,6 +46,7 @@ import {
   commitPendingPhoto,
   jobStatusFromDecisions,
   makePendingPhoto,
+  photoFingerprint,
   listPhotoJobs,
   markJobFailed,
   markJobProcessing,
@@ -62,10 +63,27 @@ import {
 import { collectionFingerprint } from '@/lib/collection';
 import { pickDefaultVariant } from '@/lib/bulkScan';
 import { evaluatePhotoResult, resolvePhotoJobCard } from '@/lib/photoScanRules';
-import PhotoQueueList from '@/components/PhotoQueueList';
+import PhotoQueueList, { type CardConfirmationOptions, type OpenReviewRequest } from '@/components/PhotoQueueList';
 import PhotoDiagnostics from '@/components/PhotoDiagnostics';
 import PhotoDebugPanel from '@/components/PhotoDebugPanel';
 import CardCropEditor from '@/components/CardCropEditor';
+import RecentScans from '@/components/RecentScans';
+import {
+  clearRecentScans,
+  deleteRecentScan,
+  listRecentScans,
+  normalizeRecentScans,
+  putRecentScan,
+  recentScanId,
+  removeRecentScanFromList,
+  sanitizeRecentScan,
+  upsertRecentScanList,
+  type RecentScanRecord,
+  type RecentScanStatus,
+} from '@/lib/recentScans';
+import { defaultRarityLabel, finishChoiceLabelForVariant } from '@/lib/cardAttributes';
+import { assessToploaderLighting } from '@/lib/toploader';
+import type { PhotoJobDecision } from '@/lib/photoQueue';
 
 type CameraMode = 'idle' | 'starting' | 'camera';
 
@@ -87,6 +105,8 @@ interface AutoUndoInfo {
   name: string;
   collectionEntryId: string | null;
   collectionFingerprint: string | null;
+  /** Recent Scans entry to remove when this automatic addition is undone. */
+  recentId?: string | null;
 }
 
 interface AutoNotice {
@@ -94,6 +114,77 @@ interface AutoNotice {
   detail: string | null;
   undo: AutoUndoInfo[];
 }
+
+/** Build one Recent Scans record for a job card. Same fingerprint always maps to the same id. */
+function buildRecentRecord(args: {
+  job: PhotoJob;
+  card: MultiScanCard;
+  candidate: IdentifiedCard | null;
+  decision?: PhotoJobDecision | null;
+  entry?: CollectionEntry | null;
+  cartItemId?: string | null;
+  forceNeedsReview?: boolean;
+  statusOverride?: RecentScanStatus;
+  existing?: RecentScanRecord | null;
+  condition: ConditionCode;
+  message?: string | null;
+}): RecentScanRecord {
+  const { job, card, candidate, decision, entry, existing } = args;
+  const now = new Date().toISOString();
+  const addedWithEntry = Boolean(entry && decision?.status === 'added' && !decision.uncertain && !args.forceNeedsReview);
+  const duplicateAdded = Boolean(
+    !entry && candidate && decision?.status === 'added' && !decision.uncertain && decision.duplicate && !args.forceNeedsReview
+  );
+  let status: RecentScanStatus = args.statusOverride ?? 'needs-review';
+  if (!args.statusOverride) {
+    if (addedWithEntry || duplicateAdded) status = 'added';
+    else status = 'needs-review';
+  }
+  let cardRecord: IdentifiedCard | null = candidate;
+  let variantId = '';
+  let variantLabel = 'Not selected';
+  let rarityLabel: string | null = null;
+  let confidence: RecentScanRecord['confidence'] = null;
+  if (entry) {
+    cardRecord = entry.card;
+    variantId = entry.variantId;
+    variantLabel = entry.variantLabel;
+    rarityLabel = entry.rarityLabel ?? defaultRarityLabel(entry.card);
+    confidence = entry.confidence;
+  } else if (candidate && decision?.status === 'added' && !decision.uncertain) {
+    const variant = pickDefaultVariant(candidate, card.finishHint?.finish ?? null) ?? candidate.variants[0] ?? null;
+    variantId = variant?.id ?? '';
+    variantLabel = variant ? finishChoiceLabelForVariant(variant) : 'Not selected';
+    rarityLabel = defaultRarityLabel(candidate);
+    confidence = 'verified';
+  } else if (candidate) {
+    const variant = pickDefaultVariant(candidate, card.finishHint?.finish ?? null) ?? candidate.variants[0] ?? null;
+    variantId = variant?.id ?? '';
+    variantLabel = variant ? finishChoiceLabelForVariant(variant) : 'Not selected';
+    rarityLabel = defaultRarityLabel(candidate);
+    confidence = decision?.uncertain ? 'uncertain' : null;
+  }
+  return {
+    id: recentScanId(job.fingerprint, card.index),
+    jobId: job.id,
+    photoFingerprint: job.fingerprint,
+    cardIndex: card.index,
+    capturedAt: existing?.capturedAt ?? job.capturedAt,
+    updatedAt: now,
+    status,
+    confidence,
+    card: status === 'failed' || status === 'processing' ? null : cardRecord,
+    cropDataUrl: entry?.imageDataUrl || card.cropDataUrl || job.photo.dataUrl,
+    candidateKey: candidate?.key ?? decision?.candidateKey ?? null,
+    variantId,
+    variantLabel,
+    rarityLabel,
+    condition: args.condition,
+    cartItemId: args.cartItemId ?? null,
+    message: args.message ?? null,
+  };
+}
+
 
 export default function PhotoScanPage() {
   const [jobs, setJobs] = useState<PhotoJob[]>([]);
@@ -112,6 +203,9 @@ export default function PhotoScanPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [storageMessage, setStorageMessage] = useState<string | null>(null);
   const [autoNotice, setAutoNotice] = useState<AutoNotice | null>(null);
+  const [recentScans, setRecentScans] = useState<RecentScanRecord[]>([]);
+  const [openReviewRequest, setOpenReviewRequest] = useState<OpenReviewRequest | null>(null);
+  const [liveGuidance, setLiveGuidance] = useState<string | null>(null);
   const [busyUpload, setBusyUpload] = useState(false);
   const [lastCaptureAt, setLastCaptureAt] = useState<string | null>(null);
   const [lastCaptureSource, setLastCaptureSource] = useState<string | null>(null);
@@ -145,7 +239,43 @@ export default function PhotoScanPage() {
   const autoNoticeTimerRef = useRef<number | null>(null);
   const lastCaptureMsRef = useRef(0);
   const cartSyncRef = useRef<Promise<void>>(Promise.resolve());
+  const recentRef = useRef<RecentScanRecord[]>([]);
+  const recentSyncRef = useRef<Promise<void>>(Promise.resolve());
   modeRef.current = mode;
+
+  const writeRecent = useCallback((record: RecentScanRecord) => {
+    const id = record.id;
+    const existing = recentRef.current.find((entry) => entry.id === id);
+    const nextRecord = sanitizeRecentScan({
+      ...record,
+      capturedAt: existing?.capturedAt ?? record.capturedAt,
+    });
+    if (!nextRecord) return;
+    recentRef.current = upsertRecentScanList(recentRef.current, nextRecord);
+    setRecentScans(recentRef.current);
+    recentSyncRef.current = recentSyncRef.current
+      .then(() => putRecentScan(nextRecord))
+      .catch(() => {
+        // Recent Scans is a convenience view; failures never block the Cart or History.
+      });
+  }, []);
+
+  const removeRecent = useCallback((id: string | null | undefined) => {
+    if (!id) return;
+    recentRef.current = removeRecentScanFromList(recentRef.current, id);
+    setRecentScans(recentRef.current);
+    recentSyncRef.current = recentSyncRef.current
+      .then(() => deleteRecentScan(id))
+      .catch(() => {
+        // The Cart and History state remain correct even if Recent Scans cleanup fails.
+      });
+  }, []);
+
+  const clearRecentList = useCallback(() => {
+    recentRef.current = [];
+    setRecentScans([]);
+    recentSyncRef.current = recentSyncRef.current.then(() => clearRecentScans()).catch(() => {});
+  }, []);
 
   const queueCartTask = useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
     const next = cartSyncRef.current.then(task, task);
@@ -190,11 +320,102 @@ export default function PhotoScanPage() {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const [storedJobs, entries] = await Promise.all([listPhotoJobs(), listCollection()]);
+      const [storedJobs, entries, storedRecent] = await Promise.all([
+        listPhotoJobs(),
+        listCollection(),
+        listRecentScans(),
+      ]);
       if (cancelled) return;
       collectionFingerprintsRef.current = new Set(entries.map((entry) => entry.fingerprint));
       jobsRef.current = storedJobs;
       setJobs(storedJobs);
+      // Rebuild missing Recent Scans entries for photos already in the queue
+      // (for example data saved before this version). Existing records win.
+      const extras: RecentScanRecord[] = [];
+      const existingIds = new Set(storedRecent.map((record) => record.id));
+      const condition = loadPreferences().condition ?? 'NM';
+      for (const job of storedJobs) {
+        const now = new Date().toISOString();
+        if (job.status === 'failed') {
+          const id = recentScanId(job.fingerprint, 0);
+          if (!existingIds.has(id)) {
+            extras.push({
+              id,
+              jobId: job.id,
+              photoFingerprint: job.fingerprint,
+              cardIndex: 0,
+              capturedAt: job.capturedAt,
+              updatedAt: now,
+              status: 'failed',
+              confidence: null,
+              card: null,
+              cropDataUrl: job.photo.dataUrl,
+              candidateKey: null,
+              variantId: '',
+              variantLabel: 'Not selected',
+              rarityLabel: null,
+              condition,
+              cartItemId: null,
+              message: job.error ?? 'The photograph could not be analyzed.',
+            });
+            existingIds.add(id);
+          }
+          continue;
+        }
+        if (job.status === 'captured' || job.status === 'processing') {
+          const id = recentScanId(job.fingerprint, 0);
+          if (!existingIds.has(id)) {
+            extras.push({
+              id,
+              jobId: job.id,
+              photoFingerprint: job.fingerprint,
+              cardIndex: 0,
+              capturedAt: job.capturedAt,
+              updatedAt: now,
+              status: 'processing',
+              confidence: null,
+              card: null,
+              cropDataUrl: job.photo.dataUrl,
+              candidateKey: null,
+              variantId: '',
+              variantLabel: 'Not selected',
+              rarityLabel: null,
+              condition,
+              cartItemId: null,
+              message: 'Reading card…',
+            });
+            existingIds.add(id);
+          }
+          continue;
+        }
+        const cards = job.result?.cards ?? [];
+        for (const card of cards) {
+          const decision = job.decisions?.find((item) => item.cardIndex === card.index) ?? null;
+          if (decision?.status === 'added' && !decision.uncertain) continue;
+          const id = recentScanId(job.fingerprint, card.index);
+          if (existingIds.has(id)) continue;
+          const candidate =
+            card.candidates.find((item) => item.key === (decision?.candidateKey ?? card.selectedKey)) ?? card.candidates[0] ?? null;
+          extras.push(
+            buildRecentRecord({
+              job,
+              card,
+              candidate,
+              decision,
+              existing: null,
+              condition,
+              message: decision?.reason ?? card.warnings[0] ?? 'Needs Review',
+            })
+          );
+          existingIds.add(id);
+        }
+      }
+      const merged = extras.length > 0 ? normalizeRecentScans([...storedRecent, ...extras]) : storedRecent;
+      recentRef.current = merged;
+      setRecentScans(merged);
+      if (extras.length > 0) {
+        for (const record of extras) void putRecentScan(record).catch(() => {});
+      }
       setQueueLoaded(true);
     })();
     return () => {
@@ -256,9 +477,10 @@ export default function PhotoScanPage() {
           cartItemId: string;
           quantity: number;
           previousQuantity: number;
-          name: string;
-          collectionEntryId: string;
-          fingerprint: string;
+                    name: string;
+            collectionEntryId: string;
+            fingerprint: string;
+            cardIndex: number;
         }> = [];
         for (const entry of entries) {
           const fingerprint = entry.fingerprint || collectionFingerprint(jobFingerprint, entry.cardIndex, entry.card.key);
@@ -274,6 +496,7 @@ export default function PhotoScanPage() {
             name: entry.card.name,
             collectionEntryId: entry.id,
             fingerprint,
+            cardIndex: entry.cardIndex,
           });
         }
         if (next !== current) await replaceCartItems(next);
@@ -359,6 +582,7 @@ export default function PhotoScanPage() {
             name: outcome.name,
             collectionEntryId: outcome.collectionEntryId,
             collectionFingerprint: outcome.fingerprint,
+            recentId: recentScanId(job.fingerprint, outcome.cardIndex),
           }));
         const messages = cartOutcomes.map((outcome) =>
           outcome.status === 'added'
@@ -378,6 +602,51 @@ export default function PhotoScanPage() {
           detail: 'Saved in History.',
           undo: [],
         });
+      }
+
+      // Keep one Recent Scans entry per photograph fingerprint and card index.
+      // Added cards stay visible; uncertain/needs-review cards stay listed too.
+      for (const card of result.cards) {
+        const decision = finalDecisions.find((item) => item.cardIndex === card.index) ?? null;
+        const candidate =
+          card.candidates.find((item) => item.key === (card.selectedKey ?? decision?.candidateKey)) ?? card.candidates[0] ?? null;
+        const entry = evaluated.entries.find((item) => item.cardIndex === card.index) ?? null;
+        const outcome = entry ? cartOutcomes.find((item) => item.collectionEntryId === entry.id) ?? null : null;
+        const id = recentScanId(job.fingerprint, card.index);
+        const existing = recentRef.current.find((item) => item.id === id) ?? null;
+        if (!entry && decision?.status === 'added' && !decision.uncertain && decision.duplicate) {
+          if (existing?.status === 'added') continue;
+          writeRecent(
+            buildRecentRecord({
+              job,
+              card,
+              candidate,
+              decision,
+              existing: null,
+              condition: defaultCondition,
+              message: 'This photo was already processed. It was not added again.',
+            })
+          );
+          continue;
+        }
+        const addedDirectly = Boolean(entry && decision?.status === 'added' && !decision.uncertain);
+        writeRecent(
+          buildRecentRecord({
+            job,
+            card,
+            candidate,
+            decision,
+            entry,
+            cartItemId: addedDirectly ? outcome?.cartItemId ?? null : null,
+            existing,
+            condition: defaultCondition,
+            message: addedDirectly
+              ? outcome?.status === 'incremented'
+                ? 'Added another copy to Cart.'
+                : 'Added to Cart and saved in History.'
+              : decision?.reason ?? card.warnings[0] ?? 'Needs Review',
+          })
+        );
       }
 
       let committed = false;
@@ -405,7 +674,7 @@ export default function PhotoScanPage() {
       });
       return committed;
     },
-    [autoAddVerifiedEntries, commitJobs, defaultCondition, showAutoNotice]
+    [autoAddVerifiedEntries, commitJobs, defaultCondition, showAutoNotice, writeRecent]
   );
 
   const runJob = useCallback(
@@ -441,12 +710,35 @@ export default function PhotoScanPage() {
             ? error.message
             : 'The photograph could not be analyzed. Hold the card flat and sharp, then try again.';
         commitJobs((current) => markJobFailed(current, jobId, message));
+        const id = recentScanId(job.fingerprint, 0);
+        const existing = recentRef.current.find((item) => item.id === id) ?? null;
+        if (!existing || (existing.status !== 'added' && existing.status !== 'needs-review')) {
+          writeRecent({
+            id,
+            jobId: job.id,
+            photoFingerprint: job.fingerprint,
+            cardIndex: 0,
+            capturedAt: existing?.capturedAt ?? job.capturedAt,
+            updatedAt: new Date().toISOString(),
+            status: 'failed',
+            confidence: null,
+            card: null,
+            cropDataUrl: existing?.cropDataUrl || job.photo.dataUrl,
+            candidateKey: null,
+            variantId: '',
+            variantLabel: 'Not selected',
+            rarityLabel: null,
+            condition: defaultCondition,
+            cartItemId: null,
+            message,
+          });
+        }
       } finally {
         activeIdsRef.current.delete(jobId);
         if (controllersRef.current.get(jobId) === controller) controllersRef.current.delete(jobId);
       }
     },
-    [commitAnalyzedResult, commitJobs, debugMode]
+    [commitAnalyzedResult, commitJobs, debugMode, defaultCondition, writeRecent]
   );
 
   // Queue runner: work on the oldest Captured photo when a worker slot is free.
@@ -688,6 +980,29 @@ export default function PhotoScanPage() {
     };
   }, [resumeCamera]);
 
+  // Simple live camera guidance. It samples a tiny frame without stopping or
+  // restarting the camera, and never blocks the shutter.
+  useEffect(() => {
+    if (mode !== 'camera' || !cameraReady || trackMuted) {
+      setLiveGuidance(null);
+      return;
+    }
+    const sample = () => {
+      if (document.hidden) return;
+      const video = videoRef.current;
+      if (!video || video.readyState < 2 || !video.videoWidth) return;
+      try {
+        const lighting = assessToploaderLighting(video);
+        setLiveGuidance(lighting.guidance[0] ?? null);
+      } catch {
+        setLiveGuidance(null);
+      }
+    };
+    sample();
+    const timer = window.setInterval(sample, 1400);
+    return () => window.clearInterval(timer);
+  }, [mode, cameraReady, trackMuted]);
+
   useEffect(() => {
     let cancelled = false;
     void fetchCardmarketConnectionStatus().then((status) => {
@@ -703,9 +1018,35 @@ export default function PhotoScanPage() {
       const pending = makePendingPhoto(photo, source);
       commitJobs((current) => commitPendingPhoto(current, pending).jobs);
       setActionError(null);
+      const pendingFingerprint = photoFingerprint(photo);
+      const id = recentScanId(pendingFingerprint, 0);
+      const existing = recentRef.current.find((item) => item.id === id) ?? null;
+      // A repeated photograph of a card already added or waiting for review
+      // keeps its existing Recent Scans entry. No duplicate row is created.
+      if (!existing || (existing.status !== 'added' && existing.status !== 'needs-review')) {
+        writeRecent({
+          id,
+          jobId: pending.id,
+          photoFingerprint: pendingFingerprint,
+          cardIndex: 0,
+          capturedAt: existing?.capturedAt ?? pending.capturedAt,
+          updatedAt: new Date().toISOString(),
+          status: 'processing',
+          confidence: null,
+          card: null,
+          cropDataUrl: photo.dataUrl,
+          candidateKey: null,
+          variantId: '',
+          variantLabel: 'Not selected',
+          rarityLabel: null,
+          condition: defaultCondition,
+          cartItemId: null,
+          message: 'Reading card…',
+        });
+      }
       return pending.id;
     },
-    [commitJobs]
+    [commitJobs, defaultCondition, writeRecent]
   );
 
   const capture = () => {
@@ -832,7 +1173,8 @@ export default function PhotoScanPage() {
       jobId: string,
       cardIndex: number,
       candidate: IdentifiedCard | null,
-      confidence: 'confirmed' | 'uncertain'
+      confidence: 'confirmed' | 'uncertain',
+      options?: CardConfirmationOptions
     ) => {
       const job = jobsRef.current.find((item) => item.id === jobId);
       if (!job || !job.result) return;
@@ -868,6 +1210,10 @@ export default function PhotoScanPage() {
         existingFingerprints: collectionFingerprintsRef.current,
         replaceExisting,
         existingEntryId,
+        ...(options?.variantId !== undefined
+          ? { variantId: options.variantId, variantLabel: options.variantLabel ?? undefined }
+          : {}),
+        ...(options?.rarityLabel !== undefined ? { rarityLabel: options.rarityLabel } : {}),
       });
       if (resolved.error) {
         if (resolved.duplicate) setNotice(resolved.error);
@@ -910,8 +1256,32 @@ export default function PhotoScanPage() {
                     name,
                     collectionEntryId: replaceExisting ? null : savedEntry.id,
                     collectionFingerprint: replaceExisting ? null : savedEntry.fingerprint,
+                    recentId: recentScanId(currentJob.fingerprint, cardIndex),
                   },
                 ];
+          const recentCard = currentJob.result?.cards.find((item) => item.index === cardIndex);
+          if (recentCard) {
+            const recentId = recentScanId(currentJob.fingerprint, cardIndex);
+            const recentDecision = resolved.job.decisions?.find((item) => item.cardIndex === cardIndex) ?? null;
+            writeRecent(
+              buildRecentRecord({
+                job: currentJob,
+                card: recentCard,
+                candidate: chosen ?? savedEntry.card,
+                decision: recentDecision,
+                entry: savedEntry,
+                cartItemId: added.cartItemId,
+                existing: recentRef.current.find((item) => item.id === recentId) ?? null,
+                condition: savedEntry.condition,
+                message:
+                  added.status === 'duplicate-source'
+                    ? 'Already in Cart. Not added again.'
+                    : added.status === 'incremented'
+                      ? 'Confirmed. Added another copy to Cart.'
+                      : 'Confirmed and added to Cart.',
+              })
+            );
+          }
           showAutoNotice({
             message:
               added.status === 'added'
@@ -941,10 +1311,27 @@ export default function PhotoScanPage() {
         }
       } else {
         commitJobs((current) => current.map((item) => (item.id === jobId ? resolved.job : item)));
+        const recentCard = currentJob.result?.cards.find((item) => item.index === cardIndex);
+        if (recentCard) {
+          const recentId = recentScanId(currentJob.fingerprint, cardIndex);
+          const recentDecision = resolved.job.decisions?.find((item) => item.cardIndex === cardIndex) ?? null;
+          writeRecent(
+            buildRecentRecord({
+              job: currentJob,
+              card: recentCard,
+              candidate: chosen ?? resolved.entry?.card ?? recentCard.candidates[0] ?? null,
+              decision: recentDecision,
+              entry: resolved.entry,
+              existing: recentRef.current.find((item) => item.id === recentId) ?? null,
+              condition: defaultCondition,
+              message: 'Added as uncertain. No price until the printing is confirmed.',
+            })
+          );
+        }
         setNotice('Added as uncertain. No price is attached until you confirm the printing.');
       }
     },
-    [commitJobs, defaultCondition, queueCartTask, showAutoNotice]
+    [commitJobs, defaultCondition, queueCartTask, showAutoNotice, writeRecent]
   );
 
   const undoAutoCart = useCallback(async () => {
@@ -978,13 +1365,14 @@ export default function PhotoScanPage() {
             // The Cart item is already removed. History stays intact if deletion fails.
           }
         }
+        removeRecent(entry.recentId);
       }
       const names = Array.from(new Set(currentNotice.undo.map((entry) => entry.name))).join(', ');
       setNotice(`Undone. Removed ${names || 'the card'} from the Cart.`);
     } catch (error) {
       setActionError(error instanceof Error ? error.message : 'The last Cart addition could not be undone.');
     }
-  }, [autoNotice, queueCartTask]);
+  }, [autoNotice, queueCartTask, removeRecent]);
 
   const addAllVerifiedToCart = useCallback(async () => {
     const eligible = allVerifiedCards(jobsRef.current);
@@ -1076,6 +1464,53 @@ export default function PhotoScanPage() {
       setActionError(error instanceof Error ? error.message : 'The verified cards could not be added to the Cart.');
     }
   }, [commitJobs, queueCartTask, showAutoNotice]);
+
+  const openRecentScan = useCallback((record: RecentScanRecord) => {
+    setActionError(null);
+    if (record.status === 'added') {
+      if (record.cartItemId) {
+        try {
+          sessionStorage.setItem('pokescan:cart:correct', record.cartItemId);
+        } catch {
+          // Storage can be blocked in private mode; Cart still opens.
+        }
+      }
+      window.location.hash = '#/cart';
+      return;
+    }
+    if (record.status === 'needs-review') {
+      const job = jobsRef.current.find((item) => item.id === record.jobId);
+      const hasCard = Boolean(job?.result?.cards.some((card) => card.index === record.cardIndex));
+      if (job && hasCard) {
+        setOpenReviewRequest({ jobId: record.jobId, cardIndex: record.cardIndex, nonce: Date.now() });
+        window.setTimeout(() => {
+          document
+            .querySelector(`[data-testid="photo-card-${record.jobId}-${record.cardIndex}"]`)
+            ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 80);
+        return;
+      }
+      if (record.card) {
+        setNotice('This card is no longer in Needs Review. Opening History so you can correct it.');
+        window.location.hash = '#/history';
+      } else {
+        setNotice('This photo is no longer in the queue. Take a new photo or upload it again.');
+      }
+      return;
+    }
+    const job = jobsRef.current.find((item) => item.id === record.jobId);
+    if (job) {
+      document
+        .querySelector(`[data-testid="photo-job-${record.jobId}"]`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else {
+      setNotice(
+        record.status === 'failed'
+          ? 'This failed photo is no longer in the queue. Upload it again to retry.'
+          : 'This photo is no longer in the queue.'
+      );
+    }
+  }, []);
 
   const closeCropEditor = useCallback(() => {
     cropControllerRef.current?.abort();
@@ -1465,6 +1900,15 @@ export default function PhotoScanPage() {
                   </p>
                 )}
               </div>
+              {mode === 'camera' && liveGuidance && (
+                <p
+                  className="mx-auto mt-2 w-fit max-w-full rounded-lg border border-amber-400/35 bg-amber-400/10 px-3 py-1.5 text-center text-[11px] leading-relaxed text-amber-100"
+                  role="status"
+                  data-testid="photo-camera-guidance"
+                >
+                  {liveGuidance}
+                </p>
+              )}
               <p className="mt-2 text-center text-[11px] text-ink-500" data-testid="photo-auto-note">
                 Each photo is queued automatically. No edit form or extra button is needed.
               </p>
@@ -1484,6 +1928,8 @@ export default function PhotoScanPage() {
           void handleFiles(files);
         }}
       />
+
+      <RecentScans records={recentScans} onOpen={openRecentScan} onClear={clearRecentList} />
 
       {verifiedCount > 0 && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent-500/25 bg-accent-500/[0.06] px-3.5 py-3">
@@ -1528,6 +1974,7 @@ export default function PhotoScanPage() {
         onRetry={retryJobById}
         onConfirmCard={confirmCard}
         onOpenCrop={openCropEditor}
+        openReviewRequest={openReviewRequest}
       />
 
       {debugMode && <PhotoDebugPanel jobs={jobs} />}

@@ -12,6 +12,14 @@ import { convertEurToSek } from '@/lib/calculator';
 import { pickDefaultVariant } from '@/lib/bulkScan';
 import { variantLabel } from '@/lib/variants';
 import {
+  defaultRarityLabel,
+  finishChoiceForCard,
+  finishChoiceLabelForVariant,
+  finishDisplayLabel,
+  matchingVariantForCorrection,
+  normalizeRarityLabel,
+} from '@/lib/cardAttributes';
+import {
   CART_STORE,
   openDatabase,
   requestToPromise,
@@ -66,6 +74,10 @@ export interface CartPriceSnapshot {
   source: string;
   updatedAt: string | null;
   caveat: string;
+  /** True only when the guide value belongs to the selected finish printing. */
+  finishMatched?: boolean;
+  /** Clear explanation when the reference price may not represent the selected finish. */
+  finishNote?: string | null;
 }
 
 export interface CartItem {
@@ -82,6 +94,8 @@ export interface CartItem {
   card: IdentifiedCard;
   variantId: string;
   variantLabel: string;
+  /** Catalogue rarity (C, U, R, RR, AR, SR, UR, ...). Separate from finish. */
+  rarityLabel: string | null;
   condition: CartConditionCode;
   confidence: CartConfidence;
   /** Null when the printing is uncertain or no verified guide value exists. */
@@ -106,6 +120,9 @@ export interface CartDraft {
   sourceFingerprint?: string | null;
   price?: CollectionPrice | null;
   note?: string | null;
+  rarityLabel?: string | null;
+  /** Optional finish choice from the finish selector (exact printing id or a standard choice). */
+  finishChoice?: string | null;
 }
 
 export interface CartItemOverrides {
@@ -296,7 +313,65 @@ export function cartPriceSnapshot(
 ): CartPriceSnapshot | null {
   if (confidence === 'uncertain') return null;
   const conditionCode = normalizeCartCondition(condition) as ConditionCode;
-  return toPriceSnapshot(collectionPriceFor(card, variant, conditionCode));
+  const snapshot = toPriceSnapshot(collectionPriceFor(card, variant, conditionCode));
+  if (!snapshot) return null;
+  return {
+    ...snapshot,
+    finishMatched: true,
+    finishNote: `Matches selected finish: ${finishChoiceLabelForVariant(variant)}.`,
+  };
+}
+
+/**
+ * Finish-aware price reference. Uses the exact printing price only when a
+ * reliable guide value exists for the selected finish. Otherwise shows the
+ * available reference transparently with a caveat. Never invents a value.
+ */
+export function priceSnapshotForFinish(
+  card: IdentifiedCard,
+  variantId: string,
+  variantLabelFallback: string | null | undefined,
+  condition: ConditionCode | CartConditionCode,
+  confidence: CartConfidence
+): CartPriceSnapshot | null {
+  if (confidence === 'uncertain') return null;
+  const conditionCode = normalizeCartCondition(condition) as ConditionCode;
+  const choice = finishChoiceForCard(card, variantId, variantLabelFallback);
+  const exactVariant = choice.exact ? card.variants.find((variant) => variant.id === choice.value) ?? null : null;
+  if (exactVariant) {
+    const exact = toPriceSnapshot(collectionPriceFor(card, exactVariant, conditionCode));
+    if (exact) {
+      return {
+        ...exact,
+        finishMatched: true,
+        finishNote: `Matches selected finish: ${choice.label}.`,
+      };
+    }
+  }
+  // The exact finish has no separate verified guide price. Show an available
+  // reference and state clearly that it may not represent the selected finish.
+  const defaultValue = pickDefaultVariant(card, null) ?? card.variants[0] ?? null;
+  const candidates: VariantOption[] = [];
+  const seen = new Set<string>();
+  for (const candidate of [defaultValue, ...(card.variants ?? [])]) {
+    if (!candidate || seen.has(candidate.id)) continue;
+    seen.add(candidate.id);
+    candidates.push(candidate);
+  }
+  for (const candidate of candidates) {
+    const reference = toPriceSnapshot(collectionPriceFor(card, candidate, conditionCode));
+    if (!reference) continue;
+    const referenceLabel = finishDisplayLabel(finishChoiceLabelForVariant(candidate));
+    return {
+      ...reference,
+      finishMatched: false,
+      finishNote:
+        choice.value === ''
+          ? `Finish not selected. This available guide reference is for ${referenceLabel} and may not represent the physical finish.`
+          : `No separate Cardmarket Price Guide value was found for ${choice.label}. This available reference is for ${referenceLabel} and may not represent the selected finish.`,
+    };
+  }
+  return null;
 }
 
 export function makeCartItem(
@@ -306,14 +381,26 @@ export function makeCartItem(
 ): CartItem {
   const condition = overrides.condition ?? normalizeCartCondition(draft.condition);
   const confidence = draft.confidence;
-  let price =
-    confidence === 'uncertain'
-      ? null
-      : draft.price
-        ? toPriceSnapshot(draft.price)
-        : cartPriceSnapshot(draft.card, draft.variant, condition, confidence);
-  if (confidence !== 'uncertain' && !price) {
-    price = cartPriceSnapshot(draft.card, draft.variant, condition, confidence);
+  const hasFinishChoice = draft.finishChoice != null;
+  const choice = finishChoiceForCard(draft.card, hasFinishChoice ? draft.finishChoice ?? '' : draft.variant.id, variantLabel(draft.variant));
+  let price: CartPriceSnapshot | null = null;
+  if (confidence !== 'uncertain') {
+    if (hasFinishChoice) {
+      price = priceSnapshotForFinish(draft.card, choice.value, choice.label, condition, confidence);
+    } else if (draft.price) {
+      const snapshot = toPriceSnapshot(draft.price);
+      price = snapshot
+        ? {
+            ...snapshot,
+            finishMatched: true,
+            finishNote: `Matches selected finish: ${finishChoiceLabelForVariant(draft.variant)}.`,
+          }
+        : null;
+    }
+    if (!price) {
+      price = cartPriceSnapshot(draft.card, draft.variant, condition, confidence);
+      if (!price) price = priceSnapshotForFinish(draft.card, choice.value, choice.label, condition, confidence);
+    }
   }
   if (confidence === 'uncertain') price = null;
   const rawQuantity = overrides.quantity ?? 1;
@@ -336,8 +423,9 @@ export function makeCartItem(
     sourceId: overrides.sourceId !== undefined ? overrides.sourceId : draft.sourceId ?? null,
     sourceFingerprints: fingerprint ? [fingerprint] : [],
     card: draft.card,
-    variantId: draft.variant.id,
-    variantLabel: variantLabel(draft.variant),
+    variantId: choice.value,
+    variantLabel: hasFinishChoice ? choice.label : variantLabel(draft.variant),
+    rarityLabel: draft.rarityLabel !== undefined ? normalizeRarityLabel(draft.rarityLabel) : defaultRarityLabel(draft.card),
     condition,
     confidence,
     price,
@@ -361,6 +449,7 @@ export function cartDraftFromCollectionEntry(entry: CollectionEntry): CartDraft 
     sourceId: entry.id,
     price: entry.price,
     note: entry.note,
+    rarityLabel: entry.rarityLabel ?? defaultRarityLabel(entry.card),
   };
 }
 
@@ -373,11 +462,22 @@ export function buildCartItemFromCollectionEntry(
   if (!draft) return null;
   const variant = validVariant(entry.card, entry.variantId) ?? draft.variant;
   const condition = normalizeCartCondition(overrides.condition ?? entry.condition) as ConditionCode;
+  const manualPrice = entry.price?.kind === 'manual' && entry.variantId === variant.id;
   const fallbackPrice =
     entry.confidence === 'uncertain'
       ? null
       : entry.price ?? collectionPriceFor(entry.card, variant, condition);
-  return makeCartItem({ ...draft, variant, price: fallbackPrice }, overrides, now);
+  return makeCartItem(
+    {
+      ...draft,
+      variant,
+      price: fallbackPrice,
+      rarityLabel: entry.rarityLabel ?? defaultRarityLabel(entry.card),
+      ...(manualPrice ? {} : { finishChoice: entry.variantId ?? variant.id }),
+    },
+    overrides,
+    now
+  );
 }
 
 /** Build the automatic Cart item for one verified photo result. */
@@ -483,7 +583,43 @@ export function setCartItemCondition(
   condition: CartConditionCode | ConditionCode,
   now?: string
 ): CartItem[] {
+  // Condition is independent from finish, rarity and price reference.
   return updateCartItem(items, id, { condition: normalizeCartCondition(condition) }, now);
+}
+
+/** Change finish. Price updates only when a reliable matching value exists; otherwise a clear caveat is kept. */
+export function setCartItemVariant(
+  items: CartItem[],
+  id: string,
+  variantId: string,
+  now?: string
+): CartItem[] {
+  const item = items.find((entry) => entry.id === id);
+  if (!item) return items;
+  const choice = finishChoiceForCard(item.card, variantId, item.variantLabel);
+  const price = priceSnapshotForFinish(item.card, choice.value, choice.label, item.condition, item.confidence);
+  return updateCartItem(
+    items,
+    id,
+    {
+      variantId: choice.value,
+      variantLabel: choice.label,
+      price,
+      conditionValuePct: null,
+      note: `Finish changed by you in Cart to ${choice.label}.`,
+    },
+    now
+  );
+}
+
+/** Change rarity. Rarity never changes finish, condition or price. */
+export function setCartItemRarity(
+  items: CartItem[],
+  id: string,
+  rarityLabel: string | null,
+  now?: string
+): CartItem[] {
+  return updateCartItem(items, id, { rarityLabel: normalizeRarityLabel(rarityLabel) }, now);
 }
 
 export function setCartItemConditionValue(
@@ -548,13 +684,15 @@ export function correctCartItemCard(
   candidate: IdentifiedCard,
   now: string = new Date().toISOString()
 ): CartItem {
-  const variant = pickDefaultVariant(candidate, null) ?? candidate.variants[0];
-  if (!variant) {
+  const finish = matchingVariantForCorrection(item.variantId, item.variantLabel, candidate);
+  const conditionCode = normalizeCartCondition(item.condition) as ConditionCode;
+  if (!candidate.variants || candidate.variants.length === 0) {
     return {
       ...item,
       card: { ...candidate, imageBase: candidate.imageBase ?? null },
       variantId: '',
       variantLabel: 'Printing not confirmed',
+      rarityLabel: defaultRarityLabel(candidate),
       confidence: 'confirmed',
       price: null,
       conditionValuePct: null,
@@ -562,17 +700,17 @@ export function correctCartItemCard(
       updatedAt: now,
     };
   }
-  const conditionCode = normalizeCartCondition(item.condition) as ConditionCode;
-  const price = toPriceSnapshot(collectionPriceFor(candidate, variant, conditionCode));
+  const price = priceSnapshotForFinish(candidate, finish.variantId, finish.label, conditionCode, 'confirmed');
   return {
     ...item,
     card: candidate,
-    variantId: variant.id,
-    variantLabel: variantLabel(variant),
+    variantId: finish.variantId,
+    variantLabel: finish.label,
+    rarityLabel: defaultRarityLabel(candidate),
     confidence: 'confirmed',
     price,
     conditionValuePct: null,
-    note: 'Corrected by you in Cart.',
+    note: 'Corrected by you in Cart. Condition, quantity and finish kept when valid.',
     updatedAt: now,
   };
 }
@@ -743,6 +881,8 @@ function sanitizePrice(raw: unknown): CartPriceSnapshot | null {
     source: value.source,
     updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : null,
     caveat: typeof value.caveat === 'string' ? value.caveat : '',
+    finishMatched: typeof value.finishMatched === 'boolean' ? value.finishMatched : true,
+    finishNote: typeof value.finishNote === 'string' ? value.finishNote : null,
   };
 }
 
@@ -835,6 +975,10 @@ export function sanitizeCartItem(raw: unknown): CartItem | null {
     card: cleanCard,
     variantId: typeof value.variantId === 'string' ? value.variantId : '',
     variantLabel: typeof value.variantLabel === 'string' && value.variantLabel ? value.variantLabel : 'Printing not confirmed',
+    rarityLabel:
+      value.rarityLabel !== undefined
+        ? normalizeRarityLabel(typeof value.rarityLabel === 'string' ? value.rarityLabel : null)
+        : defaultRarityLabel(cleanCard),
     condition: normalizeCartCondition(value.condition),
     confidence,
     price: confidence === 'uncertain' ? null : sanitizePrice(value.price),

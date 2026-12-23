@@ -8,7 +8,14 @@ import type {
   OcrReading,
   PhotoInput,
 } from '@/types';
-import { detectCardsInCanvas, rotateCanvas180, warpCardToCanvas, type CardDetectionResult } from '@/lib/cardDetect';
+import { detectCardsInCanvas, rotateCanvas180, warpCardToCanvas, type CardDetectionResult, type DetectedCard, type Point } from '@/lib/cardDetect';
+import {
+  assessToploaderLighting,
+  buildEnhancedScanCopy,
+  isEnhancedDetectionBetter,
+  type EnhancedScanCopy,
+  type ToploaderLighting,
+} from '@/lib/toploader';
 import { dataUrlToCanvas, finishHintForCard } from '@/lib/image';
 import { isMobileDevice } from '@/lib/deviceProfile';
 import { identifyCardFromReading, prefilterCardVisual, type VisualPrefilter } from '@/lib/identify';
@@ -272,7 +279,9 @@ async function analyzeDetectedCard(
   ocrCache: Map<string, OcrReading>,
   emit: CardProgress,
   skipCardmarket = false,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  enhancedCopy?: EnhancedScanCopy | null,
+  lighting?: ToploaderLighting | null
 ): Promise<MultiScanCard> {
   throwIfAborted(signal);
   const startedAt = performance.now();
@@ -298,10 +307,28 @@ async function analyzeDetectedCard(
   throwIfAborted(signal);
   const enhanceStart = performance.now();
   const rotation: CropRotation = detection.rotation ?? 0;
+  // Original photo crop for display, artwork checks and finish hint. The
+  // original photograph is never overwritten.
   const cropCanvas = rotateCanvasBy(warpCardToCanvas(source, detection.corners, 900), rotation);
   // The collector-number reader needs more pixels than the display crop:
   // tiny vintage fractions are about 10 px tall in a 900 px warp.
   const numberCanvas = rotateCanvasBy(warpCardToCanvas(source, detection.corners, 1400), rotation);
+  // OCR reads a separate enhanced copy when one was built for a plastic holder,
+  // glare or low contrast. The enhanced copy keeps the same card geometry.
+  const enhancedCorners = enhancedCopy
+    ? (detection.corners.map((point) => ({
+        x: point.x * enhancedCopy.scaleX,
+        y: point.y * enhancedCopy.scaleY,
+      })) as [Point, Point, Point, Point])
+    : null;
+  const ocrSource = enhancedCopy ? enhancedCopy.canvas : source;
+  const ocrCorners = enhancedCorners ?? detection.corners;
+  const ocrCropCanvas = enhancedCopy
+    ? rotateCanvasBy(warpCardToCanvas(ocrSource, ocrCorners, 900), rotation)
+    : cropCanvas;
+  const ocrNumberCanvas = enhancedCopy
+    ? rotateCanvasBy(warpCardToCanvas(ocrSource, ocrCorners, 1400), rotation)
+    : numberCanvas;
   // The high-resolution tight number warp and the expanded title warp are
   // built only when OCR actually needs them. Most cards never use them, so
   // this saves memory (about 20 MB per 2000 px warp) and prepare time on
@@ -309,19 +336,22 @@ async function analyzeDetectedCard(
   let numberTightCanvasCache: HTMLCanvasElement | null = null;
   const getNumberTightCanvas = (): HTMLCanvasElement => {
     if (!numberTightCanvasCache) {
-      numberTightCanvasCache = rotateCanvasBy(warpCardToCanvas(source, detection.corners, 2000), rotation);
+      numberTightCanvasCache = rotateCanvasBy(warpCardToCanvas(ocrSource, ocrCorners, 2000), rotation);
     }
     return numberTightCanvasCache;
   };
   let expandedWarpCache: HTMLCanvasElement | null = null;
   const getExpandedWarp = (): HTMLCanvasElement => {
     if (!expandedWarpCache) {
+      const expandedOriginal = expandCornersForVisual(detection.corners, 1.15, source.width, source.height);
+      const expandedCorners = enhancedCopy
+        ? (expandedOriginal.map((point) => ({
+            x: point.x * enhancedCopy.scaleX,
+            y: point.y * enhancedCopy.scaleY,
+          })) as [Point, Point, Point, Point])
+        : expandedOriginal;
       expandedWarpCache = rotateCanvasBy(
-        warpCardToCanvas(
-          source,
-          expandCornersForVisual(detection.corners, 1.15, source.width, source.height),
-          900
-        ),
+        warpCardToCanvas(ocrSource, expandedCorners, 900),
         rotation
       );
     }
@@ -341,6 +371,11 @@ async function analyzeDetectedCard(
   passLog.enhancement.push(
     logLine(cardIndex, `Perspective correction into a ${cropCanvas.width}×${cropCanvas.height} upright card crop.`)
   );
+  if (enhancedCopy) {
+    passLog.enhancement.push(
+      logLine(cardIndex, 'Separate enhanced copy used for OCR: local contrast, highlight rolloff and mild sharpening. The original photograph and its crop are kept unchanged.')
+    );
+  }
   passLog.enhancement.push(
     logLine(
       cardIndex,
@@ -444,9 +479,9 @@ async function analyzeDetectedCard(
       log: ['Reused the OCR reading from this photo.'],
     };
   } else {
-    textReading = await readCardText(cropCanvas, {
+    textReading = await readCardText(ocrCropCanvas, {
       getNameCanvas: getExpandedWarp,
-      numberCanvas,
+      numberCanvas: ocrNumberCanvas,
       getTightCanvas: getNumberTightCanvas,
       profile,
     });
@@ -467,9 +502,9 @@ async function analyzeDetectedCard(
       // crop and engine in both passes. Reuse that work unless the first pass
       // rejected a bare number, which Japanese title/number format may accept.
       const numberRejectedBare = /bare number/i.test(textReading.number.reason);
-      const japanese = await readCardText(cropCanvas, {
+      const japanese = await readCardText(ocrCropCanvas, {
         getNameCanvas: getExpandedWarp,
-        numberCanvas,
+        numberCanvas: ocrNumberCanvas,
         getTightCanvas: getNumberTightCanvas,
         profile: 'japanese',
         numberReading: numberRejectedBare ? undefined : textReading.number,
@@ -494,7 +529,7 @@ async function analyzeDetectedCard(
     }
     if (!textReading.name.accepted && !textReading.number.accepted) {
       emit(0.42, 'ocr', `Card ${cardIndex + 1}: checking the opposite card orientation…`);
-      const rotated = rotateCanvas180(cropCanvas);
+      const rotated = rotateCanvas180(ocrCropCanvas);
       let rotatedExpandedCache: HTMLCanvasElement | null = null;
       let rotatedTightCache: HTMLCanvasElement | null = null;
       const rotatedReading = await readCardText(rotated, {
@@ -502,7 +537,7 @@ async function analyzeDetectedCard(
           if (!rotatedExpandedCache) rotatedExpandedCache = rotateCanvas180(getExpandedWarp());
           return rotatedExpandedCache;
         },
-        numberCanvas: rotateCanvas180(numberCanvas),
+        numberCanvas: rotateCanvas180(ocrNumberCanvas),
         getTightCanvas: () => {
           if (!rotatedTightCache) rotatedTightCache = rotateCanvas180(getNumberTightCanvas());
           return rotatedTightCache;
@@ -511,7 +546,7 @@ async function analyzeDetectedCard(
       });
       if (rotatedReading.name.accepted || rotatedReading.number.accepted) {
         textReading = rotatedReading;
-        activeCrop = rotated;
+        activeCrop = rotateCanvas180(cropCanvas);
         orientation = 180;
       }
     }
@@ -585,6 +620,7 @@ async function analyzeDetectedCard(
       confidence: 'low',
       warnings: [
         'PokeScan could not read the card name or collector number from this image. Hold the card flat, sharp and evenly lit, or search the catalogue manually below.',
+        ...(lighting?.guidance ?? []),
       ],
       conflicts: [],
       ocrError: null,
@@ -698,6 +734,9 @@ async function analyzeDetectedCard(
   }
   if (orientation === 180) {
     warnings.push('The card was rotated 180° in the photo; the upright orientation was recovered from the same image.');
+  }
+  if (status !== 'verified' && lighting?.guidance.length) {
+    for (const tip of lighting.guidance) warnings.push(tip);
   }
 
   throwIfAborted(signal);
@@ -841,10 +880,53 @@ export async function analyzeSinglePhoto(
 
   onProgress({ stage: 'detect', cardIndex: -1, cardCount: 0, message: 'Finding every card in the photo…', percent: 3 });
   const detectStart = performance.now();
-  const detection = detectCardsInCanvas(source, {
+  const lighting = assessToploaderLighting(source);
+  const originalDetection = detectCardsInCanvas(source, {
     maxCards: options.maxCards ?? 10,
     overlay: options.overlay !== false,
   });
+  let detection = originalDetection;
+  let enhancedCopy: EnhancedScanCopy | null = null;
+  // Plastic holders, glare and low contrast can hide the printed card edge.
+  // Build a separate enhanced copy and use it when it finds a clearly better
+  // card boundary. The original photo remains unchanged for display.
+  if (lighting.needsEnhanced || originalDetection.cards.length === 0) {
+    const candidateCopy = buildEnhancedScanCopy(source);
+    const enhancedDetection = detectCardsInCanvas(candidateCopy.canvas, {
+      maxCards: options.maxCards ?? 10,
+      overlay: false,
+    });
+    if (isEnhancedDetectionBetter(originalDetection.cards, enhancedDetection.cards)) {
+      const scaleX = candidateCopy.scaleX || 1;
+      const scaleY = candidateCopy.scaleY || 1;
+      const mappedCards: DetectedCard[] = enhancedDetection.cards.map((card) => ({
+        ...card,
+        corners: card.corners.map((point) => ({ x: point.x / scaleX, y: point.y / scaleY })) as [Point, Point, Point, Point],
+        box: { x: card.box.x / scaleX, y: card.box.y / scaleY, width: card.box.width / scaleX, height: card.box.height / scaleY },
+        center: { x: card.center.x / scaleX, y: card.center.y / scaleY },
+        widthPx: card.widthPx / scaleX,
+        heightPx: card.heightPx / scaleY,
+      }));
+      detection = {
+        ...originalDetection,
+        cards: mappedCards,
+        totalFound: enhancedDetection.totalFound,
+        discardedCandidates: enhancedDetection.discardedCandidates ?? originalDetection.discardedCandidates,
+        debug: [
+          ...originalDetection.debug,
+          ...enhancedDetection.debug.map((line) => `ENHANCED ${line}`),
+          `TOP_LOADER_PASS: enhanced boundary chosen; bright border ${(lighting.brightBorder * 100).toFixed(0)}%, glare ${(lighting.glare * 100).toFixed(1)}%.`,
+        ],
+      };
+    }
+    // Keep the enhanced copy for OCR when glare or a holder was detected, even
+    // if the original boundary was kept.
+    if (lighting.needsEnhanced || lighting.glare > 0.04 || lighting.suspectedToploader) {
+      enhancedCopy = candidateCopy;
+    } else if (detection === originalDetection) {
+      enhancedCopy = null;
+    }
+  }
   const detectMs = performance.now() - detectStart;
   const cardCount = detection.cards.length;
 
@@ -855,6 +937,11 @@ export async function analyzeSinglePhoto(
     const now = new Date().toISOString();
     const warning =
       'No card boundary was found in this photograph. OCR was skipped so a carpet-only crop is never analyzed. Draw a crop around the card to identify it.';
+    const extraGuidance = lighting.guidance.length
+      ? lighting.guidance
+      : lighting.suspectedToploader || lighting.glare > 0.03
+        ? ['If the card is inside a toploader, tilt it slightly to move glare off the edges and fill most of the frame.']
+        : ['Keep all four card corners inside the frame, hold the phone steady and avoid shadows across the card.'];
     const placeholder: MultiScanCard = {
       id: 'no-card-boundary',
       index: 0,
@@ -885,7 +972,7 @@ export async function analyzeSinglePhoto(
       selectedKey: null,
       autoKey: null,
       confidence: 'low',
-      warnings: [warning],
+      warnings: [warning, ...extraGuidance],
       conflicts: [],
       ocrError: null,
       finishHint: null,
@@ -896,14 +983,20 @@ export async function analyzeSinglePhoto(
       id: newMultiScanId(),
       createdAt: now,
       photo,
-      overlayDataUrl: detection.overlayDataUrl,
+      overlayDataUrl: originalDetection.overlayDataUrl,
       cards: [placeholder],
       totalFound: 0,
       discardedCandidates: 0,
       method: 'none',
       totalMs,
-      warnings: [warning],
-      debug: [...detection.debug, `DETECT_MS=${Math.round(detectMs)}`, `TOTAL_MS=${totalMs}`, 'OCR_SKIPPED=no_card_boundary'],
+      warnings: [warning, ...extraGuidance],
+      debug: [
+        ...detection.debug,
+        `LIGHTING: bright border ${(lighting.brightBorder * 100).toFixed(0)}%, glare ${(lighting.glare * 100).toFixed(1)}%, contrast ${lighting.contrast}, suspectedToploader=${lighting.suspectedToploader}`,
+        `DETECT_MS=${Math.round(detectMs)}`,
+        `TOTAL_MS=${totalMs}`,
+        'OCR_SKIPPED=no_card_boundary',
+      ],
     };
     result.trace = buildPhotoTrace({
       captureId: options.captureId,
@@ -962,7 +1055,9 @@ export async function analyzeSinglePhoto(
         ocrCache,
         (fraction, stage, message) => emitProgress(current, fraction, stage, message),
         options.skipCardmarket === true,
-        options.signal
+        options.signal,
+        enhancedCopy,
+        lighting
       );
     }
   };
@@ -1023,7 +1118,13 @@ export async function analyzeSinglePhoto(
     method: detection.method,
     totalMs: Math.round(totalMs),
     warnings,
-    debug: [...detection.debug, `DETECT_MS=${Math.round(detectMs)}`, `TOTAL_MS=${Math.round(totalMs)}`],
+    debug: [
+      ...detection.debug,
+      `LIGHTING: bright border ${(lighting.brightBorder * 100).toFixed(0)}%, glare ${(lighting.glare * 100).toFixed(1)}%, contrast ${lighting.contrast}, suspectedToploader=${lighting.suspectedToploader}`,
+      ...(enhancedCopy ? ['ENHANCED_COPY: used for OCR; original photo preserved.'] : []),
+      `DETECT_MS=${Math.round(detectMs)}`,
+      `TOTAL_MS=${Math.round(totalMs)}`,
+    ],
   };
   result.trace = buildPhotoTrace({
     captureId: options.captureId,

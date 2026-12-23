@@ -6,6 +6,11 @@ import type {
 } from '@/types';
 import { pickDefaultVariant } from '@/lib/bulkScan';
 import {
+  defaultRarityLabel,
+  finishChoiceForCard,
+  finishChoiceLabelForVariant,
+} from '@/lib/cardAttributes';
+import {
   buildCollectionEntry,
   collectionFingerprint,
   makeCollectionId,
@@ -107,6 +112,9 @@ export function evaluatePhotoResult(
         confidence: card.status === 'confirmed' ? 'confirmed' : 'verified',
         card: candidate,
         variant,
+        variantId: variant?.id ?? '',
+        variantLabel: variant ? finishChoiceLabelForVariant(variant) : 'Printing not confirmed',
+        rarityLabel: defaultRarityLabel(candidate),
         condition: options.condition,
         imageDataUrl: cardImage(card, job),
         note: card.status === 'confirmed' ? 'Confirmed by you from this photograph.' : 'Identified as an exact printing from this photograph.',
@@ -162,6 +170,11 @@ export function resolvePhotoJobCard(
     /** Update an existing uncertain entry at the same fingerprint instead of refusing it. */
     replaceExisting?: boolean;
     existingEntryId?: string | null;
+    /** Finish selected by the user. Empty string means Not selected. */
+    variantId?: string | null;
+    variantLabel?: string | null;
+    /** Rarity selected by the user. Null means not selected. */
+    rarityLabel?: string | null;
   }
 ): { job: PhotoJob; entry: CollectionEntry | null; duplicate: boolean; error: string | null } {
   const result = job.result;
@@ -182,7 +195,13 @@ export function resolvePhotoJobCard(
   }
   const now = choice.now ?? new Date().toISOString();
   const createId = choice.createId ?? makeCollectionId;
-  const variant = pickDefaultVariant(candidate, card.finishHint?.finish ?? null);
+  const defaultVariant = pickDefaultVariant(candidate, card.finishHint?.finish ?? null) ?? candidate.variants[0] ?? null;
+  const selectedVariantId = choice.variantId !== undefined ? choice.variantId ?? '' : defaultVariant?.id ?? '';
+  const selectedChoice = finishChoiceForCard(candidate, selectedVariantId, choice.variantLabel ?? undefined);
+  const exactVariant = selectedChoice.exact
+    ? candidate.variants.find((variant) => variant.id === selectedChoice.value) ?? null
+    : null;
+  const variant = exactVariant ?? (selectedChoice.value === '' ? null : defaultVariant);
   const entry = buildCollectionEntry({
     id: choice.existingEntryId ?? createId(),
     photoJobId: job.id,
@@ -194,6 +213,12 @@ export function resolvePhotoJobCard(
     confidence: choice.confidence,
     card: candidate,
     variant,
+    variantId: selectedChoice.value,
+    variantLabel: selectedChoice.label,
+    rarityLabel:
+      choice.rarityLabel !== undefined
+        ? choice.rarityLabel
+        : defaultRarityLabel(candidate),
     condition: choice.condition,
     imageDataUrl: cardImage(card, job),
     note:

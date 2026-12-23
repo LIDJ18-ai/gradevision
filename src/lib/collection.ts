@@ -8,6 +8,12 @@ import { CONDITION_BY_CODE } from '@/data/languages';
 import { cardmarketReferenceFor } from '@/lib/pricing';
 import { variantLabel } from '@/lib/variants';
 import {
+  defaultRarityLabel,
+  finishChoiceForCard,
+  finishDisplayLabel,
+  normalizeRarityLabel,
+} from '@/lib/cardAttributes';
+import {
   COLLECTION_STORE,
   openDatabase,
   requestToPromise,
@@ -47,6 +53,8 @@ export interface CollectionEntry {
   card: IdentifiedCard;
   variantId: string;
   variantLabel: string;
+  /** Catalogue rarity, separate from the physical finish. */
+  rarityLabel?: string | null;
   condition: ConditionCode;
   language: LanguageCode;
   price: CollectionPrice | null;
@@ -64,9 +72,13 @@ export interface BuildCollectionEntryInput {
   confidence: CollectionConfidence;
   card: IdentifiedCard;
   variant: VariantOption | null;
+  /** Optional explicit finish choice (exact printing id or a standard finish value). */
+  variantId?: string;
+  variantLabel?: string;
   condition: ConditionCode;
   imageDataUrl: string;
   note?: string | null;
+  rarityLabel?: string | null;
 }
 
 export function makeCollectionId(): string {
@@ -108,7 +120,26 @@ export function collectionPriceFor(
  * caller passes a variant with a guide value.
  */
 export function buildCollectionEntry(input: BuildCollectionEntryInput): CollectionEntry {
-  const price = input.confidence === 'uncertain' ? null : collectionPriceFor(input.card, input.variant, input.condition);
+  const selectedId = input.variantId !== undefined ? input.variantId : input.variant?.id ?? '';
+  const selectedLabel = input.variantLabel ?? (input.variant ? variantLabel(input.variant) : 'Printing not confirmed');
+  const choice = finishChoiceForCard(input.card, selectedId, selectedLabel);
+  let price: CollectionPrice | null = null;
+  if (input.confidence !== 'uncertain') {
+    const exact = choice.exact ? input.card.variants.find((variant) => variant.id === choice.value) ?? null : null;
+    if (exact) price = collectionPriceFor(input.card, exact, input.condition);
+    if (!price) {
+      const fallback = input.card.variants[0] ?? input.variant;
+      const reference = collectionPriceFor(input.card, fallback, input.condition);
+      if (reference) {
+        const fallbackLabel = finishDisplayLabel(fallback?.finishLabel ?? 'available printing');
+        const note =
+          choice.value === ''
+            ? `Finish not selected; this guide reference is for ${fallbackLabel} and may not represent the physical finish.`
+            : `No separate Cardmarket Price Guide value was found for ${choice.label}; this reference is for ${fallbackLabel} and may not represent the selected finish.`;
+        price = { ...reference, caveat: `${reference.caveat} ${note}`.trim() };
+      }
+    }
+  }
   return {
     id: input.id ?? makeCollectionId(),
     createdAt: input.createdAt ?? new Date().toISOString(),
@@ -120,8 +151,9 @@ export function buildCollectionEntry(input: BuildCollectionEntryInput): Collecti
     confidence: input.confidence,
     imageDataUrl: input.imageDataUrl,
     card: input.card,
-    variantId: input.variant?.id ?? '',
-    variantLabel: input.variant ? variantLabel(input.variant) : 'Printing not confirmed',
+    variantId: choice.value,
+    variantLabel: input.variantId !== undefined ? choice.label : selectedLabel,
+    rarityLabel: input.rarityLabel !== undefined ? normalizeRarityLabel(input.rarityLabel) : defaultRarityLabel(input.card),
     condition: input.condition,
     language: input.card.language,
     price,
@@ -198,6 +230,10 @@ export function sanitizeCollectionEntry(raw: unknown): CollectionEntry | null {
     card,
     variantId: typeof value.variantId === 'string' ? value.variantId : '',
     variantLabel: typeof value.variantLabel === 'string' ? value.variantLabel : 'Printing not confirmed',
+    rarityLabel:
+      value.rarityLabel !== undefined
+        ? normalizeRarityLabel(typeof value.rarityLabel === 'string' ? value.rarityLabel : null)
+        : defaultRarityLabel(card),
     condition: (typeof value.condition === 'string' ? value.condition : 'NM') as ConditionCode,
     language: (typeof card.language === 'string' ? card.language : 'en') as LanguageCode,
     price: confidence === 'uncertain' ? null : sanitizePrice(value.price),

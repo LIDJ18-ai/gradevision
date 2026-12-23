@@ -13,7 +13,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { ConditionCode, IdentifiedCard, LanguageCode } from '@/types';
+import type { IdentifiedCard, LanguageCode } from '@/types';
 import type { ExchangeRateResult } from '@/lib/currency';
 import { loadExchangeRate } from '@/lib/currency';
 import {
@@ -39,6 +39,8 @@ import {
   setCartItemPercentageOverride,
   setCartItemPurchaseCost,
   setCartItemQuantity,
+  setCartItemRarity,
+  setCartItemVariant,
   summarizeCart,
   type CartConditionCode,
   type CartItem,
@@ -48,14 +50,30 @@ import { LANGUAGES, languageLabel } from '@/data/languages';
 import { cardNumberLabel, formatDateTime, formatEur, formatPercent, formatSek } from '@/lib/format';
 import { enrichCardWithCardmarket } from '@/lib/cardmarketEnrich';
 import { searchCatalogueManual } from '@/lib/identify';
-import { collectionPriceFor, listCollection, putCollectionEntry } from '@/lib/collection';
-import { pickDefaultVariant } from '@/lib/bulkScan';
-import { variantLabel } from '@/lib/variants';
+import { listCollection, putCollectionEntry } from '@/lib/collection';
+import {
+  finishDisplayLabel,
+  finishOptionsForCard,
+  rarityOptionsForCard,
+} from '@/lib/cardAttributes';
+import { listRecentScans, putRecentScan } from '@/lib/recentScans';
 import CardImage from '@/components/CardImage';
 
 const SEARCH_LANGUAGES = LANGUAGES.filter((language) => language.tcgdex != null);
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
+
+function collectionPriceFromCartPrice(price: CartItem['price']) {
+  if (!price) return null;
+  return {
+    kind: price.kind,
+    amountEur: price.amountEur,
+    label: price.label,
+    source: price.source,
+    updatedAt: price.updatedAt,
+    caveat: `${price.caveat}${price.finishNote ? ` ${price.finishNote}` : ''}`.trim(),
+  };
+}
 
 function signedEur(value: number | null): string {
   if (value == null) return '—';
@@ -233,6 +251,8 @@ function CartItemRow({
   onCorrect,
   onQuantity,
   onCondition,
+  onVariantChange,
+  onRarityChange,
   onConditionValue,
   onOverride,
   onPurchaseCost,
@@ -245,6 +265,8 @@ function CartItemRow({
   onCorrect: (candidate: IdentifiedCard) => Promise<void>;
   onQuantity: (quantity: number) => void;
   onCondition: (condition: CartConditionCode) => void;
+  onVariantChange: (variantId: string) => void;
+  onRarityChange: (rarityLabel: string | null) => void;
   onConditionValue: (pct: number | null) => void;
   onOverride: (pct: number | null) => void;
   onPurchaseCost: (cost: number | null) => void;
@@ -297,6 +319,25 @@ function CartItemRow({
   };
 
   const condition = normalizeCartCondition(item.condition);
+  const finishOptions = finishOptionsForCard(item.card);
+  if (!finishOptions.some((option) => option.value === item.variantId)) {
+    finishOptions.splice(1, 0, {
+      value: item.variantId,
+      label: finishDisplayLabel(item.variantLabel),
+      finish: null,
+      exact: false,
+    });
+  }
+  const rarityOptions = rarityOptionsForCard(item.card);
+  const rarityValue = item.rarityLabel ?? 'Not selected';
+  if (!rarityOptions.includes(rarityValue)) rarityOptions.splice(1, 0, rarityValue);
+  const finishPriceNote =
+    item.confidence !== 'uncertain' && !item.price && item.variantId
+      ? 'No verified Cardmarket Price Guide value was found for this finish.'
+      : item.price && item.price.finishMatched === false
+        ? item.price.finishNote ||
+          'This available reference may not represent the selected finish.'
+        : null;
 
   return (
     <article className="panel p-3.5 sm:p-4" data-testid="cart-item" data-item-id={item.id} data-card-id={item.card.id}>
@@ -328,7 +369,8 @@ function CartItemRow({
 
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {confidenceChip(item)}
-            <span className="text-[10px] text-ink-400">{item.variantLabel}</span>
+            <span className="chip text-[10px]" data-testid="cart-item-finish-label">{finishDisplayLabel(item.variantLabel)}</span>
+            <span className="chip text-[10px]" data-testid="cart-item-rarity-label">{item.rarityLabel ?? 'Rarity not selected'}</span>
           </div>
 
           <div className="mt-3 grid grid-cols-2 gap-3 border-t border-ink-800/70 pt-3">
@@ -351,7 +393,52 @@ function CartItemRow({
             </div>
           </div>
 
+          {finishPriceNote && (
+            <p
+              className="mt-2 rounded-lg border border-amber-400/35 bg-amber-400/10 px-2.5 py-1.5 text-[11px] leading-relaxed text-amber-100"
+              data-testid="cart-finish-price-caveat"
+            >
+              {finishPriceNote}
+            </p>
+          )}
+
           <div className="mt-3 flex flex-wrap items-end gap-x-3 gap-y-2">
+            <div>
+              <label htmlFor={`cart-finish-${item.id}`} className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-400">
+                Finish / Variant
+              </label>
+              <select
+                id={`cart-finish-${item.id}`}
+                className="field h-11 w-auto max-w-[13rem] text-xs"
+                value={item.variantId}
+                onChange={(event) => onVariantChange(event.target.value)}
+                data-testid="cart-finish-select"
+              >
+                {finishOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor={`cart-rarity-${item.id}`} className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-400">
+                Rarity
+              </label>
+              <select
+                id={`cart-rarity-${item.id}`}
+                className="field h-11 w-auto max-w-[13rem] text-xs"
+                value={rarityValue}
+                onChange={(event) => onRarityChange(event.target.value === 'Not selected' ? null : event.target.value)}
+                data-testid="cart-rarity-select"
+              >
+                {rarityOptions.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div>
               <label htmlFor={`cart-condition-${item.id}`} className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-400">
                 Condition
@@ -570,6 +657,24 @@ export default function CartPage() {
       setPercentInput(formatPurchasePercentage(settings.purchasePercentage).replace('%', ''));
       setPurchasePct(settings.purchasePercentage);
       setLoaded(true);
+      // Opening a recent Added-to-Cart scan lands directly on that Cart row
+      // with the card correction panel open.
+      try {
+        const targetId = sessionStorage.getItem('pokescan:cart:correct');
+        if (targetId) {
+          sessionStorage.removeItem('pokescan:cart:correct');
+          if (stored.some((item) => item.id === targetId)) {
+            setCorrectingId(targetId);
+            window.setTimeout(() => {
+              document
+                .querySelector(`[data-item-id="${targetId}"]`)
+                ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 120);
+          }
+        }
+      } catch {
+        // Private browsing can block sessionStorage; Cart still opens normally.
+      }
       void loadExchangeRate()
         .catch(
           (): ExchangeRateResult => ({
@@ -637,6 +742,7 @@ export default function CartPage() {
 
   const summary = useMemo(() => summarizeCart(items, purchasePct), [items, purchasePct]);
   const sek = useMemo(() => convertCartToSek(summary.totalToPayEur, fx), [summary.totalToPayEur, fx]);
+  const marketSek = useMemo(() => convertCartToSek(summary.marketValueEur, fx), [summary.marketValueEur, fx]);
   const emptyCart = loaded && items.length === 0;
   const totalDisplay =
     emptyCart ? formatEur(0) : summary.totalToPayEur != null ? formatEur(summary.totalToPayEur) : 'No price available';
@@ -651,6 +757,14 @@ export default function CartPage() {
     if (sek.stale) return 'Rate is stale · see note';
     if (summary.totalToPayEur == null) return 'No price available';
     return sek.amountSek != null ? `${formatSek(sek.amountSek)}` : 'Unavailable · see note';
+  })();
+  const marketSekDisplay = (() => {
+    if (emptyCart) return 'SEK 0.00 kr';
+    if (fxLoading) return 'Loading rate…';
+    if (!fx || !fx.rate || marketSek.rate == null) return 'Unavailable · see note';
+    if (marketSek.stale) return 'Rate is stale · see note';
+    if (summary.marketValueEur == null) return 'No price available';
+    return marketSek.amountSek != null ? `${formatSek(marketSek.amountSek)}` : 'Unavailable · see note';
   })();
 
   const handleCorrect = async (item: CartItem, candidate: IdentifiedCard) => {
@@ -676,16 +790,15 @@ export default function CartPage() {
           (item.sourceId != null && entry.photoJobId === item.sourceId && entry.card.key === oldKey)
       );
       for (const entry of matches) {
-        const variant = pickDefaultVariant(enriched, null) ?? enriched.variants[0] ?? null;
-        const condition = normalizeCartCondition(entry.condition) as ConditionCode;
         await putCollectionEntry({
           ...entry,
           card: enriched,
           confidence: 'confirmed',
-          variantId: variant?.id ?? entry.variantId,
-          variantLabel: variant ? variantLabel(variant) : 'Printing not confirmed',
+          variantId: updated.variantId,
+          variantLabel: updated.variantLabel,
+          rarityLabel: updated.rarityLabel,
           language: enriched.language,
-          price: collectionPriceFor(enriched, variant, condition),
+          price: collectionPriceFromCartPrice(updated.price),
           note: 'Corrected by you in Cart.',
         });
       }
@@ -700,6 +813,65 @@ export default function CartPage() {
         updated.card.setTotal
       )}. Image and price reference updated together.`
     );
+  };
+
+  // Finish/rarity changes in Cart are saved with the Card, History collection
+  // and matching Recent Scans entry so all views agree after refresh.
+  const handleAttributeChange = async (
+    item: CartItem,
+    change: { variantId?: string; rarityLabel?: string | null }
+  ) => {
+    const nextItems =
+      change.variantId !== undefined
+        ? setCartItemVariant(items, item.id, change.variantId)
+        : setCartItemRarity(items, item.id, change.rarityLabel ?? null);
+    const updated = nextItems.find((current) => current.id === item.id);
+    await persistItems(nextItems);
+    if (!updated) return;
+    try {
+      const entries = await listCollection();
+      const matches = entries.filter(
+        (entry) =>
+          entry.id === item.sourceId ||
+          (item.sourceId != null && entry.photoJobId === item.sourceId && entry.card.key === item.card.key) ||
+          (entry.card.key === item.card.key &&
+            entry.language === item.card.language &&
+            normalizeCartCondition(entry.condition) === normalizeCartCondition(item.condition) &&
+            entry.confidence !== 'uncertain')
+      );
+      for (const entry of matches) {
+        await putCollectionEntry({
+          ...entry,
+          variantId: updated.variantId,
+          variantLabel: updated.variantLabel,
+          rarityLabel: updated.rarityLabel,
+          price: collectionPriceFromCartPrice(updated.price),
+          note: 'Finish or rarity updated by you in Cart.',
+        });
+      }
+    } catch {
+      // The Cart change is saved even if History sync fails.
+    }
+    try {
+      const recents = await listRecentScans();
+      for (const record of recents) {
+        if (
+          record.status === 'added' &&
+          (record.cartItemId === updated.id ||
+            (item.sourceId != null && record.jobId === item.sourceId && record.card?.key === item.card.key))
+        ) {
+          await putRecentScan({
+            ...record,
+            variantId: updated.variantId,
+            variantLabel: updated.variantLabel,
+            rarityLabel: updated.rarityLabel,
+            updatedAt: new Date().toISOString(),
+          });
+        }
+      }
+    } catch {
+      // Recent Scans is a convenience view; the Cart change is already saved.
+    }
   };
 
   const rateLine = () => {
@@ -795,9 +967,12 @@ export default function CartPage() {
 
           <div className="grid grid-cols-2 gap-2 self-start" data-testid="cart-counts">
             <div className="rounded-xl border border-ink-700 bg-ink-950/50 px-3 py-2.5">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-400">Market value</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-400">100% Market Value</p>
               <p className="num mt-0.5 text-lg font-extrabold text-white" data-testid="cart-original-total">
                 {marketDisplay}
+              </p>
+              <p className="num mt-0.5 text-xs font-semibold text-ink-300" data-testid="cart-market-sek">
+                {marketSekDisplay}
               </p>
             </div>
             <div className="rounded-xl border border-ink-700 bg-ink-950/50 px-3 py-2.5">
@@ -809,7 +984,7 @@ export default function CartPage() {
             </div>
             <div className="col-span-2 rounded-xl border border-accent-500/30 bg-accent-500/[0.07] px-3 py-2.5">
               <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-accent-200">
-                Percentage you're buying at
+                Purchase Percentage
               </p>
               <p className="num mt-0.5 text-3xl font-black text-white" data-testid="cart-applied-percentage">
                 {formatPurchasePercentage(purchasePct)}
@@ -836,7 +1011,7 @@ export default function CartPage() {
 
         <div className="mt-4 rounded-2xl border border-ink-700 bg-ink-950/45 p-3 sm:p-3.5" data-testid="cart-percentage-panel">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="text-xs font-bold uppercase tracking-[0.12em] text-ink-200">Percentage you're buying at</p>
+            <p className="text-xs font-bold uppercase tracking-[0.12em] text-ink-200">Purchase Percentage</p>
             <p className="text-[11px] text-ink-400">{purchasePercentageDescription(purchasePct)}</p>
           </div>
           <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Purchase percentage presets">
@@ -1022,6 +1197,8 @@ export default function CartPage() {
               onCorrect={(candidate) => handleCorrect(item, candidate)}
               onQuantity={(quantity) => void persistItems(setCartItemQuantity(items, item.id, quantity))}
               onCondition={(condition) => void persistItems(setCartItemCondition(items, item.id, condition))}
+              onVariantChange={(variantId) => void handleAttributeChange(item, { variantId })}
+              onRarityChange={(rarityLabel) => void handleAttributeChange(item, { rarityLabel })}
               onConditionValue={(pct) => void persistItems(setCartItemConditionValue(items, item.id, pct))}
               onOverride={(pct) => void persistItems(setCartItemPercentageOverride(items, item.id, pct))}
               onPurchaseCost={(cost) => void persistItems(setCartItemPurchaseCost(items, item.id, cost))}

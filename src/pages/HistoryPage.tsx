@@ -18,15 +18,23 @@ import { cardNumberLabel, formatDateTime, formatEur, formatPercent, formatSek } 
 import { clearScans, deleteScan, listScans } from '@/lib/history';
 import { priceReferenceBadge, priceReferenceLabel } from '@/lib/pricing';
 import {
+  buildCollectionEntry,
   clearCollection,
-  collectionPriceFor,
   countCollection,
   deleteCollectionEntry,
   listCollection,
   putCollectionEntry,
 } from '@/lib/collection';
 import { pickDefaultVariant } from '@/lib/bulkScan';
-import { variantLabel } from '@/lib/variants';
+import {
+  defaultRarityLabel,
+  finishChoiceForCard,
+  finishDisplayLabel,
+  finishOptionsForCard,
+  matchingVariantForCorrection,
+  normalizeRarityLabel,
+  rarityOptionsForCard,
+} from '@/lib/cardAttributes';
 import { enrichCardWithCardmarket } from '@/lib/cardmarketEnrich';
 import { searchCatalogueManual } from '@/lib/identify';
 import { listPhotoJobs, summarizeQueue } from '@/lib/photoQueue';
@@ -35,6 +43,8 @@ import {
   correctCartItemCard,
   listCartItems,
   replaceCartItems,
+  setCartItemRarity,
+  setCartItemVariant,
 } from '@/lib/cart';
 import { exactCardImageBase } from '@/lib/cardImage';
 import CardImage from '@/components/CardImage';
@@ -75,6 +85,7 @@ function CollectionEntryCard({
   onToggleCorrect,
   onDelete,
   onCorrect,
+  onAttributesChange,
 }: {
   entry: CollectionEntry;
   busy: boolean;
@@ -82,7 +93,21 @@ function CollectionEntryCard({
   onToggleCorrect: () => void;
   onDelete: () => void;
   onCorrect: (candidate: IdentifiedCard) => Promise<void>;
+  onAttributesChange: (variantId: string, rarityLabel: string | null) => Promise<void>;
 }) {
+  const finishOptions = finishOptionsForCard(entry.card);
+  if (!finishOptions.some((option) => option.value === entry.variantId)) {
+    finishOptions.splice(1, 0, {
+      value: entry.variantId,
+      label: finishDisplayLabel(entry.variantLabel),
+      finish: null,
+      exact: false,
+    });
+  }
+  const rarityOptions = rarityOptionsForCard(entry.card);
+  const rarityValue = entry.rarityLabel ?? 'Not selected';
+  if (!rarityOptions.includes(rarityValue)) rarityOptions.splice(1, 0, rarityValue);
+  const [attrBusy, setAttrBusy] = useState(false);
   const [query, setQuery] = useState('');
   const [number, setNumber] = useState('');
   const [language, setLanguage] = useState<LanguageCode>(entry.language ?? 'en');
@@ -156,7 +181,8 @@ function CollectionEntryCard({
 
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {confidenceChip(entry)}
-            <span className="chip">{entry.variantLabel}</span>
+            <span className="chip" data-testid="collection-finish-label">{finishDisplayLabel(entry.variantLabel)}</span>
+            <span className="chip" data-testid="collection-rarity-label">{entry.rarityLabel ?? 'Rarity not selected'}</span>
             <span className="chip">{CONDITION_BY_CODE[entry.condition]?.label ?? entry.condition}</span>
           </div>
 
@@ -203,7 +229,50 @@ function CollectionEntryCard({
 
           {correcting && (
             <div className="mt-3 rounded-xl border border-ink-700 bg-ink-950/60 p-3" data-testid="collection-correct-panel">
-              <p className="text-xs font-semibold text-white">Find the correct printing</p>
+              <p className="text-xs font-semibold text-white">Finish and rarity (separate)</p>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <label className="block text-[10px] font-semibold uppercase tracking-wide text-ink-400">
+                  Finish / Variant
+                  <select
+                    className="field mt-1 h-11 w-full text-xs"
+                    value={entry.variantId}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setAttrBusy(true);
+                      void onAttributesChange(value, entry.rarityLabel ?? null).finally(() => setAttrBusy(false));
+                    }}
+                    disabled={attrBusy || correctingBusy}
+                    data-testid="collection-finish-select"
+                  >
+                    {finishOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block text-[10px] font-semibold uppercase tracking-wide text-ink-400">
+                  Rarity
+                  <select
+                    className="field mt-1 h-11 w-full text-xs"
+                    value={rarityValue}
+                    onChange={(event) => {
+                      const value = event.target.value === 'Not selected' ? null : event.target.value;
+                      setAttrBusy(true);
+                      void onAttributesChange(entry.variantId, value).finally(() => setAttrBusy(false));
+                    }}
+                    disabled={attrBusy || correctingBusy}
+                    data-testid="collection-rarity-select"
+                  >
+                    {rarityOptions.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <p className="mt-3 text-xs font-semibold text-white">Find the correct printing</p>
               <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_6rem_7.5rem_auto]">
                 <input
                   className="field h-9 text-xs"
@@ -380,23 +449,30 @@ export default function HistoryPage({ onScan }: HistoryPageProps) {
           // Correction works without a price.
         }
       }
-      const variant = pickDefaultVariant(enriched, null);
       const previousKeySuffix = entry.card.key;
       const fingerprint =
         previousKeySuffix && entry.fingerprint.endsWith(previousKeySuffix)
           ? `${entry.fingerprint.slice(0, entry.fingerprint.length - previousKeySuffix.length)}${enriched.key}`
           : entry.fingerprint;
-      const updated: CollectionEntry = {
-        ...entry,
-        card: enriched,
-        confidence: 'confirmed',
-        variantId: variant?.id ?? '',
-        variantLabel: variant ? variantLabel(variant) : 'Printing confirmed',
-        language: enriched.language,
-        price: collectionPriceFor(enriched, variant, entry.condition),
+      const keptFinish = matchingVariantForCorrection(entry.variantId, entry.variantLabel, enriched);
+      const updated: CollectionEntry = buildCollectionEntry({
+        id: entry.id,
+        createdAt: entry.createdAt,
+        capturedAt: entry.capturedAt,
+        source: entry.source,
+        photoJobId: entry.photoJobId,
+        cardIndex: entry.cardIndex,
         fingerprint,
+        confidence: 'confirmed',
+        card: enriched,
+        variant: pickDefaultVariant(enriched, null) ?? enriched.variants[0] ?? null,
+        variantId: keptFinish.variantId,
+        variantLabel: keptFinish.label,
+        rarityLabel: defaultRarityLabel(enriched),
+        condition: entry.condition,
+        imageDataUrl: entry.imageDataUrl,
         note: 'Corrected by you in History.',
-      };
+      });
       await putCollectionEntry(updated);
       setCollection((previous) => previous.map((item) => (item.id === entry.id ? updated : item)));
       // Keep matching Cart lines consistent with this correction.
@@ -418,6 +494,56 @@ export default function HistoryPage({ onScan }: HistoryPageProps) {
       setCorrectingId(null);
     } catch (correctError) {
       setError(correctError instanceof Error ? correctError.message : 'The card could not be corrected.');
+    }
+  };
+
+  const handleCollectionAttributes = async (
+    entry: CollectionEntry,
+    variantId: string,
+    rarityLabel: string | null
+  ) => {
+    setError(null);
+    try {
+      const updated = buildCollectionEntry({
+        id: entry.id,
+        createdAt: entry.createdAt,
+        capturedAt: entry.capturedAt,
+        source: entry.source,
+        photoJobId: entry.photoJobId,
+        cardIndex: entry.cardIndex,
+        fingerprint: entry.fingerprint,
+        confidence: entry.confidence,
+        card: entry.card,
+        variant: entry.card.variants[0] ?? null,
+        variantId,
+        variantLabel: finishChoiceForCard(entry.card, variantId, entry.variantLabel).label,
+        rarityLabel: normalizeRarityLabel(rarityLabel),
+        condition: entry.condition,
+        imageDataUrl: entry.imageDataUrl,
+        note: 'Finish or rarity updated by you in History.',
+      });
+      await putCollectionEntry(updated);
+      setCollection((previous) => previous.map((item) => (item.id === entry.id ? updated : item)));
+      // Keep matching Cart lines consistent without touching quantity or condition.
+      try {
+        const cartItems = await listCartItems();
+        let next = cartItems;
+        let changed = false;
+        for (const item of cartItems) {
+          const matches =
+            item.sourceId === entry.id ||
+            (entry.photoJobId != null && item.sourceId === entry.photoJobId && item.card.key === entry.card.key);
+          if (!matches) continue;
+          changed = true;
+          if (variantId !== entry.variantId) next = setCartItemVariant(next, item.id, variantId);
+          if (updated.rarityLabel !== entry.rarityLabel) next = setCartItemRarity(next, item.id, updated.rarityLabel);
+        }
+        if (changed && next !== cartItems) await replaceCartItems(next);
+      } catch {
+        // The History change is saved even if the Cart sync fails.
+      }
+    } catch (attributeError) {
+      setError(attributeError instanceof Error ? attributeError.message : 'Finish or rarity could not be saved.');
     }
   };
 
@@ -544,6 +670,7 @@ export default function HistoryPage({ onScan }: HistoryPageProps) {
                 onToggleCorrect={() => setCorrectingId((current) => (current === entry.id ? null : entry.id))}
                 onDelete={() => void handleDeleteCollection(entry)}
                 onCorrect={(candidate) => handleCorrectCollection(entry, candidate)}
+                onAttributesChange={(variantId, rarityLabel) => handleCollectionAttributes(entry, variantId, rarityLabel)}
               />
             ))}
           </div>

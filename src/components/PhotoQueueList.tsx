@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ChevronDown,
@@ -15,6 +15,24 @@ import { searchCatalogueManual } from '@/lib/identify';
 import type { PhotoJob, PhotoJobDecision } from '@/lib/photoQueue';
 import { isPendingJob, jobNeedsReview } from '@/lib/photoCart';
 import CardImage from '@/components/CardImage';
+import { pickDefaultVariant } from '@/lib/bulkScan';
+import {
+  defaultRarityLabel,
+  finishOptionsForCard,
+  rarityOptionsForCard,
+} from '@/lib/cardAttributes';
+
+export interface CardConfirmationOptions {
+  variantId?: string;
+  variantLabel?: string;
+  rarityLabel?: string | null;
+}
+
+export interface OpenReviewRequest {
+  jobId: string;
+  cardIndex: number;
+  nonce: number;
+}
 
 const SEARCHABLE_LANGUAGES = LANGUAGES.filter((language) => language.tcgdex != null);
 
@@ -99,7 +117,13 @@ function ReviewPanel({
   job: PhotoJob;
   card: MultiScanCard;
   defaultLanguage: LanguageCode;
-  onConfirmCard: (jobId: string, cardIndex: number, candidate: IdentifiedCard | null, confidence: CardDecision) => Promise<void>;
+  onConfirmCard: (
+    jobId: string,
+    cardIndex: number,
+    candidate: IdentifiedCard | null,
+    confidence: CardDecision,
+    options?: CardConfirmationOptions
+  ) => Promise<void>;
 }) {
   const [query, setQuery] = useState('');
   const [number, setNumber] = useState('');
@@ -108,6 +132,18 @@ function ReviewPanel({
   const [searching, setSearching] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const defaultCandidate = card.candidates[0] ?? null;
+  const [finishValue, setFinishValue] = useState<string>(() => {
+    if (!defaultCandidate) return '';
+    const variant = pickDefaultVariant(defaultCandidate, card.finishHint?.finish ?? null) ?? defaultCandidate.variants[0] ?? null;
+    return variant?.id ?? '';
+  });
+  const [rarityLabel, setRarityLabel] = useState<string>(() => defaultRarityLabel(defaultCandidate) ?? 'Not selected');
+  const finishOptions = defaultCandidate ? finishOptionsForCard(defaultCandidate) : [];
+  const rarityOptions = defaultCandidate ? rarityOptionsForCard(defaultCandidate) : [];
+  if (rarityLabel !== 'Not selected' && !rarityOptions.includes(rarityLabel) && defaultCandidate) {
+    rarityOptions.splice(1, 0, rarityLabel);
+  }
 
   const runSearch = async () => {
     if (!query.trim() && !number.trim()) {
@@ -131,7 +167,23 @@ function ReviewPanel({
     setBusyKey(candidate.key);
     setSearchError(null);
     try {
-      await onConfirmCard(job.id, card.index, candidate, 'confirmed');
+      const candidateOptions = finishOptionsForCard(candidate);
+      let selectedFinish = finishValue;
+      if (
+        selectedFinish &&
+        !selectedFinish.startsWith('std:') &&
+        !candidateOptions.some((option) => option.value === selectedFinish)
+      ) {
+        // The old exact printing id does not belong to the new card: keep its
+        // default printing only when the chosen finish cannot be matched.
+        selectedFinish = pickDefaultVariant(candidate, card.finishHint?.finish ?? null)?.id ?? '';
+      }
+      const finishOption = candidateOptions.find((option) => option.value === selectedFinish);
+      await onConfirmCard(job.id, card.index, candidate, 'confirmed', {
+        variantId: selectedFinish,
+        variantLabel: finishOption?.label,
+        rarityLabel: rarityLabel === 'Not selected' ? null : rarityLabel,
+      });
     } finally {
       setBusyKey(null);
     }
@@ -144,6 +196,41 @@ function ReviewPanel({
         This card is not in the Cart. No price is attached. Choose the exact card below to add it to the Cart
         automatically.
       </p>
+
+      {defaultCandidate && (
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          <label className="block text-[10px] font-semibold uppercase tracking-wide text-ink-400">
+            Finish / Variant
+            <select
+              className="field mt-1 h-11 w-full text-xs"
+              value={finishValue}
+              onChange={(event) => setFinishValue(event.target.value)}
+              data-testid={`photo-review-finish-${job.id}-${card.index}`}
+            >
+              {finishOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-[10px] font-semibold uppercase tracking-wide text-ink-400">
+            Rarity (separate from finish)
+            <select
+              className="field mt-1 h-11 w-full text-xs"
+              value={rarityLabel}
+              onChange={(event) => setRarityLabel(event.target.value)}
+              data-testid={`photo-review-rarity-${job.id}-${card.index}`}
+            >
+              {rarityOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
 
       {card.candidates.length > 0 && (
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -249,12 +336,20 @@ function ReviewCardRow({
   defaultLanguage,
   onConfirmCard,
   onOpenCrop,
+  openReviewRequest,
 }: {
   job: PhotoJob;
   card: MultiScanCard;
   defaultLanguage: LanguageCode;
-  onConfirmCard: (jobId: string, cardIndex: number, candidate: IdentifiedCard | null, confidence: CardDecision) => Promise<void>;
+  onConfirmCard: (
+    jobId: string,
+    cardIndex: number,
+    candidate: IdentifiedCard | null,
+    confidence: CardDecision,
+    options?: CardConfirmationOptions
+  ) => Promise<void>;
   onOpenCrop: (jobId: string) => void;
+  openReviewRequest?: OpenReviewRequest | null;
 }) {
   const decision = decisionFor(job, card);
   const isBack = card.status === 'card-back' || card.cardKind === 'back';
@@ -262,6 +357,11 @@ function ReviewCardRow({
     card.detectionFailed || card.detectionSource === 'none' || (!card.cropDataUrl && card.candidates.length === 0 && !isBack)
   );
   const [showReview, setShowReview] = useState(!isBack && !detectionFailed && (decision.status === 'identified' || decision.uncertain));
+  useEffect(() => {
+    if (openReviewRequest && openReviewRequest.jobId === job.id && openReviewRequest.cardIndex === card.index) {
+      setShowReview(true);
+    }
+  }, [openReviewRequest, job.id, card.index]);
   const candidate =
     card.candidates.find((item) => item.key === decision.candidateKey) ?? card.candidates[0] ?? null;
   const uncertain = decision.status === 'identified' || decision.uncertain;
@@ -460,13 +560,21 @@ export default function PhotoQueueList({
   onRetry,
   onConfirmCard,
   onOpenCrop,
+  openReviewRequest,
 }: {
   jobs: PhotoJob[];
   defaultLanguage: LanguageCode;
   onRemove: (jobId: string) => void;
   onRetry: (jobId: string) => void;
-  onConfirmCard: (jobId: string, cardIndex: number, candidate: IdentifiedCard | null, confidence: CardDecision) => Promise<void>;
+  onConfirmCard: (
+    jobId: string,
+    cardIndex: number,
+    candidate: IdentifiedCard | null,
+    confidence: CardDecision,
+    options?: CardConfirmationOptions
+  ) => Promise<void>;
   onOpenCrop: (jobId: string) => void;
+  openReviewRequest?: OpenReviewRequest | null;
 }) {
   const pendingJobs = jobs.filter(isPendingJob);
   const reviewJobs = jobs.filter((job) => !isPendingJob(job) && jobNeedsReview(job));
@@ -601,6 +709,7 @@ export default function PhotoQueueList({
                           defaultLanguage={defaultLanguage}
                           onConfirmCard={onConfirmCard}
                           onOpenCrop={onOpenCrop}
+                          openReviewRequest={openReviewRequest}
                         />
                       ))
                     ) : (

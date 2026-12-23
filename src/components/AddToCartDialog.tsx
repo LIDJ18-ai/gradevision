@@ -18,7 +18,12 @@ import {
 import { exactCardImageBase } from '@/lib/cardImage';
 import { enrichCardWithCardmarket } from '@/lib/cardmarketEnrich';
 import { pickDefaultVariant } from '@/lib/bulkScan';
-import { variantLabel } from '@/lib/variants';
+import {
+  defaultRarityLabel,
+  finishDisplayLabel,
+  finishOptionsForCard,
+  rarityOptionsForCard,
+} from '@/lib/cardAttributes';
 import { cardNumberLabel } from '@/lib/format';
 import { languageLabel } from '@/data/languages';
 import CardImage from '@/components/CardImage';
@@ -45,6 +50,8 @@ export default function AddToCartDialog({
 }: AddToCartDialogProps) {
   const [open, setOpen] = useState(false);
   const [condition, setCondition] = useState<CartConditionCode>(normalizeCartCondition(draft.condition));
+  const [finishValue, setFinishValue] = useState(draft.variant.id);
+  const [rarityLabel, setRarityLabel] = useState(defaultRarityLabel(draft.card) ?? 'Not selected');
   const [quantity, setQuantity] = useState(1);
   const [costInput, setCostInput] = useState('');
   const [conditionValueInput, setConditionValueInput] = useState('');
@@ -65,6 +72,8 @@ export default function AddToCartDialog({
 
   const startOpen = () => {
     setCondition(normalizeCartCondition(draft.condition));
+    setFinishValue(draft.variant.id);
+    setRarityLabel(draft.rarityLabel ?? defaultRarityLabel(draft.card) ?? 'Not selected');
     setQuantity(1);
     setCostInput('');
     setConditionValueInput('');
@@ -112,7 +121,13 @@ export default function AddToCartDialog({
         }
       }
       const item: CartItem = makeCartItem(
-        { ...draft, card, variant },
+        {
+          ...draft,
+          card,
+          variant,
+          finishChoice: finishValue,
+          rarityLabel: rarityLabel === 'Not selected' ? null : rarityLabel,
+        },
         {
           condition,
           quantity,
@@ -150,6 +165,17 @@ export default function AddToCartDialog({
           ? 'From Photo Scan'
           : 'From Bulk Scan';
   const numberLabel = cardNumberLabel(draft.card.localId, draft.card.setOfficial, draft.card.setTotal);
+  const finishOptions = finishOptionsForCard(draft.card);
+  if (!finishOptions.some((option) => option.value === draft.variant.id)) {
+    finishOptions.splice(1, 0, {
+      value: draft.variant.id,
+      label: finishDisplayLabel(draft.variant.finishLabel),
+      finish: draft.variant.finish,
+      exact: true,
+    });
+  }
+  const rarityOptions = rarityOptionsForCard(draft.card);
+  if (!rarityOptions.includes(rarityLabel)) rarityOptions.splice(1, 0, rarityLabel);
 
   return (
     <>
@@ -206,7 +232,10 @@ export default function AddToCartDialog({
                 <p className="mt-0.5 text-xs text-ink-300">
                   {draft.card.setName} · {numberLabel} · {languageLabel(draft.card.language)}
                 </p>
-                <p className="mt-0.5 text-[11px] text-ink-400">{variantLabel(draft.variant)}</p>
+                <p className="mt-0.5 text-[11px] text-ink-400">
+                  {finishOptions.find((option) => option.value === finishValue)?.label ?? finishDisplayLabel(draft.variant.finishLabel)} ·{' '}
+                  {rarityLabel}
+                </p>
                 <p
                   className={`mt-2 text-[11px] leading-relaxed ${
                     draft.confidence === 'uncertain' ? 'text-amber-200' : 'text-accent-200'
@@ -249,6 +278,42 @@ export default function AddToCartDialog({
                       {CART_CONDITIONS.map((item) => (
                         <option key={item.code} value={item.code}>
                           {item.label} ({item.code})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="cart-dialog-finish" className="label">
+                      Finish / Variant
+                    </label>
+                    <select
+                      id="cart-dialog-finish"
+                      className="field h-11 text-sm"
+                      value={finishValue}
+                      onChange={(event) => setFinishValue(event.target.value)}
+                      data-testid="cart-dialog-finish"
+                    >
+                      {finishOptions.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="cart-dialog-rarity" className="label">
+                      Rarity (separate from finish)
+                    </label>
+                    <select
+                      id="cart-dialog-rarity"
+                      className="field h-11 text-sm"
+                      value={rarityLabel}
+                      onChange={(event) => setRarityLabel(event.target.value)}
+                      data-testid="cart-dialog-rarity"
+                    >
+                      {rarityOptions.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
                         </option>
                       ))}
                     </select>
