@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
     "test": "vitest run",
-    "cardmarket:mirror": "node scripts/update-cardmarket-mirror.mjs"
+    "cardmarket:mirror": "node scripts/update-cardmarket-mirror.mjs",
+    "catalogue:coverage": "node scripts/build-catalogue-coverage.mjs"
   },
   "dependencies": {
     "@paddleocr/paddleocr-js": "^0.4.2",

@@ -1,5 +1,5 @@
 export const DB_NAME = 'pokescan';
-export const DB_VERSION = 7;
+export const DB_VERSION = 8;
 export const SCANS_STORE = 'scans';
 export const BUYING_LIST_STORE = 'buyingList';
 export const BULK_SESSIONS_STORE = 'bulkSessions';
@@ -9,6 +9,8 @@ export const PHOTO_QUEUE_STORE = 'photoQueue';
 export const COLLECTION_STORE = 'collection';
 export const CART_STORE = 'cart';
 export const RECENT_SCANS_STORE = 'recentScans';
+export const CUSTOM_CATALOGUE_STORE = 'customCatalogue';
+export const CATALOGUE_CACHE_STORE = 'catalogueCache';
 
 /**
  * One IndexedDB database holds scan history, the buying list and bulk sessions.
@@ -16,7 +18,8 @@ export const RECENT_SCANS_STORE = 'recentScans';
  * catalogue cache and the persistent Cardmarket mapping store. Version 5 adds the
  * photo queue (captured photographs waiting for analysis) and the personal
  * collection (cards added by the photo scanner). Version 6 adds the separate
- * Cart store. Version 7 adds the Recent Scans store. Existing data is kept.
+ * Cart store. Version 7 adds the Recent Scans store. Version 8 adds user-verified
+ * missing card records and a persistent catalogue request cache. Existing data is kept.
  */
 export function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -61,6 +64,12 @@ export function openDatabase(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(RECENT_SCANS_STORE)) {
         const store = db.createObjectStore(RECENT_SCANS_STORE, { keyPath: 'id' });
         store.createIndex('capturedAt', 'capturedAt', { unique: false });
+      }
+      if (!db.objectStoreNames.contains(CUSTOM_CATALOGUE_STORE)) {
+        db.createObjectStore(CUSTOM_CATALOGUE_STORE, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(CATALOGUE_CACHE_STORE)) {
+        db.createObjectStore(CATALOGUE_CACHE_STORE, { keyPath: 'key' });
       }
     };
     request.onsuccess = () => resolve(request.result);

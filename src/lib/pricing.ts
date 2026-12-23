@@ -11,6 +11,16 @@ export const CARDMARKET_TREND_TITLE = 'Cardmarket Price Guide trend';
 export const CARDMARKET_TREND_FULL_LABEL = 'Cardmarket Price Guide trend — not Lowest Listing';
 export const CARDMARKET_TREND_BADGE = 'Cardmarket Price Guide';
 export const CARDMARKET_PRODUCT_SOURCE = 'Cardmarket official public Price Guide';
+/** A saved guide value older than this is shown with an explicit stale warning. */
+export const STALE_PRICE_MS = 72 * 60 * 60 * 1000;
+
+/** True when a stored price date is missing, unreadable or older than the stale budget. */
+export function isPriceStale(updatedAt: string | null | undefined, nowMs: number = Date.now()): boolean {
+  if (!updatedAt) return false;
+  const time = Date.parse(updatedAt);
+  if (!Number.isFinite(time)) return true;
+  return nowMs - time > STALE_PRICE_MS;
+}
 
 /** Required label for a listing price the user checked on Cardmarket for the selected filters. */
 export const MANUAL_VERIFIED_LABEL = 'MANUALLY VERIFIED CARDMARKET LISTING';

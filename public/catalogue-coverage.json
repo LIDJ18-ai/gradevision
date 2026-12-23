@@ -1,0 +1,1064 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-23T12:22:01.113Z",
+  "sources": {
+    "tcgdex": "https://api.tcgdex.net/v2",
+    "cardmarket": "Cardmarket official public product catalogue and price guide (game 6)"
+  },
+  "tcgdex": {
+    "languages": [
+      {
+        "code": "en",
+        "label": "English",
+        "available": true,
+        "sets": 221,
+        "cards": 23919,
+        "cardsWithMissingNumber": 0,
+        "cardsWithMissingArtwork": 1788,
+        "setsWithMissingCardCounts": 0,
+        "incompleteSets": 123
+      },
+      {
+        "code": "ja",
+        "label": "Japanese",
+        "available": true,
+        "sets": 204,
+        "cards": 13361,
+        "cardsWithMissingNumber": 0,
+        "cardsWithMissingArtwork": 9351,
+        "setsWithMissingCardCounts": 0,
+        "incompleteSets": 97
+      },
+      {
+        "code": "de",
+        "label": "German",
+        "available": true,
+        "sets": 166,
+        "cards": 21062,
+        "cardsWithMissingNumber": 0,
+        "cardsWithMissingArtwork": 5662,
+        "setsWithMissingCardCounts": 0,
+        "incompleteSets": 112
+      },
+      {
+        "code": "fr",
+        "label": "French",
+        "available": true,
+        "sets": 203,
+        "cards": 22349,
+        "cardsWithMissingNumber": 0,
+        "cardsWithMissingArtwork": 3863,
+        "setsWithMissingCardCounts": 0,
+        "incompleteSets": 117
+      },
+      {
+        "code": "es",
+        "label": "Spanish",
+        "available": true,
+        "sets": 160,
+        "cards": 17110,
+        "cardsWithMissingNumber": 0,
+        "cardsWithMissingArtwork": 2249,
+        "setsWithMissingCardCounts": 0,
+        "incompleteSets": 84
+      },
+      {
+        "code": "it",
+        "label": "Italian",
+        "available": true,
+        "sets": 194,
+        "cards": 15874,
+        "cardsWithMissingNumber": 0,
+        "cardsWithMissingArtwork": 1166,
+        "setsWithMissingCardCounts": 0,
+        "incompleteSets": 83
+      },
+      {
+        "code": "pt",
+        "label": "Portuguese",
+        "available": true,
+        "sets": 126,
+        "cards": 14196,
+        "cardsWithMissingNumber": 0,
+        "cardsWithMissingArtwork": 1164,
+        "setsWithMissingCardCounts": 1,
+        "incompleteSets": 75
+      },
+      {
+        "code": "nl",
+        "label": "Dutch",
+        "available": false,
+        "sets": 3,
+        "cards": 0,
+        "cardsWithMissingNumber": 0,
+        "cardsWithMissingArtwork": 0,
+        "setsWithMissingCardCounts": 0,
+        "incompleteSets": 0,
+        "note": "TCGdex has no card list in this language. PokeScan labels the language as unsupported for automatic matching."
+      },
+      {
+        "code": "pl",
+        "label": "Polish",
+        "available": false,
+        "sets": 2,
+        "cards": 0,
+        "cardsWithMissingNumber": 0,
+        "cardsWithMissingArtwork": 0,
+        "setsWithMissingCardCounts": 0,
+        "incompleteSets": 0,
+        "note": "TCGdex has no card list in this language. PokeScan labels the language as unsupported for automatic matching."
+      },
+      {
+        "code": "ru",
+        "label": "Russian",
+        "available": false,
+        "sets": 9,
+        "cards": 0,
+        "cardsWithMissingNumber": 0,
+        "cardsWithMissingArtwork": 0,
+        "setsWithMissingCardCounts": 0,
+        "incompleteSets": 0,
+        "note": "TCGdex has no card list in this language. PokeScan labels the language as unsupported for automatic matching."
+      },
+      {
+        "code": "ko",
+        "label": "Korean",
+        "available": true,
+        "sets": 95,
+        "cards": 239,
+        "cardsWithMissingNumber": 0,
+        "cardsWithMissingArtwork": 239,
+        "setsWithMissingCardCounts": 0,
+        "incompleteSets": 2
+      },
+      {
+        "code": "zh-tw",
+        "label": "Traditional Chinese",
+        "available": true,
+        "sets": 98,
+        "cards": 7436,
+        "cardsWithMissingNumber": 0,
+        "cardsWithMissingArtwork": 5290,
+        "setsWithMissingCardCounts": 0,
+        "incompleteSets": 34
+      },
+      {
+        "code": "zh-cn",
+        "label": "Simplified Chinese",
+        "available": true,
+        "sets": 57,
+        "cards": 877,
+        "cardsWithMissingNumber": 0,
+        "cardsWithMissingArtwork": 877,
+        "setsWithMissingCardCounts": 0,
+        "incompleteSets": 4
+      },
+      {
+        "code": "es-mx",
+        "label": "Mexican Spanish",
+        "available": true,
+        "sets": 12,
+        "cards": 1804,
+        "cardsWithMissingNumber": 0,
+        "cardsWithMissingArtwork": 89,
+        "setsWithMissingCardCounts": 0,
+        "incompleteSets": 11
+      }
+    ],
+    "totals": {
+      "languageCodesChecked": 14,
+      "languagesWithCards": 11,
+      "setsInEnglish": 221,
+      "cardsInEnglish": 23919,
+      "cardsWithMissingNumberInEnglish": 0,
+      "cardsWithMissingArtworkInEnglish": 1788
+    },
+    "incompleteSetsEnglish": [
+      {
+        "id": "base5",
+        "name": "Team Rocket",
+        "official": 82,
+        "total": 83,
+        "reason": "Catalogue lists 82 official cards of 83 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "neo3",
+        "name": "Neo Revelation",
+        "official": 64,
+        "total": 66,
+        "reason": "Catalogue lists 64 official cards of 66 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "neo4",
+        "name": "Neo Destiny",
+        "official": 105,
+        "total": 113,
+        "reason": "Catalogue lists 105 official cards of 113 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "ecard2",
+        "name": "Aquapolis",
+        "official": 147,
+        "total": 186,
+        "reason": "Catalogue lists 147 official cards of 186 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "ecard3",
+        "name": "Skyridge",
+        "official": 144,
+        "total": 182,
+        "reason": "Catalogue lists 144 official cards of 182 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "ex3",
+        "name": "Dragon",
+        "official": 97,
+        "total": 100,
+        "reason": "Catalogue lists 97 official cards of 100 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "ex4",
+        "name": "Team Magma vs Team Aqua",
+        "official": 95,
+        "total": 97,
+        "reason": "Catalogue lists 95 official cards of 97 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "ex5",
+        "name": "Hidden Legends",
+        "official": 101,
+        "total": 102,
+        "reason": "Catalogue lists 101 official cards of 102 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "ex6",
+        "name": "FireRed & LeafGreen",
+        "official": 112,
+        "total": 116,
+        "reason": "Catalogue lists 112 official cards of 116 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "ex7",
+        "name": "Team Rocket Returns",
+        "official": 109,
+        "total": 111,
+        "reason": "Catalogue lists 109 official cards of 111 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "ex8",
+        "name": "Deoxys",
+        "official": 107,
+        "total": 108,
+        "reason": "Catalogue lists 107 official cards of 108 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "ex9",
+        "name": "Emerald",
+        "official": 106,
+        "total": 107,
+        "reason": "Catalogue lists 106 official cards of 107 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "ex10",
+        "name": "Unseen Forces",
+        "official": 115,
+        "total": 117,
+        "reason": "Catalogue lists 115 official cards of 117 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "ex11",
+        "name": "Delta Species",
+        "official": 113,
+        "total": 114,
+        "reason": "Catalogue lists 113 official cards of 114 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "ex12",
+        "name": "Legend Maker",
+        "official": 92,
+        "total": 93,
+        "reason": "Catalogue lists 92 official cards of 93 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "ex13",
+        "name": "Holon Phantoms",
+        "official": 110,
+        "total": 111,
+        "reason": "Catalogue lists 110 official cards of 111 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "dp2",
+        "name": "Mysterious Treasures",
+        "official": 123,
+        "total": 124,
+        "reason": "Catalogue lists 123 official cards of 124 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "dp7",
+        "name": "Stormfront",
+        "official": 100,
+        "total": 106,
+        "reason": "Catalogue lists 100 official cards of 106 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "pl1",
+        "name": "Platinum",
+        "official": 127,
+        "total": 133,
+        "reason": "Catalogue lists 127 official cards of 133 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "pl2",
+        "name": "Rising Rivals",
+        "official": 111,
+        "total": 120,
+        "reason": "Catalogue lists 111 official cards of 120 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "pl3",
+        "name": "Supreme Victors",
+        "official": 147,
+        "total": 153,
+        "reason": "Catalogue lists 147 official cards of 153 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "pl4",
+        "name": "Arceus",
+        "official": 99,
+        "total": 111,
+        "reason": "Catalogue lists 99 official cards of 111 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "hgss1",
+        "name": "HeartGold SoulSilver",
+        "official": 123,
+        "total": 124,
+        "reason": "Catalogue lists 123 official cards of 124 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "hgss2",
+        "name": "Unleashed",
+        "official": 95,
+        "total": 96,
+        "reason": "Catalogue lists 95 official cards of 96 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "hgss3",
+        "name": "Undaunted",
+        "official": 90,
+        "total": 91,
+        "reason": "Catalogue lists 90 official cards of 91 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "hgss4",
+        "name": "Triumphant",
+        "official": 102,
+        "total": 103,
+        "reason": "Catalogue lists 102 official cards of 103 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "col1",
+        "name": "Call of Legends",
+        "official": 95,
+        "total": 106,
+        "reason": "Catalogue lists 95 official cards of 106 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "bw1",
+        "name": "Black & White",
+        "official": 114,
+        "total": 115,
+        "reason": "Catalogue lists 114 official cards of 115 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "bw3",
+        "name": "Noble Victories",
+        "official": 101,
+        "total": 102,
+        "reason": "Catalogue lists 101 official cards of 102 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "bw4",
+        "name": "Next Destinies",
+        "official": 99,
+        "total": 103,
+        "reason": "Catalogue lists 99 official cards of 103 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "bw5",
+        "name": "Dark Explorers",
+        "official": 108,
+        "total": 111,
+        "reason": "Catalogue lists 108 official cards of 111 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "bw6",
+        "name": "Dragons Exalted",
+        "official": 124,
+        "total": 128,
+        "reason": "Catalogue lists 124 official cards of 128 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "dv1",
+        "name": "Dragon Vault",
+        "official": 20,
+        "total": 21,
+        "reason": "Catalogue lists 20 official cards of 21 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "bw7",
+        "name": "Boundaries Crossed",
+        "official": 149,
+        "total": 153,
+        "reason": "Catalogue lists 149 official cards of 153 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "bw8",
+        "name": "Plasma Storm",
+        "official": 135,
+        "total": 138,
+        "reason": "Catalogue lists 135 official cards of 138 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "bw9",
+        "name": "Plasma Freeze",
+        "official": 116,
+        "total": 122,
+        "reason": "Catalogue lists 116 official cards of 122 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "bw10",
+        "name": "Plasma Blast",
+        "official": 101,
+        "total": 105,
+        "reason": "Catalogue lists 101 official cards of 105 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "xyp",
+        "name": "XY Black Star Promos",
+        "official": 211,
+        "total": 216,
+        "reason": "Catalogue lists 211 official cards of 216 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "bw11",
+        "name": "Legendary Treasures",
+        "official": 113,
+        "total": 140,
+        "reason": "Catalogue lists 113 official cards of 140 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "xy2",
+        "name": "Flashfire",
+        "official": 106,
+        "total": 110,
+        "reason": "Catalogue lists 106 official cards of 110 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "xy3",
+        "name": "Furious Fists",
+        "official": 111,
+        "total": 114,
+        "reason": "Catalogue lists 111 official cards of 114 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "xy4",
+        "name": "Phantom Forces",
+        "official": 119,
+        "total": 124,
+        "reason": "Catalogue lists 119 official cards of 124 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "xy5",
+        "name": "Primal Clash",
+        "official": 160,
+        "total": 164,
+        "reason": "Catalogue lists 160 official cards of 164 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "xy6",
+        "name": "Roaring Skies",
+        "official": 108,
+        "total": 112,
+        "reason": "Catalogue lists 108 official cards of 112 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "xy7",
+        "name": "Ancient Origins",
+        "official": 98,
+        "total": 101,
+        "reason": "Catalogue lists 98 official cards of 101 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "xy8",
+        "name": "BREAKthrough",
+        "official": 162,
+        "total": 165,
+        "reason": "Catalogue lists 162 official cards of 165 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "xy9",
+        "name": "BREAKpoint",
+        "official": 122,
+        "total": 126,
+        "reason": "Catalogue lists 122 official cards of 126 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "g1",
+        "name": "Generations",
+        "official": 83,
+        "total": 117,
+        "reason": "Catalogue lists 83 official cards of 117 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "xy10",
+        "name": "Fates Collide",
+        "official": 124,
+        "total": 129,
+        "reason": "Catalogue lists 124 official cards of 129 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "xy11",
+        "name": "Steam Siege",
+        "official": 114,
+        "total": 116,
+        "reason": "Catalogue lists 114 official cards of 116 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "xy12",
+        "name": "Evolutions",
+        "official": 108,
+        "total": 113,
+        "reason": "Catalogue lists 108 official cards of 113 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sm1",
+        "name": "Sun & Moon",
+        "official": 149,
+        "total": 172,
+        "reason": "Catalogue lists 149 official cards of 172 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sm2",
+        "name": "Guardians Rising",
+        "official": 145,
+        "total": 169,
+        "reason": "Catalogue lists 145 official cards of 169 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sm3",
+        "name": "Burning Shadows",
+        "official": 147,
+        "total": 169,
+        "reason": "Catalogue lists 147 official cards of 169 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sm3.5",
+        "name": "Shining Legends",
+        "official": 73,
+        "total": 78,
+        "reason": "Catalogue lists 73 official cards of 78 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sm4",
+        "name": "Crimson Invasion",
+        "official": 111,
+        "total": 125,
+        "reason": "Catalogue lists 111 official cards of 125 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sm5",
+        "name": "Ultra Prism",
+        "official": 156,
+        "total": 173,
+        "reason": "Catalogue lists 156 official cards of 173 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sm6",
+        "name": "Forbidden Light",
+        "official": 131,
+        "total": 146,
+        "reason": "Catalogue lists 131 official cards of 146 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sm7",
+        "name": "Celestial Storm",
+        "official": 168,
+        "total": 183,
+        "reason": "Catalogue lists 168 official cards of 183 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sm7.5",
+        "name": "Dragon Majesty",
+        "official": 70,
+        "total": 78,
+        "reason": "Catalogue lists 70 official cards of 78 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sm8",
+        "name": "Lost Thunder",
+        "official": 214,
+        "total": 236,
+        "reason": "Catalogue lists 214 official cards of 236 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sm9",
+        "name": "Team Up",
+        "official": 181,
+        "total": 196,
+        "reason": "Catalogue lists 181 official cards of 196 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sm10",
+        "name": "Unbroken Bonds",
+        "official": 214,
+        "total": 235,
+        "reason": "Catalogue lists 214 official cards of 235 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sm11",
+        "name": "Unified Minds",
+        "official": 236,
+        "total": 258,
+        "reason": "Catalogue lists 236 official cards of 258 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sm115",
+        "name": "Hidden Fates",
+        "official": 68,
+        "total": 69,
+        "reason": "Catalogue lists 68 official cards of 69 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sm12",
+        "name": "Cosmic Eclipse",
+        "official": 236,
+        "total": 271,
+        "reason": "Catalogue lists 236 official cards of 271 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "swsh1",
+        "name": "Sword & Shield",
+        "official": 202,
+        "total": 216,
+        "reason": "Catalogue lists 202 official cards of 216 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "swsh2",
+        "name": "Rebel Clash",
+        "official": 192,
+        "total": 209,
+        "reason": "Catalogue lists 192 official cards of 209 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "swsh3",
+        "name": "Darkness Ablaze",
+        "official": 189,
+        "total": 201,
+        "reason": "Catalogue lists 189 official cards of 201 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "swsh3.5",
+        "name": "Champion's Path",
+        "official": 73,
+        "total": 80,
+        "reason": "Catalogue lists 73 official cards of 80 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "swsh4",
+        "name": "Vivid Voltage",
+        "official": 185,
+        "total": 203,
+        "reason": "Catalogue lists 185 official cards of 203 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "swsh4.5",
+        "name": "Shining Fates",
+        "official": 72,
+        "total": 73,
+        "reason": "Catalogue lists 72 official cards of 73 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "swsh5",
+        "name": "Battle Styles",
+        "official": 163,
+        "total": 183,
+        "reason": "Catalogue lists 163 official cards of 183 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "swsh6",
+        "name": "Chilling Reign",
+        "official": 198,
+        "total": 233,
+        "reason": "Catalogue lists 198 official cards of 233 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "swsh7",
+        "name": "Evolving Skies",
+        "official": 203,
+        "total": 237,
+        "reason": "Catalogue lists 203 official cards of 237 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "swsh8",
+        "name": "Fusion Strike",
+        "official": 264,
+        "total": 284,
+        "reason": "Catalogue lists 264 official cards of 284 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "swsh9",
+        "name": "Brilliant Stars",
+        "official": 172,
+        "total": 186,
+        "reason": "Catalogue lists 172 official cards of 186 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "swsh10",
+        "name": "Astral Radiance",
+        "official": 189,
+        "total": 216,
+        "reason": "Catalogue lists 189 official cards of 216 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "swsh10.5",
+        "name": "Pokémon GO",
+        "official": 78,
+        "total": 88,
+        "reason": "Catalogue lists 78 official cards of 88 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "swsh11",
+        "name": "Lost Origin",
+        "official": 196,
+        "total": 217,
+        "reason": "Catalogue lists 196 official cards of 217 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "swsh12",
+        "name": "Silver Tempest",
+        "official": 195,
+        "total": 215,
+        "reason": "Catalogue lists 195 official cards of 215 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "swsh12.5",
+        "name": "Crown Zenith",
+        "official": 159,
+        "total": 160,
+        "reason": "Catalogue lists 159 official cards of 160 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "svp",
+        "name": "SVP Black Star Promos",
+        "official": 225,
+        "total": 226,
+        "reason": "Catalogue lists 225 official cards of 226 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sv01",
+        "name": "Scarlet & Violet",
+        "official": 198,
+        "total": 258,
+        "reason": "Catalogue lists 198 official cards of 258 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sv02",
+        "name": "Paldea Evolved",
+        "official": 193,
+        "total": 279,
+        "reason": "Catalogue lists 193 official cards of 279 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sv03",
+        "name": "Obsidian Flames",
+        "official": 197,
+        "total": 230,
+        "reason": "Catalogue lists 197 official cards of 230 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sv03.5",
+        "name": "151",
+        "official": 165,
+        "total": 207,
+        "reason": "Catalogue lists 165 official cards of 207 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sv04",
+        "name": "Paradox Rift",
+        "official": 182,
+        "total": 266,
+        "reason": "Catalogue lists 182 official cards of 266 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sv04.5",
+        "name": "Paldean Fates",
+        "official": 91,
+        "total": 245,
+        "reason": "Catalogue lists 91 official cards of 245 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sv05",
+        "name": "Temporal Forces",
+        "official": 162,
+        "total": 218,
+        "reason": "Catalogue lists 162 official cards of 218 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sv06",
+        "name": "Twilight Masquerade",
+        "official": 167,
+        "total": 226,
+        "reason": "Catalogue lists 167 official cards of 226 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sv06.5",
+        "name": "Shrouded Fable",
+        "official": 64,
+        "total": 99,
+        "reason": "Catalogue lists 64 official cards of 99 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sv07",
+        "name": "Stellar Crown",
+        "official": 142,
+        "total": 175,
+        "reason": "Catalogue lists 142 official cards of 175 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "P-A",
+        "name": "Promos-A",
+        "official": 0,
+        "total": 100,
+        "reason": "Catalogue lists 0 official cards of 100 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "A1",
+        "name": "Genetic Apex",
+        "official": 226,
+        "total": 286,
+        "reason": "Catalogue lists 226 official cards of 286 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sv08",
+        "name": "Surging Sparks",
+        "official": 191,
+        "total": 252,
+        "reason": "Catalogue lists 191 official cards of 252 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "A1a",
+        "name": "Mythical Island",
+        "official": 68,
+        "total": 86,
+        "reason": "Catalogue lists 68 official cards of 86 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sv08.5",
+        "name": "Prismatic Evolutions",
+        "official": 131,
+        "total": 180,
+        "reason": "Catalogue lists 131 official cards of 180 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "A2",
+        "name": "Space-Time Smackdown",
+        "official": 140,
+        "total": 207,
+        "reason": "Catalogue lists 140 official cards of 207 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "A2a",
+        "name": "Triumphant Light",
+        "official": 75,
+        "total": 96,
+        "reason": "Catalogue lists 75 official cards of 96 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "A2b",
+        "name": "Shining Revelry",
+        "official": 72,
+        "total": 111,
+        "reason": "Catalogue lists 72 official cards of 111 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sv09",
+        "name": "Journey Together",
+        "official": 159,
+        "total": 190,
+        "reason": "Catalogue lists 159 official cards of 190 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "A3",
+        "name": "Celestial Guardians",
+        "official": 155,
+        "total": 239,
+        "reason": "Catalogue lists 155 official cards of 239 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "A3a",
+        "name": "Extradimensional Crisis",
+        "official": 69,
+        "total": 103,
+        "reason": "Catalogue lists 69 official cards of 103 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sv10",
+        "name": "Destined Rivals",
+        "official": 182,
+        "total": 244,
+        "reason": "Catalogue lists 182 official cards of 244 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "A3b",
+        "name": "Eevee Grove",
+        "official": 69,
+        "total": 107,
+        "reason": "Catalogue lists 69 official cards of 107 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sv10.5b",
+        "name": "Black Bolt",
+        "official": 86,
+        "total": 172,
+        "reason": "Catalogue lists 86 official cards of 172 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "sv10.5w",
+        "name": "White Flare",
+        "official": 86,
+        "total": 173,
+        "reason": "Catalogue lists 86 official cards of 173 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "A4",
+        "name": "Wisdom of Sea and Sky",
+        "official": 161,
+        "total": 241,
+        "reason": "Catalogue lists 161 official cards of 241 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "A4a",
+        "name": "Secluded Springs",
+        "official": 71,
+        "total": 105,
+        "reason": "Catalogue lists 71 official cards of 105 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "mep",
+        "name": "MEP Black Star Promos",
+        "official": 0,
+        "total": 119,
+        "reason": "Catalogue lists 0 official cards of 119 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "me01",
+        "name": "Mega Evolution",
+        "official": 132,
+        "total": 188,
+        "reason": "Catalogue lists 132 official cards of 188 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "B1",
+        "name": "Mega Rising",
+        "official": 226,
+        "total": 331,
+        "reason": "Catalogue lists 226 official cards of 331 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "me02",
+        "name": "Phantasmal Flames",
+        "official": 94,
+        "total": 130,
+        "reason": "Catalogue lists 94 official cards of 130 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "B1a",
+        "name": "Crimson Blaze",
+        "official": 69,
+        "total": 103,
+        "reason": "Catalogue lists 69 official cards of 103 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "B2",
+        "name": "Fantastical Parade",
+        "official": 155,
+        "total": 234,
+        "reason": "Catalogue lists 155 official cards of 234 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "me02.5",
+        "name": "Ascended Heroes",
+        "official": 217,
+        "total": 295,
+        "reason": "Catalogue lists 217 official cards of 295 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "B2a",
+        "name": "Paldean Wonders",
+        "official": 93,
+        "total": 131,
+        "reason": "Catalogue lists 93 official cards of 131 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "me03",
+        "name": "Perfect Order",
+        "official": 88,
+        "total": 124,
+        "reason": "Catalogue lists 88 official cards of 124 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "me04",
+        "name": "Chaos Rising",
+        "official": 86,
+        "total": 122,
+        "reason": "Catalogue lists 86 official cards of 122 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "me05",
+        "name": "Pitch Black",
+        "official": 84,
+        "total": 120,
+        "reason": "Catalogue lists 84 official cards of 120 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "30th",
+        "name": "30th Celebration",
+        "official": 128,
+        "total": 161,
+        "reason": "Catalogue lists 128 official cards of 161 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      },
+      {
+        "id": "me06",
+        "name": "Delta Reign",
+        "official": 103,
+        "total": 141,
+        "reason": "Catalogue lists 103 official cards of 141 total entries. A higher total can be expected when secret rares exist; check the set before assuming cards are missing."
+      }
+    ]
+  },
+  "cardmarket": {
+    "mirrorVersion": 2,
+    "sourceKey": "107d0d37944cd33210517ad5-eb6f2f3cc22f9aaac04d1671",
+    "generatedAt": "2026-12-23T12:21:57.009Z",
+    "products": 76636,
+    "priceGuideRows": 81950,
+    "priceGuideCreatedAt": "2026-12-23T02:43:47+0100",
+    "productsCreatedAt": "2026-12-23T11:14:09+0100",
+    "productsWithPriceGuideRows": 76634,
+    "productsWithoutPriceGuideRows": 2,
+    "limitations": [
+      "The Cardmarket public product catalogue has product names and expansion IDs but no collector numbers.",
+      "A TCGdex printing must link to a Cardmarket product ID before a price is matched. Name-only matching is never used.",
+      "The public Price Guide has no condition split and no language split.",
+      "Cardmarket API access for individual offers is restricted; Lowest Listings are not available without an approved provider."
+    ]
+  },
+  "limitations": [
+    "TCGdex is a free community catalogue. It can lag behind new releases or miss localized cards, variant links, collector numbers or artwork.",
+    "Classic Collection reprints can keep the original printed collector number while TCGdex stores a subset position. Verified printed-number overrides cover known cases only.",
+    "Swedish is not in TCGdex. PokeScan uses English metadata and labels the card Swedish.",
+    "Dutch, Polish and Russian have no TCGdex card list at present. They are reported as unavailable, not covered.",
+    "Missing artwork is not borrowed from another printing or invented."
+  ]
+}

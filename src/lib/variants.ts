@@ -2,6 +2,7 @@ import type { Finish, IdentifiedCard, LanguageCode, TcgdexLanguage, VariantOptio
 import { foldText } from '@/lib/ocrParse';
 import { rarityInfo } from '@/lib/rarity';
 import type { TcgCardDetail, TcgPrice, TcgVariant } from '@/lib/tcgdex';
+import { applyPrintedNumberOverride } from '@/lib/catalogueOverrides';
 
 const FINISH_LABEL: Record<Finish, string> = {
   normal: 'Normal',
@@ -306,7 +307,7 @@ export function buildIdentifiedCard(detail: TcgCardDetail, options: BuildCardOpt
   const setOfficial = detail.set?.cardCount?.official ?? null;
   const setTotal = detail.set?.cardCount?.total ?? null;
   const rarity = rarityInfo(detail.rarity);
-  return {
+  return applyPrintedNumberOverride({
     key: `${options.language}:${detail.id}`,
     id: detail.id,
     name: detail.name,
@@ -326,5 +327,5 @@ export function buildIdentifiedCard(detail: TcgCardDetail, options: BuildCardOpt
     matchScore: 0,
     matchReasons: [],
     confidence: 'low',
-  };
+  });
 }

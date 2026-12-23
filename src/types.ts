@@ -70,6 +70,8 @@ export interface VariantOption {
   priceField?: 'low' | 'low-holo';
   /** True when TCGdex explicitly links this finish to the product. Generated/other finishes are false. */
   finishMatch?: 'verified' | 'unverified';
+  /** Clear note when the finish price column is only a general reference. */
+  finishPriceNote?: string | null;
   /** Official Cardmarket Price Guide result for this printing, filled after verification. */
   cardmarketGuide?: VariantCardmarketGuide;
   /** Positive Cardmarket Trend in EUR for the selected column (same as cardmarketGuide.trend). */
@@ -113,6 +115,10 @@ export interface IdentifiedCard {
   /** Bottom-corner set-symbol similarity (supporting evidence only). */
   setSymbolScore?: number | null;
   matchTotalMatched?: boolean;
+  /** TCGdex stored collector number when a verified printed-number override applies (for example 30th Classic Collection). */
+  catalogueLocalId?: string | null;
+  /** Explanation shown with a verified printed-number override. */
+  collectorNumberNote?: string | null;
 }
 
 export type ScriptGroup = 'latin' | 'japanese' | 'korean' | 'cyrillic' | 'han' | 'unknown';

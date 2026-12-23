@@ -1,4 +1,5 @@
 import type { TcgdexLanguage } from '@/types';
+import { loadCachedJson } from '@/lib/catalogueCache';
 
 export const TCGDEX_BASE = 'https://api.tcgdex.net/v2';
 
@@ -126,9 +127,16 @@ export function searchCards(
   return cached(searchCache, url, () => requestJson<TcgCardBrief[]>(url));
 }
 
+const DETAIL_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
 export function getCardDetail(language: TcgdexLanguage, id: string): Promise<TcgCardDetail> {
   const url = `${TCGDEX_BASE}/${language}/cards/${encodeURIComponent(id)}`;
-  return cached(detailCache, url, () => requestJson<TcgCardDetail>(url));
+  return cached(detailCache, url, () =>
+    loadCachedJson<TcgCardDetail>(`tcgdex:detail:${language}:${id}`, {
+      maxAgeMs: DETAIL_CACHE_MAX_AGE_MS,
+      loader: () => requestJson<TcgCardDetail>(url),
+    }).then((result) => result.value)
+  );
 }
 
 /** Set details include the printed set abbreviation (for example sv03 -> OBF). */

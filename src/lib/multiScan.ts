@@ -741,7 +741,9 @@ async function analyzeDetectedCard(
 
   throwIfAborted(signal);
   const enrichTargets = outcome.status === 'verified' || outcome.status === 'uncertain' ? candidates.slice(0, 1) : candidates.slice(0, 5);
-  const enriched = skipCardmarket ? enrichTargets : await enrichCardsWithCardmarket(enrichTargets).catch(() => enrichTargets);
+  const enriched = skipCardmarket
+    ? enrichTargets
+    : await enrichCardsWithCardmarket(enrichTargets, { timeoutMs: 12000 }).catch(() => enrichTargets);
   throwIfAborted(signal);
   const byKey = new Map(enriched.map((candidate) => [candidate.key, candidate]));
   const pricedCandidates = candidates.map((candidate) => byKey.get(candidate.key) ?? candidate);

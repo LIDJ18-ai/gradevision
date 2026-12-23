@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Camera,
@@ -65,7 +66,51 @@ function SectionCard({
   );
 }
 
+interface CoverageReport {
+  generatedAt: string;
+  tcgdex: {
+    totals: {
+      languageCodesChecked: number;
+      languagesWithCards: number;
+      setsInEnglish: number;
+      cardsInEnglish: number;
+      cardsWithMissingNumberInEnglish: number;
+      cardsWithMissingArtworkInEnglish: number;
+    };
+    incompleteSetsEnglish: Array<{ id: string; name: string; official: number | null; total: number | null }>;
+  };
+  cardmarket: {
+    products: number;
+    priceGuideRows: number;
+    productsWithPriceGuideRows?: number | null;
+    productsWithoutPriceGuideRows?: number | null;
+    priceGuideCreatedAt: string | null;
+    productsCreatedAt: string | null;
+  };
+  limitations: string[];
+}
+
 export default function LimitsPage({ onScan }: LimitsPageProps) {
+  const [coverage, setCoverage] = useState<CoverageReport | null>(null);
+  const [coverageError, setCoverageError] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    const base = import.meta.env.BASE_URL ?? '/';
+    void fetch(`${base}catalogue-coverage.json`, { headers: { Accept: 'application/json' } })
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json() as Promise<CoverageReport>;
+      })
+      .then((report) => {
+        if (!cancelled) setCoverage(report);
+      })
+      .catch(() => {
+        if (!cancelled) setCoverageError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:py-10">
       <div className="mb-6">
@@ -139,6 +184,67 @@ export default function LimitsPage({ onScan }: LimitsPageProps) {
           </p>
         </SectionCard>
 
+        <SectionCard icon={<Database size={18} />} title="Catalogue coverage report">
+          {coverageError && (
+            <p className="text-xs text-amber-200" data-testid="catalogue-coverage-error">
+              The local coverage report could not be loaded. Run npm run catalogue:coverage to rebuild it.
+            </p>
+          )}
+          {!coverage && !coverageError && (
+            <p className="text-xs text-ink-400" data-testid="catalogue-coverage-loading">Loading the catalogue coverage report…</p>
+          )}
+          {coverage && (
+            <div data-testid="catalogue-coverage-report">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="rounded-lg border border-ink-700 bg-ink-950/50 px-3 py-2">
+                  <p className="num text-lg font-extrabold text-white">{coverage.tcgdex.totals.setsInEnglish}</p>
+                  <p className="text-[10px] text-ink-400">English sets</p>
+                </div>
+                <div className="rounded-lg border border-ink-700 bg-ink-950/50 px-3 py-2">
+                  <p className="num text-lg font-extrabold text-white">{coverage.tcgdex.totals.cardsInEnglish.toLocaleString('en-GB')}</p>
+                  <p className="text-[10px] text-ink-400">English cards</p>
+                </div>
+                <div className="rounded-lg border border-ink-700 bg-ink-950/50 px-3 py-2">
+                  <p className="num text-lg font-extrabold text-white">
+                    {coverage.tcgdex.totals.languagesWithCards}/{coverage.tcgdex.totals.languageCodesChecked}
+                  </p>
+                  <p className="text-[10px] text-ink-400">Languages with cards</p>
+                </div>
+                <div className="rounded-lg border border-ink-700 bg-ink-950/50 px-3 py-2">
+                  <p className="num text-lg font-extrabold text-white">{coverage.tcgdex.totals.cardsWithMissingArtworkInEnglish.toLocaleString('en-GB')}</p>
+                  <p className="text-[10px] text-ink-400">English cards without artwork</p>
+                </div>
+              </div>
+              <p className="text-xs text-ink-300">
+                Checked {new Date(coverage.generatedAt).toLocaleDateString('en-GB')} from TCGdex. Missing collector
+                numbers in English: {coverage.tcgdex.totals.cardsWithMissingNumberInEnglish}. Sets whose official count
+                differs from all entries (often secret rares): {coverage.tcgdex.incompleteSetsEnglish.length}. Known
+                missing or incomplete sets include{' '}
+                {coverage.tcgdex.incompleteSetsEnglish
+                  .filter((set) => set.official === 0 || set.id === 'P-A' || set.id === 'mep')
+                  .slice(0, 4)
+                  .map((set) => `${set.name} (${set.id}: ${set.official}/${set.total})`)
+                  .join(', ') || 'none with a zero official count'}.
+              </p>
+              <p className="text-xs text-ink-300">
+                Cardmarket mirror: {coverage.cardmarket.products.toLocaleString('en-GB')} products and{' '}
+                {coverage.cardmarket.priceGuideRows.toLocaleString('en-GB')} Price Guide rows. Guide date{' '}
+                {coverage.cardmarket.priceGuideCreatedAt ?? 'unknown'}.
+                {coverage.cardmarket.productsWithPriceGuideRows != null
+                  ? ` ${coverage.cardmarket.productsWithPriceGuideRows.toLocaleString('en-GB')} products have at least one Price Guide row; ${(coverage.cardmarket.productsWithoutPriceGuideRows ?? 0).toLocaleString('en-GB')} do not.`
+                  : ''}{' '}
+                The product file has no collector numbers, so PokeScan matches only TCGdex product IDs that agree on name
+                and expansion.
+              </p>
+              <ul className="list-disc space-y-1 pl-5 text-xs text-ink-400">
+                {coverage.limitations.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </SectionCard>
+
         <SectionCard icon={<Database size={18} />} title="What the app uses">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[620px] border-collapse text-left text-sm">
@@ -153,8 +259,9 @@ export default function LimitsPage({ onScan }: LimitsPageProps) {
                 <tr>
                   <td className="py-3 pr-4 font-semibold text-ink-100">TCGdex catalogue</td>
                   <td className="py-3 pr-4 text-ink-300">
-                    Card names, sets, numbers, rarity, languages, images and Cardmarket product IDs per variant. Covers
-                    19 languages; no Swedish. Some localised images or variant prices are missing.
+                    Card names, sets, numbers, rarity, languages, images and Cardmarket product IDs per variant. 14
+                    language codes are checked; 11 have cards. Swedish has no TCGdex cards. Some images, collector-number
+                    overrides and variant prices are missing.
                   </td>
                   <td className="py-3 text-ink-300">Free, no key, no account</td>
                 </tr>

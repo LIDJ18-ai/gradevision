@@ -282,15 +282,32 @@ export function isCatalogueStale(meta: CardmarketMeta, now: number = Date.now())
   return now - checked >= CARDMARKET_CACHE_MAX_AGE_MS;
 }
 
+const CARDMARKET_FETCH_TIMEOUT_MS = 10000;
+
+async function fetchWithTimeout(url: string, init: RequestInit = {}): Promise<Response> {
+  const controller = new AbortController();
+  const timer = typeof window !== 'undefined' ? window.setTimeout(() => controller.abort(), CARDMARKET_FETCH_TIMEOUT_MS) : null;
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error('The Cardmarket mirror request timed out. Saved prices are used if available.');
+    }
+    throw error;
+  } finally {
+    if (timer != null) window.clearTimeout(timer);
+  }
+}
+
 async function fetchJson(url: string): Promise<unknown> {
-  const response = await fetch(url, { cache: 'no-store', headers: { Accept: 'application/json' } });
+  const response = await fetchWithTimeout(url, { cache: 'no-store', headers: { Accept: 'application/json' } });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return (await response.json()) as unknown;
 }
 
 /** Read a mirror JSON file. Gzipped mirrors may arrive raw or already decoded by the browser. */
 export async function fetchMirrorJson(url: string): Promise<unknown> {
-  const response = await fetch(url, { cache: 'no-store' });
+  const response = await fetchWithTimeout(url, { cache: 'no-store' });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const buffer = await response.arrayBuffer();
   const bytes = new Uint8Array(buffer);
@@ -313,21 +330,32 @@ interface MirrorLocation {
 }
 
 /**
- * Prefer the latest mirror committed by the daily workflow to the public GitHub repo.
- * Fall back to the mirror deployed with the app when GitHub is unavailable.
+ * Compare the mirror deployed with the app and the mirror published by the
+ * daily workflow to the public GitHub repo. Use the newer manifest by its
+ * generatedAt date, so a stale remote copy never overrides a newer local one.
+ * Fall back to the other copy when either host is unavailable.
  */
 async function fetchManifest(): Promise<MirrorLocation> {
   const localUrl = new URL(CARDMARKET_MIRROR_MANIFEST_URL, window.location.origin).toString();
-  let lastError: unknown = new Error('No Cardmarket mirror is reachable.');
-  for (const url of [CARDMARKET_REMOTE_MIRROR_MANIFEST_URL, localUrl]) {
-    try {
-      const manifest = parseMirrorManifest(await fetchJson(url));
-      return { manifest, baseUrl: url.replace(/manifest\.json(?:\?.*)?$/, '') };
-    } catch (error) {
-      lastError = error;
-    }
-  }
-  throw lastError instanceof Error ? lastError : new Error('No Cardmarket mirror is reachable.');
+  const urls = [localUrl, CARDMARKET_REMOTE_MIRROR_MANIFEST_URL];
+  const settled = await Promise.all(
+    urls.map(async (url) => {
+      try {
+        const manifest = parseMirrorManifest(await fetchJson(url));
+        return { manifest, baseUrl: url.replace(/manifest\.json(?:\?.*)?$/, '') };
+      } catch {
+        return null;
+      }
+    })
+  );
+  const locations = settled.filter((item): item is MirrorLocation => item != null);
+  if (locations.length === 0) throw new Error('No Cardmarket mirror is reachable.');
+  locations.sort((a, b) => {
+    const aTime = Date.parse(a.manifest.generatedAt);
+    const bTime = Date.parse(b.manifest.generatedAt);
+    return (Number.isFinite(bTime) ? bTime : 0) - (Number.isFinite(aTime) ? aTime : 0);
+  });
+  return locations[0];
 }
 
 async function downloadCatalogue(manifest: CardmarketMirrorManifest, baseUrl: string): Promise<CardmarketCatalogueData> {

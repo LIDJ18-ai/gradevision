@@ -1,22 +1,22 @@
 {
   "mirrorVersion": 2,
   "gameId": 6,
-  "sourceKey": "20f0b73ecc5327334c5f9017-1e8a242c5054cbdbb881261a",
-  "generatedAt": "2026-12-21T10:05:18.291Z",
+  "sourceKey": "107d0d37944cd33210517ad5-eb6f2f3cc22f9aaac04d1671",
+  "generatedAt": "2026-12-23T12:21:57.009Z",
   "priceGuide": {
-    "file": "price_guide_6.20f0b73ecc532733.json.gz",
-    "bytes": 1549572,
-    "sha256": "20f0b73ecc5327334c5f90176685b5c9d7ae27452a139df1d99c5f07d3793921",
-    "createdAt": "2026-12-21T02:46:58+0100",
-    "lastModified": "Mon, 21 Dec 2026 01:47:02 GMT",
-    "entries": 81816
+    "file": "price_guide_6.107d0d37944cd332.json.gz",
+    "bytes": 1550923,
+    "sha256": "107d0d37944cd33210517ad51288030f87dfdb47ead5f7df8ea09f58a594dc51",
+    "createdAt": "2026-12-23T02:43:47+0100",
+    "lastModified": "Wed, 23 Dec 2026 01:43:52 GMT",
+    "entries": 81950
   },
   "products": {
-    "file": "products_singles_6.1e8a242c5054cbdb.json.gz",
-    "bytes": 1805678,
-    "sha256": "1e8a242c5054cbdbb881261ae230368b8779d5bcf8dcb702e69c0cff92fb97b0",
-    "createdAt": "2026-12-21T10:41:54+0100",
-    "lastModified": "Mon, 21 Dec 2026 09:41:56 GMT",
-    "entries": 76525
+    "file": "products_singles_6.eb6f2f3cc22f9aaa.json.gz",
+    "bytes": 1808382,
+    "sha256": "eb6f2f3cc22f9aaac04d167144d312edce3e31718c77e0713afca6f4435cc023",
+    "createdAt": "2026-12-23T11:14:09+0100",
+    "lastModified": "Wed, 23 Dec 2026 10:14:11 GMT",
+    "entries": 76636
   }
 }

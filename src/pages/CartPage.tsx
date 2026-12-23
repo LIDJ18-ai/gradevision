@@ -57,6 +57,7 @@ import {
   rarityOptionsForCard,
 } from '@/lib/cardAttributes';
 import { listRecentScans, putRecentScan } from '@/lib/recentScans';
+import { isPriceStale } from '@/lib/pricing';
 import CardImage from '@/components/CardImage';
 
 const SEARCH_LANGUAGES = LANGUAGES.filter((language) => language.tcgdex != null);
@@ -106,9 +107,10 @@ function confidenceChip(item: CartItem) {
 function priceSourceLine(item: CartItem): string {
   if (item.confidence === 'uncertain') return 'No price for an uncertain card';
   if (!item.price) return 'No price available';
-  return item.price.kind === 'manual'
+  const date = item.price.updatedAt ? ` · source date ${formatDateTime(item.price.updatedAt)}` : ' · source date not stored';
+  return (item.price.kind === 'manual'
     ? 'Manual verified listing · entered by you, not checked live'
-    : 'Cardmarket Price Guide · not Lowest Listing';
+    : 'Cardmarket Price Guide · not Lowest Listing') + date;
 }
 
 function CartCorrectPanel({
@@ -402,6 +404,26 @@ function CartItemRow({
             </p>
           )}
 
+          {item.price && isPriceStale(item.price.updatedAt) && (
+            <p
+              className="mt-2 rounded-lg border border-rose-400/35 bg-rose-400/10 px-2.5 py-1.5 text-[11px] leading-relaxed text-rose-100"
+              data-testid="cart-price-stale"
+            >
+              This saved price is older than 72 hours. Treat it as stale and refresh prices before buying.
+            </p>
+          )}
+
+          {line.conditionValuePct !== 100 && line.marketUnitEur != null && line.conditionValueEur != null && (
+            <p
+              className="mt-2 rounded-lg border border-sky-400/30 bg-sky-400/10 px-2.5 py-1.5 text-[11px] leading-relaxed text-sky-100"
+              data-testid="cart-condition-estimate"
+            >
+              Manual condition estimate: {formatPurchasePercentage(line.conditionValuePct)} of the{' '}
+              {formatEur(line.marketUnitEur)} market reference = {formatEur(line.conditionValueEur)} per card. This is
+              your own estimate, not an official condition-specific market price.
+            </p>
+          )}
+
           <div className="mt-3 flex flex-wrap items-end gap-x-3 gap-y-2">
             <div>
               <label htmlFor={`cart-finish-${item.id}`} className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-400">
@@ -577,7 +599,7 @@ function CartItemRow({
               </div>
               <div>
                 <label htmlFor={`cart-condval-${item.id}`} className="label text-[10px]">
-                  Condition value % (optional)
+                  Condition estimate % (optional)
                 </label>
                 <div className="flex gap-1.5">
                   <input
@@ -603,8 +625,9 @@ function CartItemRow({
               </div>
             </div>
             <p className="mt-2 text-[11px] leading-relaxed text-ink-500">
-              Condition has no reliable market price split. Changing condition does not change the price by itself. Enter
-              a condition value from 1 to 100 to set your own positive share of the reference price (default 100%).
+              Cardmarket Price Guide has no reliable condition split. Changing condition does not change the price by
+              itself. Enter a condition estimate from 1 to 100 to set your own positive share of the market reference
+              (default 100%). PokeScan labels that value as your estimate, not an official market price.
             </p>
             {fieldError && <p className="mt-1.5 text-xs text-rose-300" role="alert">{fieldError}</p>}
             {item.purchaseCostEur != null && (
@@ -994,7 +1017,7 @@ export default function CartPage() {
                   ? 'No cards in Cart.'
                   : hasOverride || hasConditionValue
                     ? summary.totalToPayEur != null
-                      ? `Adjusted total ${formatEur(summary.totalToPayEur)} to pay after your card overrides${hasConditionValue ? ' and condition values' : ''}.`
+                      ? `Adjusted total ${formatEur(summary.totalToPayEur)} to pay after your card overrides${hasConditionValue ? ' and manual condition estimates (not official condition prices)' : ''}.`
                       : 'No priced cards yet.'
                     : summary.marketValueEur != null && summary.totalToPayEur != null
                       ? `${formatEur(summary.marketValueEur)} market value × ${formatPurchasePercentage(purchasePct)} = ${formatEur(summary.totalToPayEur)} to pay`

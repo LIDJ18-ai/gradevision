@@ -15,6 +15,8 @@ import { searchCatalogueManual } from '@/lib/identify';
 import type { PhotoJob, PhotoJobDecision } from '@/lib/photoQueue';
 import { isPendingJob, jobNeedsReview } from '@/lib/photoCart';
 import CardImage from '@/components/CardImage';
+import MissingCardForm from '@/components/MissingCardForm';
+import { customRecordToIdentifiedCard, type CustomCatalogueRecord } from '@/lib/customCatalogue';
 import { pickDefaultVariant } from '@/lib/bulkScan';
 import {
   defaultRarityLabel,
@@ -189,6 +191,16 @@ function ReviewPanel({
     }
   };
 
+  const chooseMissing = async (record: CustomCatalogueRecord) => {
+    const candidate = customRecordToIdentifiedCard(record);
+    const variant = candidate.variants[0];
+    await onConfirmCard(job.id, card.index, candidate, 'confirmed', {
+      variantId: record.finish ? variant?.id ?? '' : '',
+      variantLabel: record.finish ? variant?.finishLabel ?? 'Finish not confirmed' : 'Not selected',
+      rarityLabel: record.rarity,
+    });
+  };
+
   return (
     <div className="mt-3 rounded-xl border border-ink-700 bg-ink-950/60 p-3" data-testid={`photo-review-${job.id}-${card.index}`}>
       <p className="text-xs font-semibold text-white">Choose the exact card and printing</p>
@@ -326,6 +338,13 @@ function ReviewPanel({
           </div>
         )}
       </details>
+
+      <MissingCardForm
+        defaultLanguage={language}
+        defaultName={card.parse?.nameQueries[0] ?? defaultCandidate?.name ?? ''}
+        defaultNumber={card.parse?.number?.localId ?? ''}
+        onSaved={(record) => chooseMissing(record)}
+      />
     </div>
   );
 }

@@ -11,6 +11,8 @@
  * scanner keeps working without set-code search or symbol references.
  */
 
+import { printedLocalIdForBrief } from '@/lib/catalogueOverrides';
+
 export interface SetIndexEntry {
   id: string;
   name: string;
@@ -152,7 +154,7 @@ export function filterCardsBySet(
   const result: Array<{ brief: (typeof cards)[number]; nameScore: number }> = [];
   for (const brief of cards) {
     if (!prefixes.some((prefix) => brief.id.startsWith(prefix))) continue;
-    if (number && !localIdEqual(brief.localId, number)) continue;
+    if (number && !localIdEqual(printedLocalIdForBrief(brief), number)) continue;
     if (nameQuery) {
       const score = scoreName(nameQuery, brief.name);
       if (score < 0.35) continue;

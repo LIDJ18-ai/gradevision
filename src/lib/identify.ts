@@ -54,6 +54,12 @@ import {
   type SetIndexEntry,
 } from '@/lib/setIndex';
 import { recogniseSetSymbol, type SymbolCandidate } from '@/lib/setSymbolRecognition';
+import { printedLocalIdForBrief } from '@/lib/catalogueOverrides';
+import {
+  customRecordToIdentifiedCard,
+  getCustomCatalogueRecord,
+  isCustomCatalogueId,
+} from '@/lib/customCatalogue';
 
 interface PoolItem {
   language: LanguageCode;
@@ -679,6 +685,11 @@ export async function identifyCardFromReading(
   const fetchDetails = async (items: PoolItem[]): Promise<IdentifiedCard[]> => {
     const details = await Promise.allSettled(
       items.map(async (item) => {
+        if (isCustomCatalogueId(item.brief.id)) {
+          const record = await getCustomCatalogueRecord(item.brief.id);
+          if (!record) throw new Error('The saved missing-card record was not found.');
+          return customRecordToIdentifiedCard(record);
+        }
         const detail = await getCardDetail(item.searchLanguage, item.brief.id);
         return detailToCandidate(detail, item.language, item.searchLanguage);
       })
@@ -1133,7 +1144,7 @@ export async function searchCatalogueManual(
     for (const item of briefs) {
       const brief = item.brief;
       // When a number is typed, never show a card with a different number.
-      if (numberQuery && !localIdMatches(brief.localId, numberQuery)) continue;
+      if (numberQuery && !localIdMatches(printedLocalIdForBrief(brief), numberQuery)) continue;
       const key = `${lang}:${brief.id}`;
       const existing = pool.get(key);
       if (!existing || item.nameScore > existing.nameScore) {
@@ -1162,8 +1173,15 @@ export async function searchCatalogueManual(
       if (index >= selected.length) return;
       const item = selected[index];
       try {
-        const detail = await getCardDetail(item.searchLanguage, item.brief.id);
-        const candidate = await detailToCandidate(detail, item.language, item.searchLanguage);
+        let candidate: IdentifiedCard;
+        if (isCustomCatalogueId(item.brief.id)) {
+          const record = await getCustomCatalogueRecord(item.brief.id);
+          if (!record) continue;
+          candidate = customRecordToIdentifiedCard(record);
+        } else {
+          const detail = await getCardDetail(item.searchLanguage, item.brief.id);
+          candidate = await detailToCandidate(detail, item.language, item.searchLanguage);
+        }
         detailResults[index] = { candidate, nameScore: item.nameScore };
       } catch {
         // One missing detail must not hide the other printings.

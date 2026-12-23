@@ -166,10 +166,54 @@ export function updateJobProgress(
   jobs: PhotoJob[],
   id: string,
   percent: number,
-  message: string
+  message: string,
+  now: string = new Date().toISOString()
 ): PhotoJob[] {
   return patchJob(jobs, id, (job) =>
-    job.status === 'processing' ? { ...job, progress: { percent, message } } : job
+    job.status === 'processing' ? { ...job, progress: { percent, message }, updatedAt: now } : job
+  );
+}
+
+/** Hard scan budget. A timed-out photo becomes a clear Failed job that can be retried or removed. */
+export const PHOTO_SCAN_TIMEOUT_MS = 60000;
+
+export function scanTimeoutForDevice(mobile: boolean): number {
+  return mobile ? PHOTO_SCAN_TIMEOUT_MS : PHOTO_SCAN_TIMEOUT_MS;
+}
+
+/** Processing jobs whose last progress update is older than the timeout budget. */
+export function timedOutJobIds(
+  jobs: PhotoJob[],
+  nowMs: number = Date.now(),
+  timeoutMs: number = PHOTO_SCAN_TIMEOUT_MS
+): string[] {
+  const cutOff = nowMs - timeoutMs;
+  return jobs
+    .filter((job) => {
+      if (job.status !== 'processing') return false;
+      const updated = Date.parse(job.updatedAt);
+      return Number.isFinite(updated) && updated < cutOff;
+    })
+    .map((job) => job.id);
+}
+
+export function markJobTimedOut(
+  jobs: PhotoJob[],
+  id: string,
+  timeoutMs: number = PHOTO_SCAN_TIMEOUT_MS,
+  now: string = new Date().toISOString()
+): PhotoJob[] {
+  const seconds = Math.max(1, Math.round(timeoutMs / 1000));
+  return patchJob(jobs, id, (job) =>
+    job.status === 'processing'
+      ? {
+          ...job,
+          status: 'failed',
+          error: `The scan timed out after ${seconds} seconds. The photo is still saved. Tap Retry or remove it.`,
+          progress: undefined,
+          updatedAt: now,
+        }
+      : job
   );
 }
 

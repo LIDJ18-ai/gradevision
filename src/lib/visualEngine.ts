@@ -558,19 +558,76 @@ function getVariantContext(crop: HTMLCanvasElement): VariantContext {
 
 const referenceCache = new Map<string, Promise<ReferenceVisual | null>>();
 
+const REFERENCE_IMAGE_CACHE = 'pokescan-card-images-v1';
+
+function loadImageElement(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('load failed'));
+    image.src = url;
+  });
+}
+
+/** Load a reference image through the browser Cache API when possible. */
+async function loadCachedImage(url: string): Promise<HTMLImageElement | null> {
+  let cache: Cache | null = null;
+  try {
+    if (typeof caches !== 'undefined') cache = await caches.open(REFERENCE_IMAGE_CACHE);
+  } catch {
+    cache = null;
+  }
+  if (cache) {
+    try {
+      const hit = await cache.match(url);
+      if (hit) {
+        const blob = await hit.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        try {
+          return await loadImageElement(objectUrl);
+        } finally {
+          URL.revokeObjectURL(objectUrl);
+        }
+      }
+    } catch {
+      // Fall through to a network request.
+    }
+  }
+  try {
+    const response = await fetch(url, { mode: 'cors' });
+    if (!response.ok) return null;
+    if (cache) {
+      try {
+        await cache.put(url, response.clone());
+      } catch {
+        // A full cache is harmless; the image still loads below.
+      }
+    }
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    try {
+      return await loadImageElement(objectUrl);
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  } catch {
+    // Some hosts or strict browsers block fetch/Cache; try a plain image load.
+    try {
+      return await loadImageElement(url);
+    } catch {
+      return null;
+    }
+  }
+}
+
 async function loadReferenceImage(imageBase: string): Promise<HTMLImageElement | null> {
   for (const size of ['low', 'high'] as const) {
     const url = catalogueAssetUrl(imageBase, size);
     if (!url) continue;
     try {
-      const image = new Image();
-      image.crossOrigin = 'anonymous';
-      await new Promise<void>((resolve, reject) => {
-        image.onload = () => resolve();
-        image.onerror = () => reject(new Error('load failed'));
-        image.src = url;
-      });
-      return image;
+      const image = await loadCachedImage(url);
+      if (image) return image;
     } catch {
       // Try the next size.
     }

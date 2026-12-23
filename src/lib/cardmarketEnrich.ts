@@ -17,6 +17,7 @@ import {
 } from '@/lib/cardmarketData';
 import { getCardDetail } from '@/lib/tcgdex';
 import { buildIdentifiedCard } from '@/lib/variants';
+import { isCustomCatalogueId } from '@/lib/customCatalogue';
 
 let runtimePromise: Promise<void> | null = null;
 let mappingState: CardmarketMappingState | null = null;
@@ -210,6 +211,12 @@ async function verifiedMappingFor(
  * TCGdex card with the same id for name/expansion verification when it exists.
  */
 export async function enrichCardWithCardmarket(card: IdentifiedCard): Promise<IdentifiedCard> {
+  if (isCustomCatalogueId(card.id)) {
+    return withUnavailableGuide(
+      card,
+      'This is a user-verified missing card record. It has no Cardmarket product link, so no price is shown.'
+    );
+  }
   let data: CardmarketCatalogueData | null;
   try {
     data = await readyCatalogue();
@@ -253,13 +260,38 @@ export async function enrichCardWithCardmarket(card: IdentifiedCard): Promise<Id
 }
 
 /** Enrich a list of candidates. The catalogue is loaded once and shared. */
-export async function enrichCardsWithCardmarket(cards: IdentifiedCard[]): Promise<IdentifiedCard[]> {
+export async function enrichCardsWithCardmarket(
+  cards: IdentifiedCard[],
+  options: { timeoutMs?: number } = {}
+): Promise<IdentifiedCard[]> {
   try {
     await initializeCardmarket();
   } catch {
     // Each card receives a clear unavailable guide below.
   }
-  return Promise.all(cards.map((card) => enrichCardWithCardmarket(card)));
+  return Promise.all(
+    cards.map(async (card) => {
+      if (!options.timeoutMs || options.timeoutMs <= 0) return enrichCardWithCardmarket(card);
+      let timer: number | ReturnType<typeof setTimeout> | null = null;
+      try {
+        return await Promise.race([
+          enrichCardWithCardmarket(card),
+          new Promise<IdentifiedCard>((resolve) => {
+            timer = setTimeout(() => {
+              resolve(
+                withUnavailableGuide(
+                  card,
+                  `The Cardmarket price check timed out after ${Math.round(options.timeoutMs! / 1000)} seconds. No unverified price is shown.`
+                )
+              );
+            }, options.timeoutMs);
+          }),
+        ]);
+      } finally {
+        if (timer != null) clearTimeout(timer);
+      }
+    })
+  );
 }
 
 export async function getStoredCardmarketMapping(cardId: string): Promise<CardmarketMappingRecord | null> {

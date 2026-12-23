@@ -1,6 +1,9 @@
 import type { TcgdexLanguage } from '@/types';
 import { TCGDEX_BASE, type TcgCardBrief } from '@/lib/tcgdex';
 import { compactName, foldText, levenshtein, localIdMatches, normalizeLocalId } from '@/lib/ocrParse';
+import { loadCachedJson } from '@/lib/catalogueCache';
+import { customBrief, listCustomCatalogue } from '@/lib/customCatalogue';
+import { printedLocalIdForBrief } from '@/lib/catalogueOverrides';
 
 /**
  * Full per-language card list. TCGdex serves every brief (id, localId, name,
@@ -10,22 +13,59 @@ import { compactName, foldText, levenshtein, localIdMatches, normalizeLocalId } 
  * returns cards in an unrelated order.
  */
 const allCardsCache = new Map<string, Promise<TcgCardBrief[]>>();
+const ALL_CARDS_CACHE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 
-export function getAllCards(language: TcgdexLanguage): Promise<TcgCardBrief[]> {
+async function fetchAllCards(language: TcgdexLanguage): Promise<TcgCardBrief[]> {
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timer = typeof window !== 'undefined' ? window.setTimeout(() => controller.abort(), 20000) : null;
+    try {
+      const response = await fetch(`${TCGDEX_BASE}/${language}/cards`, {
+        signal: controller.signal,
+        headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) throw new Error(`Catalogue request failed (HTTP ${response.status}).`);
+      const data = (await response.json()) as TcgCardBrief[];
+      if (!Array.isArray(data)) throw new Error('The catalogue returned an unexpected list.');
+      return data;
+    } catch (error) {
+      lastError = error;
+    } finally {
+      if (timer != null) window.clearTimeout(timer);
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('The catalogue could not be reached.');
+}
+
+/** Base TCGdex card list, cached in memory and IndexedDB for faster repeat scans. */
+async function getBaseCards(language: TcgdexLanguage): Promise<TcgCardBrief[]> {
   const cached = allCardsCache.get(language);
   if (cached) return cached;
-  const promise = (async () => {
-    const response = await fetch(`${TCGDEX_BASE}/${language}/cards`, {
-      headers: { Accept: 'application/json' },
-    });
-    if (!response.ok) throw new Error(`Catalogue request failed (HTTP ${response.status}).`);
-    const data = (await response.json()) as TcgCardBrief[];
-    if (!Array.isArray(data)) throw new Error('The catalogue returned an unexpected list.');
-    return data;
-  })();
+  const promise = loadCachedJson<TcgCardBrief[]>(`tcgdex:cards:${language}`, {
+    maxAgeMs: ALL_CARDS_CACHE_MAX_AGE_MS,
+    loader: () => fetchAllCards(language),
+  }).then((result) => result.value);
   promise.catch(() => allCardsCache.delete(language));
   allCardsCache.set(language, promise);
   return promise;
+}
+
+export async function getAllCards(language: TcgdexLanguage): Promise<TcgCardBrief[]> {
+  const [base, custom] = await Promise.all([
+    getBaseCards(language),
+    listCustomCatalogue(language).catch(() => []),
+  ]);
+  if (custom.length === 0) return base;
+  const customIds = new Set(custom.map((record) => record.id));
+  const merged = base.filter((brief) => !customIds.has(brief.id));
+  for (const record of custom) merged.push(customBrief(record));
+  return merged;
+}
+
+/** Test hook: clear only the in-memory base card list cache. */
+export function resetAllCardsCacheForTests(): void {
+  allCardsCache.clear();
 }
 
 function tokenize(value: string): string[] {
@@ -140,7 +180,7 @@ export function rankCardsByName(
 export function filterCardsByNumber(cards: TcgCardBrief[], number: string): TcgCardBrief[] {
   const trimmed = number.trim();
   if (!trimmed) return cards;
-  return cards.filter((brief) => localIdMatches(brief.localId, trimmed));
+  return cards.filter((brief) => localIdMatches(printedLocalIdForBrief(brief), trimmed));
 }
 
 /**

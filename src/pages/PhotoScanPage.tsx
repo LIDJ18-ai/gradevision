@@ -50,13 +50,16 @@ import {
   listPhotoJobs,
   markJobFailed,
   markJobProcessing,
+  markJobTimedOut,
   photoQueueConcurrency,
   queueOrder,
   removeJob,
   replacePhotoJobs,
   resetInterruptedJobs,
   retryJob,
+  scanTimeoutForDevice,
   summarizeQueue,
+  timedOutJobIds,
   updateJobProgress,
   type PhotoJob,
 } from '@/lib/photoQueue';
@@ -238,6 +241,7 @@ export default function PhotoScanPage() {
   const saveTimerRef = useRef<number | null>(null);
   const autoNoticeTimerRef = useRef<number | null>(null);
   const lastCaptureMsRef = useRef(0);
+  const progressRecentRef = useRef<Map<string, number>>(new Map());
   const cartSyncRef = useRef<Promise<void>>(Promise.resolve());
   const recentRef = useRef<RecentScanRecord[]>([]);
   const recentSyncRef = useRef<Promise<void>>(Promise.resolve());
@@ -679,36 +683,16 @@ export default function PhotoScanPage() {
 
   const runJob = useCallback(
     async (jobId: string) => {
-      if (activeIdsRef.current.has(jobId)) return;
+      if (controllersRef.current.has(jobId)) return;
       const job = jobsRef.current.find((item) => item.id === jobId);
       if (!job || job.status !== 'captured') return;
       activeIdsRef.current.add(jobId);
       const controller = new AbortController();
       controllersRef.current.set(jobId, controller);
       commitJobs((current) => markJobProcessing(current, jobId));
-      try {
-        const result = await analyzeSinglePhoto(job.photo, {
-          // Photo Scan is one card per photograph. maxCards: 1 selects the
-          // best central card-shaped target and never returns another
-          // carpet patch as "card 1 of N". Multi-card work lives in Bulk Scan.
-          maxCards: 1,
-          signal: controller.signal,
-          captureId: job.id,
-          fingerprint: job.fingerprint,
-          debugTrace: debugMode,
-          onProgress: (progress) => {
-            if (controller.signal.aborted) return;
-            commitJobs((current) => updateJobProgress(current, jobId, progress.percent, progress.message));
-          },
-        });
-        if (controller.signal.aborted) return;
-        await commitAnalyzedResult(jobId, result, 'auto');
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        const message =
-          error instanceof Error && error.message
-            ? error.message
-            : 'The photograph could not be analyzed. Hold the card flat and sharp, then try again.';
+      const timeoutMs = scanTimeoutForDevice(isMobileDevice());
+      let timedOut = false;
+      const failJob = (message: string) => {
         commitJobs((current) => markJobFailed(current, jobId, message));
         const id = recentScanId(job.fingerprint, 0);
         const existing = recentRef.current.find((item) => item.id === id) ?? null;
@@ -733,13 +717,95 @@ export default function PhotoScanPage() {
             message,
           });
         }
-      } finally {
+      };
+      // A hard stop guarantees one slow OCR, image or network call can never
+      // leave Reading Card spinning forever. The job becomes a Failed photo
+      // that the user can retry or remove. The late result is ignored because
+      // commitAnalyzedResult accepts only a job that is still processing.
+      const timeoutTimer = window.setTimeout(() => {
+        if (controllersRef.current.get(jobId) !== controller) return;
+        timedOut = true;
+        controller.abort();
+        controllersRef.current.delete(jobId);
         activeIdsRef.current.delete(jobId);
-        if (controllersRef.current.get(jobId) === controller) controllersRef.current.delete(jobId);
+        failJob(`The scan timed out after ${Math.round(timeoutMs / 1000)} seconds. The photo is still saved. Tap Retry or remove it.`);
+      }, timeoutMs);
+      try {
+        const result = await analyzeSinglePhoto(job.photo, {
+          // Photo Scan is one card per photograph. maxCards: 1 selects the
+          // best central card-shaped target and never returns another
+          // carpet patch as "card 1 of N". Multi-card work lives in Bulk Scan.
+          maxCards: 1,
+          signal: controller.signal,
+          captureId: job.id,
+          fingerprint: job.fingerprint,
+          debugTrace: debugMode,
+          onProgress: (progress) => {
+            if (controller.signal.aborted) return;
+            commitJobs((current) => updateJobProgress(current, jobId, progress.percent, progress.message));
+            const lastPercent = progressRecentRef.current.get(jobId) ?? -1;
+            if (progress.percent >= lastPercent + 10) {
+              progressRecentRef.current.set(jobId, progress.percent);
+              const id = recentScanId(job.fingerprint, 0);
+              const existing = recentRef.current.find((item) => item.id === id) ?? null;
+              if (existing?.status === 'processing') {
+                writeRecent({
+                  ...existing,
+                  message: progress.message,
+                  updatedAt: new Date().toISOString(),
+                });
+              }
+            }
+          },
+        });
+        if (controller.signal.aborted) return;
+        await commitAnalyzedResult(jobId, result, 'auto');
+      } catch (error) {
+        if (controller.signal.aborted) {
+          if (timedOut) return;
+          return;
+        }
+        const message =
+          error instanceof Error && error.message
+            ? error.message
+            : 'The photograph could not be analyzed. Hold the card flat and sharp, then try again.';
+        failJob(message);
+      } finally {
+        window.clearTimeout(timeoutTimer);
+        progressRecentRef.current.delete(jobId);
+        if (controllersRef.current.get(jobId) === controller) {
+          controllersRef.current.delete(jobId);
+          activeIdsRef.current.delete(jobId);
+        }
       }
     },
     [commitAnalyzedResult, commitJobs, debugMode, defaultCondition, writeRecent]
   );
+
+  // Watchdog for suspended or backgrounded timers: any processing job whose
+  // last progress update is older than the timeout budget becomes Failed.
+  useEffect(() => {
+    if (!queueLoaded) return;
+    const timer = window.setInterval(() => {
+      const timeoutMs = scanTimeoutForDevice(isMobileDevice());
+      for (const jobId of timedOutJobIds(jobsRef.current, Date.now(), timeoutMs)) {
+        const controller = controllersRef.current.get(jobId);
+        controllersRef.current.delete(jobId);
+        activeIdsRef.current.delete(jobId);
+        controller?.abort();
+        const job = jobsRef.current.find((item) => item.id === jobId);
+        if (!job) continue;
+        const message = `The scan timed out after ${Math.round(timeoutMs / 1000)} seconds. The photo is still saved. Tap Retry or remove it.`;
+        commitJobs((current) => markJobTimedOut(current, jobId, timeoutMs));
+        const id = recentScanId(job.fingerprint, 0);
+        const existing = recentRef.current.find((item) => item.id === id) ?? null;
+        if (existing?.status === 'processing') {
+          writeRecent({ ...existing, status: 'failed', message, updatedAt: new Date().toISOString(), card: null, confidence: null });
+        }
+      }
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [commitJobs, queueLoaded, writeRecent]);
 
   // Queue runner: work on the oldest Captured photo when a worker slot is free.
   useEffect(() => {

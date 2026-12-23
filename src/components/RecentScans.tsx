@@ -94,7 +94,7 @@ export default function RecentScans({
             const title =
               record.card?.name ??
               (record.status === 'processing'
-                ? 'Reading card…'
+                ? record.message || 'Reading card…'
                 : record.status === 'failed'
                   ? 'Photo could not be analyzed'
                   : 'Card not identified');
