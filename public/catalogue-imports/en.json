@@ -1,0 +1,1182 @@
+{
+  "version": 1,
+  "language": "en",
+  "generatedAt": "2026-12-23T12:45:00.000Z",
+  "sources": {
+    "tcgdexAssets": "TCGdex public asset server (assets.tcgdex.net) — exact card image path derived from TCGdex card id, set series and collector number; verified by HTTP 200 image response.",
+    "pokemonTcgApi": "Pokémon TCG API v2 (api.pokemontcg.io) set me55c (30th Celebration: Classic Collection), images.scrydex.com — third-party database; exact card name, number and set matched.",
+    "classicChecklist": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026)."
+  },
+  "printedNumberOverrides": {
+    "30th-c-001": {
+      "localId": "4",
+      "printedTotal": 102,
+      "originalSet": "Base Set",
+      "note": "30th Classic Collection reprints keep the original Base Set collector number 4/102. TCGdex stores the subset position 001.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-002": {
+      "localId": "5",
+      "printedTotal": 109,
+      "originalSet": "EX Ruby & Sapphire",
+      "note": "30th Classic Collection reprints keep the original EX Ruby & Sapphire collector number 5/109. TCGdex stores the subset position 002.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-003": {
+      "localId": "11",
+      "printedTotal": 113,
+      "originalSet": "EX Delta Species",
+      "note": "30th Classic Collection reprints keep the original EX Delta Species collector number 11/113. TCGdex stores the subset position 003.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-004": {
+      "localId": "11",
+      "printedTotal": 101,
+      "originalSet": "Plasma Blast",
+      "note": "30th Classic Collection reprints keep the original Plasma Blast collector number 11/101. TCGdex stores the subset position 004.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-005": {
+      "localId": "18",
+      "printedTotal": 132,
+      "originalSet": "Gym Heroes",
+      "note": "30th Classic Collection reprints keep the original Gym Heroes collector number 18/132. TCGdex stores the subset position 005.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-006": {
+      "localId": "19",
+      "printedTotal": 109,
+      "originalSet": "EX Team Rocket Returns",
+      "note": "30th Classic Collection reprints keep the original EX Team Rocket Returns collector number 19/109. TCGdex stores the subset position 006.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-007": {
+      "localId": "25",
+      "printedTotal": 111,
+      "originalSet": "Neo Genesis",
+      "note": "30th Classic Collection reprints keep the original Neo Genesis collector number 25/111. TCGdex stores the subset position 007.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-008": {
+      "localId": "33",
+      "printedTotal": 181,
+      "originalSet": "Team Up",
+      "note": "30th Classic Collection reprints keep the original Team Up collector number 33/181. TCGdex stores the subset position 008.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-009": {
+      "localId": "41",
+      "printedTotal": 122,
+      "originalSet": "BREAKpoint",
+      "note": "30th Classic Collection reprints keep the original BREAKpoint collector number 41/122. TCGdex stores the subset position 009.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-010": {
+      "localId": "43",
+      "printedTotal": 146,
+      "originalSet": "Legends Awakened",
+      "note": "30th Classic Collection reprints keep the original Legends Awakened collector number 43/146. TCGdex stores the subset position 010.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-011": {
+      "localId": "47",
+      "printedTotal": 127,
+      "originalSet": "Platinum",
+      "note": "30th Classic Collection reprints keep the original Platinum collector number 47/127. TCGdex stores the subset position 011.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-012": {
+      "localId": "50",
+      "printedTotal": 185,
+      "originalSet": "Vivid Voltage",
+      "note": "30th Classic Collection reprints keep the original Vivid Voltage collector number 50/185. TCGdex stores the subset position 012.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-013": {
+      "localId": "57",
+      "printedTotal": 111,
+      "originalSet": "Crimson Invasion",
+      "note": "30th Classic Collection reprints keep the original Crimson Invasion collector number 57/111. TCGdex stores the subset position 013.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-014": {
+      "localId": "58",
+      "printedTotal": 102,
+      "originalSet": "Base Set",
+      "note": "30th Classic Collection reprints keep the original Base Set collector number 58/102. TCGdex stores the subset position 014.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-015": {
+      "localId": "69",
+      "printedTotal": 132,
+      "originalSet": "Gym Challenge",
+      "note": "30th Classic Collection reprints keep the original Gym Challenge collector number 69/132. TCGdex stores the subset position 015.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-016": {
+      "localId": "85",
+      "printedTotal": 124,
+      "originalSet": "Dragons Exalted",
+      "note": "30th Classic Collection reprints keep the original Dragons Exalted collector number 85/124. TCGdex stores the subset position 016.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-017": {
+      "localId": "89",
+      "printedTotal": 149,
+      "originalSet": "Sun & Moon",
+      "note": "30th Classic Collection reprints keep the original Sun & Moon collector number 89/149. TCGdex stores the subset position 017.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-018": {
+      "localId": "94",
+      "printedTotal": 102,
+      "originalSet": "HS Triumphant",
+      "note": "30th Classic Collection reprints keep the original HS Triumphant collector number 94/102. TCGdex stores the subset position 018.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-019": {
+      "localId": "99",
+      "printedTotal": 102,
+      "originalSet": "HS Triumphant",
+      "note": "30th Classic Collection reprints keep the original HS Triumphant collector number 99/102. TCGdex stores the subset position 019.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-020": {
+      "localId": "100",
+      "printedTotal": 102,
+      "originalSet": "HS Triumphant",
+      "note": "30th Classic Collection reprints keep the original HS Triumphant collector number 100/102. TCGdex stores the subset position 020.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-021": {
+      "localId": "101",
+      "printedTotal": 101,
+      "originalSet": "Noble Victories",
+      "note": "30th Classic Collection reprints keep the original Noble Victories collector number 101/101. TCGdex stores the subset position 021.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-022": {
+      "localId": "106",
+      "printedTotal": 106,
+      "originalSet": "Great Encounters",
+      "note": "30th Classic Collection reprints keep the original Great Encounters collector number 106/106. TCGdex stores the subset position 022.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-023": {
+      "localId": "106",
+      "printedTotal": 160,
+      "originalSet": "Primal Clash",
+      "note": "30th Classic Collection reprints keep the original Primal Clash collector number 106/160. TCGdex stores the subset position 023.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-024": {
+      "localId": "106",
+      "printedTotal": 105,
+      "originalSet": "Neo Destiny",
+      "note": "30th Classic Collection reprints keep the original Neo Destiny collector number 106/105. TCGdex stores the subset position 024.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-025": {
+      "localId": "108",
+      "printedTotal": 115,
+      "originalSet": "EX Unseen Forces",
+      "note": "30th Classic Collection reprints keep the original EX Unseen Forces collector number 108/115. TCGdex stores the subset position 025.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-026": {
+      "localId": "114",
+      "printedTotal": 264,
+      "originalSet": "Fusion Strike",
+      "note": "30th Classic Collection reprints keep the original Fusion Strike collector number 114/264. TCGdex stores the subset position 026.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-027": {
+      "localId": "123",
+      "printedTotal": 172,
+      "originalSet": "Brilliant Stars",
+      "note": "30th Classic Collection reprints keep the original Brilliant Stars collector number 123/172. TCGdex stores the subset position 027.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-028": {
+      "localId": "138",
+      "printedTotal": 202,
+      "originalSet": "Sword & Shield",
+      "note": "30th Classic Collection reprints keep the original Sword & Shield collector number 138/202. TCGdex stores the subset position 028.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-029": {
+      "localId": "149",
+      "printedTotal": 147,
+      "originalSet": "Aquapolis",
+      "note": "30th Classic Collection reprints keep the original Aquapolis collector number 149/147. TCGdex stores the subset position 029.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    },
+    "30th-c-030": {
+      "localId": "203",
+      "printedTotal": 193,
+      "originalSet": "Paldea Evolved",
+      "note": "30th Classic Collection reprints keep the original Paldea Evolved collector number 203/193. TCGdex stores the subset position 030.",
+      "source": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026).",
+      "verificationStatus": "cross-checked"
+    }
+  },
+  "artwork": {
+    "mep-006": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/006",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/006/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-001": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/001",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/001/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-002": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/002",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/002/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-004": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/004",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/004/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-003": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/003",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/003/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-009": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/009",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/009/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-012": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/012",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/012/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-007": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/007",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/007/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-005": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/005",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/005/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-008": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/008",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/008/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-010": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/010",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/010/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-011": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/011",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/011/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-013": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/013",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/013/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-014": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/014",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/014/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-016": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/016",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/016/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-021": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/021",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/021/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-015": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/015",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/015/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-017": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/017",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/017/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-023": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/023",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/023/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-020": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/020",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/020/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-018": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/018",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/018/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-022": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/022",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/022/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-019": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/019",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/019/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-029": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/029",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/029/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-024": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/024",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/024/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-028": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/028",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/028/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-030": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/030",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/030/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-031": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/031",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/031/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-026": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/026",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/026/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-025": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/025",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/025/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-027": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/027",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/027/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-037": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/037",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/037/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-040": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/040",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/040/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-041": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/041",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/041/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-039": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/039",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/039/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-042": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/042",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/042/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-038": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/038",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/038/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-045": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/045",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/045/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-044": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/044",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/044/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "mep-043": {
+      "imageBase": "https://assets.tcgdex.net/en/me/mep/043",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/me/mep/043/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "sm3.5-67": {
+      "imageBase": "https://assets.tcgdex.net/en/sm/sm3.5/67",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/sm/sm3.5/67/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "sm3.5-70": {
+      "imageBase": "https://assets.tcgdex.net/en/sm/sm3.5/70",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/sm/sm3.5/70/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-074": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/074",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/074/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-076": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/076",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/076/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-077": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/077",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/077/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-075": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/075",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/075/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-079": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/079",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/079/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-078": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/078",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/078/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-083": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/083",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/083/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-080": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/080",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/080/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-085": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/085",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/085/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-089": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/089",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/089/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-084": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/084",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/084/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-082": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/082",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/082/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-086": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/086",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/086/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-090": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/090",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/090/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-088": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/088",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/088/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-081": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/081",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/081/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-091": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/091",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/091/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-092": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/092",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/092/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-095": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/095",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/095/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-093": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/093",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/093/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-094": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/094",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/094/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-096": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/096",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/096/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-097": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/097",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/097/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-098": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/098",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/098/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "P-A-099": {
+      "imageBase": "https://assets.tcgdex.net/en/tcgp/P-A/099",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/tcgp/P-A/099/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "svp-191": {
+      "imageBase": "https://assets.tcgdex.net/en/sv/svp/191",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/sv/svp/191/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "svp-192": {
+      "imageBase": "https://assets.tcgdex.net/en/sv/svp/192",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/sv/svp/192/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "svp-196": {
+      "imageBase": "https://assets.tcgdex.net/en/sv/svp/196",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/sv/svp/196/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "svp-199": {
+      "imageBase": "https://assets.tcgdex.net/en/sv/svp/199",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/sv/svp/199/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "svp-201": {
+      "imageBase": "https://assets.tcgdex.net/en/sv/svp/201",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/sv/svp/201/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "svp-203": {
+      "imageBase": "https://assets.tcgdex.net/en/sv/svp/203",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/sv/svp/203/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "svp-202": {
+      "imageBase": "https://assets.tcgdex.net/en/sv/svp/202",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/sv/svp/202/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "svp-200": {
+      "imageBase": "https://assets.tcgdex.net/en/sv/svp/200",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/sv/svp/200/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "svp-204": {
+      "imageBase": "https://assets.tcgdex.net/en/sv/svp/204",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/sv/svp/204/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "svp-213": {
+      "imageBase": "https://assets.tcgdex.net/en/sv/svp/213",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/sv/svp/213/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "svp-205": {
+      "imageBase": "https://assets.tcgdex.net/en/sv/svp/205",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/sv/svp/205/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "svp-214": {
+      "imageBase": "https://assets.tcgdex.net/en/sv/svp/214",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/sv/svp/214/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "svp-217": {
+      "imageBase": "https://assets.tcgdex.net/en/sv/svp/217",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/sv/svp/217/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "svp-215": {
+      "imageBase": "https://assets.tcgdex.net/en/sv/svp/215",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/sv/svp/215/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "svp-216": {
+      "imageBase": "https://assets.tcgdex.net/en/sv/svp/216",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/sv/svp/216/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "svp-218": {
+      "imageBase": "https://assets.tcgdex.net/en/sv/svp/218",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/sv/svp/218/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "svp-225": {
+      "imageBase": "https://assets.tcgdex.net/en/sv/svp/225",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/sv/svp/225/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "svp-224": {
+      "imageBase": "https://assets.tcgdex.net/en/sv/svp/224",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/sv/svp/224/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "svp-500": {
+      "imageBase": "https://assets.tcgdex.net/en/sv/svp/500",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/en/sv/svp/500/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-001": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-4",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-4/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-002": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-5",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-5/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-003": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-11",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-11/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-004": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-11g",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-11g/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-005": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-18",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-18/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-006": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-19",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-19/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-007": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-25",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-25/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-008": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-33",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-33/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-009": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-41",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-41/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-010": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-43",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-43/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-011": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-47",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-47/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-012": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-50",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-50/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-013": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-57",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-57/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-014": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-58",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-58/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-015": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-69",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-69/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-016": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-85",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-85/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-017": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-89",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-89/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-018": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-94",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-94/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-019": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-99",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-99/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-020": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-100",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-100/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-021": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-101",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-101/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-022": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-106p",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-106p/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-023": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-106m",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-106m/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-024": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-106",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-106/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-025": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-108",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-108/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-026": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-114",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-114/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-027": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-123",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-123/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-028": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-138",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-138/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-029": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-149",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-149/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    },
+    "30th-c-030": {
+      "imageBase": "https://images.scrydex.com/pokemon/me55c-203",
+      "source": "Pokémon TCG API v2 (pokemontcg.io) set me55c · images.scrydex.com",
+      "sourceUrl": "https://images.scrydex.com/pokemon/me55c-203/large",
+      "verificationStatus": "third-party-exact-set-number-name",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "en"
+    }
+  }
+}

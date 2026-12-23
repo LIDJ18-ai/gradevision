@@ -73,11 +73,28 @@ interface CoverageReport {
       languageCodesChecked: number;
       languagesWithCards: number;
       setsInEnglish: number;
+      completeSetsInEnglish?: number;
       cardsInEnglish: number;
       cardsWithMissingNumberInEnglish: number;
+      cardsWithMissingArtworkBeforeImportsInEnglish?: number;
       cardsWithMissingArtworkInEnglish: number;
+      cardsWithArtworkAllLanguages?: number;
+      cardsAllLanguages?: number;
     };
-    incompleteSetsEnglish: Array<{ id: string; name: string; official: number | null; total: number | null }>;
+    incompleteSetsEnglish: Array<{
+      id: string;
+      name: string;
+      official: number | null;
+      total: number | null;
+      listed?: number;
+      missing?: number;
+      status?: string;
+      note?: string;
+    }>;
+  };
+  imports?: {
+    printedNumberOverrides: number;
+    artworkReferencesTotal: number;
   };
   cardmarket: {
     products: number;
@@ -217,14 +234,34 @@ export default function LimitsPage({ onScan }: LimitsPageProps) {
               </div>
               <p className="text-xs text-ink-300">
                 Checked {new Date(coverage.generatedAt).toLocaleDateString('en-GB')} from TCGdex. Missing collector
-                numbers in English: {coverage.tcgdex.totals.cardsWithMissingNumberInEnglish}. Sets whose official count
-                differs from all entries (often secret rares): {coverage.tcgdex.incompleteSetsEnglish.length}. Known
-                missing or incomplete sets include{' '}
+                numbers in English: {coverage.tcgdex.totals.cardsWithMissingNumberInEnglish}. Sets where the official
+                count differs from all entries (often secret rares) are no longer treated as missing cards.{' '}
+                {coverage.imports
+                  ? `${coverage.imports.artworkReferencesTotal.toLocaleString('en-GB')} exact artwork references and ${coverage.imports.printedNumberOverrides} printed-number overrides were imported and verified.`
+                  : ''}
+              </p>
+              <p className="text-xs text-ink-300">
+                Artwork: {coverage.tcgdex.totals.cardsWithMissingArtworkBeforeImportsInEnglish?.toLocaleString('en-GB') ?? '—'}{' '}
+                English cards lacked artwork before imports;{' '}
+                {coverage.tcgdex.totals.cardsWithMissingArtworkInEnglish.toLocaleString('en-GB')} still lack it after
+                imports. All languages: {coverage.tcgdex.totals.cardsWithArtworkAllLanguages?.toLocaleString('en-GB') ?? '—'}{' '}
+                of {coverage.tcgdex.totals.cardsAllLanguages?.toLocaleString('en-GB') ?? '—'} cards have artwork.
+              </p>
+              <p className="text-xs text-ink-300">
+                Sets that need attention:{' '}
                 {coverage.tcgdex.incompleteSetsEnglish
-                  .filter((set) => set.official === 0 || set.id === 'P-A' || set.id === 'mep')
-                  .slice(0, 4)
-                  .map((set) => `${set.name} (${set.id}: ${set.official}/${set.total})`)
-                  .join(', ') || 'none with a zero official count'}.
+                  .map(
+                    (set) =>
+                      `${set.name} (${set.id}: ${set.listed ?? set.official ?? 0}/${set.total ?? '?'} listed, ${set.missing ?? 0} not listed${set.status ? `, ${set.status}` : ''})`
+                  )
+                  .join('; ') || 'none'}.
+              </p>
+              <p className="text-xs text-ink-400">
+                P-A Promos-A has {coverage.tcgdex.incompleteSetsEnglish.some((set) => set.id === 'P-A') ? 'listed gaps' : '100/100 cards listed'}
+                {' '}and MEP Black Star Promos has{' '}
+                {coverage.tcgdex.incompleteSetsEnglish.some((set) => set.id === 'mep') ? 'listed gaps' : '119/119 cards listed'}
+                {' '}in TCGdex. The earlier 0/100 and 0/119 reading came from official-count metadata, not missing card
+                lists. Use the detailed missing-card report for audit details.
               </p>
               <p className="text-xs text-ink-300">
                 Cardmarket mirror: {coverage.cardmarket.products.toLocaleString('en-GB')} products and{' '}

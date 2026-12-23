@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-23T12:45:00.000Z",
+  "sources": {
+    "tcgdexAssets": "TCGdex public asset server (assets.tcgdex.net) — exact card image path derived from TCGdex card id, set series and collector number; verified by HTTP 200 image response.",
+    "pokemonTcgApi": "Pokémon TCG API v2 (api.pokemontcg.io) set me55c (30th Celebration: Classic Collection), images.scrydex.com — third-party database; exact card name, number and set matched.",
+    "classicChecklist": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026)."
+  },
+  "languages": {
+    "en": {
+      "artworkReferences": 116,
+      "printedNumberOverrides": 30,
+      "file": "en.json"
+    },
+    "ja": {
+      "artworkReferences": 3570,
+      "printedNumberOverrides": 0,
+      "file": "ja.json"
+    },
+    "de": {
+      "artworkReferences": 449,
+      "printedNumberOverrides": 0,
+      "file": "de.json"
+    },
+    "fr": {
+      "artworkReferences": 284,
+      "printedNumberOverrides": 0,
+      "file": "fr.json"
+    },
+    "es": {
+      "artworkReferences": 144,
+      "printedNumberOverrides": 0,
+      "file": "es.json"
+    },
+    "it": {
+      "artworkReferences": 0,
+      "printedNumberOverrides": 0,
+      "file": "it.json"
+    },
+    "pt": {
+      "artworkReferences": 266,
+      "printedNumberOverrides": 0,
+      "file": "pt.json"
+    },
+    "ko": {
+      "artworkReferences": 0,
+      "printedNumberOverrides": 0,
+      "file": "ko.json"
+    },
+    "zh-tw": {
+      "artworkReferences": 116,
+      "printedNumberOverrides": 0,
+      "file": "zh-tw.json"
+    },
+    "zh-cn": {
+      "artworkReferences": 0,
+      "printedNumberOverrides": 0,
+      "file": "zh-cn.json"
+    },
+    "es-mx": {
+      "artworkReferences": 0,
+      "printedNumberOverrides": 0,
+      "file": "es-mx.json"
+    }
+  }
+}

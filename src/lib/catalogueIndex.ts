@@ -3,6 +3,7 @@ import { TCGDEX_BASE, type TcgCardBrief } from '@/lib/tcgdex';
 import { compactName, foldText, levenshtein, localIdMatches, normalizeLocalId } from '@/lib/ocrParse';
 import { loadCachedJson } from '@/lib/catalogueCache';
 import { customBrief, listCustomCatalogue } from '@/lib/customCatalogue';
+import { loadCatalogueImports } from '@/lib/catalogueImports';
 import { printedLocalIdForBrief } from '@/lib/catalogueOverrides';
 
 /**
@@ -45,7 +46,24 @@ async function getBaseCards(language: TcgdexLanguage): Promise<TcgCardBrief[]> {
   const promise = loadCachedJson<TcgCardBrief[]>(`tcgdex:cards:${language}`, {
     maxAgeMs: ALL_CARDS_CACHE_MAX_AGE_MS,
     loader: () => fetchAllCards(language),
-  }).then((result) => result.value);
+  })
+    .then(async (result) => {
+      const cards = result.value;
+      const imports = await loadCatalogueImports(language).catch(() => null);
+      const artwork = imports?.artwork;
+      if (!artwork || Object.keys(artwork).length === 0) return cards;
+      // Repair missing brief artwork only where a verified exact image exists.
+      // A cached list from an older app version is repaired here too.
+      let changed = false;
+      const repaired = cards.map((brief) => {
+        if (brief.image) return brief;
+        const found = artwork[brief.id];
+        if (!found) return brief;
+        changed = true;
+        return { ...brief, image: found.imageBase };
+      });
+      return changed ? repaired : cards;
+    });
   promise.catch(() => allCardsCache.delete(language));
   allCardsCache.set(language, promise);
   return promise;

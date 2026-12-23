@@ -40,8 +40,8 @@ function candidate(overrides: Partial<IdentifiedCard> = {}): IdentifiedCard {
     imageBase: null,
     setName: '30th Classic Collection',
     setId: '30th-c',
-    setOfficial: 30,
-    setTotal: 30,
+    setOfficial: 102,
+    setTotal: 102,
     rarity: 'None',
     variants: [],
     matchScore: 0.96,
@@ -59,10 +59,10 @@ function candidate(overrides: Partial<IdentifiedCard> = {}): IdentifiedCard {
 function parseFor30th(): OcrParse {
   return {
     rawTop: 'Charizard',
-    rawBottom: '4/30',
+    rawBottom: '4/102',
     cleanedLines: ['Charizard'],
     nameQueries: ['Charizard'],
-    number: { localId: '4', total: '30', raw: '4/30' },
+    number: { localId: '4', total: '102', raw: '4/102' },
     script: 'latin',
     languageScores: {},
     explicitLanguage: null,
@@ -100,9 +100,9 @@ describe('Phase 22 catalogue overrides and missing cards', () => {
     expect(card.key).toBe('en:30th-c-001');
     expect(card.localId).toBe('4');
     expect(card.catalogueLocalId).toBe('001');
-    expect(card.setOfficial).toBe(30);
-    expect(card.setTotal).toBe(30);
-    expect(card.collectorNumberNote).toMatch(/original Base Set collector number 4\/30/i);
+    expect(card.setOfficial).toBe(102);
+    expect(card.setTotal).toBe(102);
+    expect(card.collectorNumberNote).toMatch(/original Base Set collector number 4\/102/i);
   });
 
   it('applies the printed-number override when the TCGdex detail is built', () => {
@@ -186,8 +186,8 @@ describe('Phase 22 catalogue overrides and missing cards', () => {
     const input = {
       name: 'Charizard',
       localId: '004',
-      setOfficial: '30',
-      setTotal: '30',
+      setOfficial: '102',
+      setTotal: '102',
       setId: '30CBS',
       setName: '30th Classic Collection',
       setCode: '30CBS',
@@ -199,7 +199,7 @@ describe('Phase 22 catalogue overrides and missing cards', () => {
     const second = buildCustomCatalogueRecord({ ...input, localId: '4', name: '  charizard ' }, '2026-12-23T11:00:00.000Z');
     expect(first.id).toBe(second.id);
     expect(first.id).toBe(makeCustomCardId({ language: 'en', setId: '30CBS', localId: '4', name: 'Charizard' }));
-    expect(sanitizeCustomRecord(first)?.setTotal).toBe(30);
+    expect(sanitizeCustomRecord(first)?.setTotal).toBe(102);
     expect(sanitizeCustomRecord({ ...first, id: 'not-custom' })).toBeNull();
   });
 

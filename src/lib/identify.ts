@@ -847,7 +847,7 @@ export async function identifyCardFromReading(
   let symbolEvidence: IdentifyResult['symbolEvidence'] = null;
   let symbolScores = new Map<string, number>();
   try {
-    const setIndex = await getSetIndex();
+    const setIndex = await getSetIndex(primarySearchLanguage === 'ja' ? 'ja' : 'en');
     const provisional = candidates
       .map((candidate) => ({ candidate, scored: scoreCandidate(scoringParse, candidate, undefined, preferredLanguage) }))
       .sort((a, b) => b.scored.score - a.scored.score);
@@ -1080,7 +1080,7 @@ export async function searchCatalogueManual(
   number: string,
   language: LanguageCode | null
 ): Promise<IdentifiedCard[]> {
-  const setIndex: SetIndexEntry[] = await getSetIndex().catch(() => []);
+  const setIndex: SetIndexEntry[] = await getSetIndex(language === 'ja' ? 'ja' : 'en').catch(() => []);
   // A typed set code such as "CRI 038" resolves to the real catalogue set
   // (CRI = Chaos Rising = me04, card 038) before the normal name/number search.
   const parsedQuery = parseManualCardQuery(query, number, setIndex);

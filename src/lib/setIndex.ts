@@ -24,7 +24,7 @@ export interface SetIndexEntry {
   cardCount?: { official?: number | null; total?: number | null } | null;
 }
 
-let setIndexPromise: Promise<SetIndexEntry[]> | null = null;
+const setIndexPromises = new Map<string, Promise<SetIndexEntry[]>>();
 
 export function normaliseSetCode(value: string): string {
   let code = value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -114,7 +114,12 @@ export function parseManualCardQuery(query: string, number: string, index: SetIn
   for (const token of tokens) {
     // A typed set id or code can contain digits (for example SV03 = sv03, the
     // Scarlet & Violet Obsidian Flames set id), so try the whole token first.
-    if (/^[A-Z0-9]+$/.test(token) && /[A-Z]/.test(token) && !CARD_NAME_WORDS.has(token) && addCode(token)) {
+    // Set ids can contain hyphens (P-A, 30th-c). Try the whole token as a real
+    // set id/code before treating it as part of the card name.
+    const codeLikeToken =
+      (/^[A-Z0-9]+$/.test(token) && /[A-Z]/.test(token)) ||
+      /^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+$/.test(token);
+    if (codeLikeToken && !CARD_NAME_WORDS.has(token) && addCode(token)) {
       continue;
     }
     // "CRI038" / "CRI-038": a set code and a collector number in one token.
@@ -171,13 +176,19 @@ function localIdEqual(a: string, b: string): boolean {
   return trim(a) === trim(b);
 }
 
-/** Load the local English set index once. Returns an empty list on failure. */
-export function getSetIndex(): Promise<SetIndexEntry[]> {
-  if (setIndexPromise) return setIndexPromise;
-  setIndexPromise = (async () => {
+/**
+ * Load the local set index for a language once. English and Japanese are built
+ * from the same TCGdex set endpoint. Japanese set ids (SV1S, SV7, M6a, ...) are
+ * not in the English index, so they need their own small index file.
+ * Returns an empty list on failure.
+ */
+export function getSetIndex(language: 'en' | 'ja' = 'en'): Promise<SetIndexEntry[]> {
+  const cached = setIndexPromises.get(language);
+  if (cached) return cached;
+  const promise = (async () => {
     try {
       const base = import.meta.env.BASE_URL ?? '/';
-      const response = await fetch(`${base}set-index-en.json`);
+      const response = await fetch(`${base}set-index-${language}.json`);
       if (!response.ok) return [];
       const payload = (await response.json()) as { sets?: SetIndexEntry[] };
       return Array.isArray(payload.sets) ? payload.sets : [];
@@ -185,10 +196,12 @@ export function getSetIndex(): Promise<SetIndexEntry[]> {
       return [];
     }
   })();
-  return setIndexPromise;
+  setIndexPromises.set(language, promise);
+  return promise;
 }
 
-/** Test hook: replace or clear the cached set index. */
+/** Test hook: replace or clear the cached set indexes. */
 export function resetSetIndexForTests(index: SetIndexEntry[] | null = null): void {
-  setIndexPromise = index ? Promise.resolve(index) : null;
+  setIndexPromises.clear();
+  if (index) setIndexPromises.set('en', Promise.resolve(index));
 }

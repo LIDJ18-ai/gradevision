@@ -58,7 +58,9 @@ export function formatPercent(value: number): string {
 }
 
 export function cardNumberLabel(localId: string, official: number | null, total: number | null): string {
-  if (official != null) return `${localId}/${official}`;
-  if (total != null) return `${localId}/${total}`;
+  // Some promo sets (P-A, MEP) publish official: 0 with a real total. Zero is
+  // missing metadata, not a denominator of zero.
+  if (official != null && official > 0) return `${localId}/${official}`;
+  if (total != null && total > 0) return `${localId}/${total}`;
   return localId;
 }

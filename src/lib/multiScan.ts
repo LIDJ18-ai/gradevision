@@ -87,6 +87,31 @@ export function verifyIdentification(candidates: IdentifiedCard[], parse: OcrPar
   const totalRead = parse?.number?.total != null;
   const numberConfirmed = topNumber >= 0.9 && (!totalRead || top.matchTotalMatched === true);
   const nameConfirmed = topName >= 0.8;
+  // PaddleOCR can return one noisy title line that contains both the real
+  // name and a similar Pokémon name (for example "charmeleon charizard
+  // charmeleon ..." on a Charizard card). Whole-line similarity then scores
+  // low even though the exact printed name token is present. Treat that token
+  // as name evidence only when every word of the candidate name appears as a
+  // complete word in the raw title strip. A strip that says only "Charmeleon"
+  // on a Charizard never passes this check.
+  const foldRaw = (value: string) =>
+    value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\u3040-\u30ff\u3400-\u9fff]+/g, ' ')
+      .trim();
+  const rawTitle = parse?.rawTop ?? '';
+  const rawTitleTokens = foldRaw(rawTitle).split(/\s+/).filter(Boolean);
+  const rawNameTokenConfirmed =
+    ((parse?.cleanedLines?.length ?? 0) > 0 || (parse?.nameQueries?.length ?? 0) > 0) &&
+    !nameConfirmed &&
+    !/[\u3040-\u30ff\u3400-\u9fff]/u.test(top.name) &&
+    foldRaw(top.name)
+      .split(/\s+/)
+      .filter(Boolean)
+      .every((token) => rawTitleTokens.includes(token));
+  const effectiveNameConfirmed = nameConfirmed || rawNameTokenConfirmed;
 
   notes.push(
     `Strongest candidate: ${top.name} · ${top.setName} ${top.localId} (score ${(top.matchScore * 100).toFixed(0)}%).`
@@ -135,8 +160,17 @@ export function verifyIdentification(candidates: IdentifiedCard[], parse: OcrPar
         : 'The collector number was not read reliably, so the card is not auto-verified.'
     );
   }
-  if (!nameConfirmed && !(numberConfirmed && top.matchTotalMatched && (topArtwork ?? 0) >= 0.78)) {
-    conflicts.push('The card name did not match clearly enough for an automatic exact-printing match.');
+  if (!effectiveNameConfirmed) {
+    if (nameWasRead) {
+      // A name that was actually read and disagrees is never overridden by
+      // number + artwork. Example: OCR reads only "Charmeleon" on a Charizard;
+      // the exact 4/130 match and similar artwork must not auto-verify it.
+      conflicts.push(
+        'The card name read does not clearly agree with this printing. It is not auto-verified; check the match in Needs Review.'
+      );
+    } else if (!(numberConfirmed && top.matchTotalMatched && (topArtwork ?? 0) >= 0.78)) {
+      conflicts.push('The card name did not match clearly enough for an automatic exact-printing match.');
+    }
   }
   if (top.confidence !== 'high') {
     conflicts.push('The text evidence fell below high confidence.');
@@ -146,13 +180,40 @@ export function verifyIdentification(candidates: IdentifiedCard[], parse: OcrPar
       `Another printing of ${top.name} has almost the same artwork, and the collector number was not confirmed. Check the set and number before using a price.`
     );
   }
+  // Reprints can share the exact printed name, collector number and printed
+  // total (for example Base Set Charizard 4/102 and 30th Classic Collection
+  // Charizard, which is also 4/102). When another such printing has similar
+  // artwork, the number cannot separate them. Leave both in Needs Review
+  // instead of auto-verifying the wrong printing.
+  const normalizePrintedNumber = (value: string | number | null | undefined) =>
+    String(value ?? '').trim().toLowerCase().replace(/^0+(?=\d)/, '');
+  const ambiguousSameNumber = candidates.some((candidate) => {
+    if (candidate.key === top.key) return false;
+    if (candidate.name !== top.name) return false;
+    if (normalizePrintedNumber(candidate.localId) !== normalizePrintedNumber(top.localId)) return false;
+    if ((candidate.setOfficial ?? null) !== (top.setOfficial ?? null)) return false;
+    if ((candidate.setTotal ?? null) !== (top.setTotal ?? null)) return false;
+    // With no visual evidence at all, the text still cannot tell two identical
+    // number printings apart. With visual evidence, a much weaker rival is
+    // allowed to lose; a close rival must stay in review.
+    if (!visualCandidates.length) return true;
+    return visualOf(candidate) >= (topArtwork ?? 0) - 0.12;
+  });
+  if (ambiguousSameNumber) {
+    conflicts.push(
+      `Another printing of ${top.name} shares this collector number and closely similar artwork. Check the set before using a price.`
+    );
+  }
 
     if (
     top.confidence === 'high' &&
     conflicts.length === 0 &&
     numberConfirmed &&
-    (nameConfirmed || (top.matchTotalMatched && (topArtwork ?? 0) >= 0.78))
+    (effectiveNameConfirmed || (!nameWasRead && top.matchTotalMatched && (topArtwork ?? 0) >= 0.78))
   ) {
+    if (rawNameTokenConfirmed && !nameConfirmed) {
+      notes.push(`The exact card name ${top.name} appears in the OCR title strip together with noisy text.`);
+    }
     notes.push('Name, collector number and artwork agree. Match verified automatically.');
     return { status: 'verified', selectedKey: top.key, autoKey: top.key, conflicts, notes };
   }

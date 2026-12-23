@@ -1,0 +1,1164 @@
+{
+  "version": 1,
+  "language": "es",
+  "generatedAt": "2026-12-23T12:45:00.000Z",
+  "sources": {
+    "tcgdexAssets": "TCGdex public asset server (assets.tcgdex.net) — exact card image path derived from TCGdex card id, set series and collector number; verified by HTTP 200 image response.",
+    "pokemonTcgApi": "Pokémon TCG API v2 (api.pokemontcg.io) set me55c (30th Celebration: Classic Collection), images.scrydex.com — third-party database; exact card name, number and set matched.",
+    "classicChecklist": "Cross-checked with Bulbapedia Classic Collection (TCG) card list, official Pokémon card images and published checklists (December 2026)."
+  },
+  "artwork": {
+    "P-A-075": {
+      "imageBase": "https://assets.tcgdex.net/es/tcgp/P-A/075",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/tcgp/P-A/075/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "P-A-074": {
+      "imageBase": "https://assets.tcgdex.net/es/tcgp/P-A/074",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/tcgp/P-A/074/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "P-A-076": {
+      "imageBase": "https://assets.tcgdex.net/es/tcgp/P-A/076",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/tcgp/P-A/076/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "P-A-078": {
+      "imageBase": "https://assets.tcgdex.net/es/tcgp/P-A/078",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/tcgp/P-A/078/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "P-A-077": {
+      "imageBase": "https://assets.tcgdex.net/es/tcgp/P-A/077",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/tcgp/P-A/077/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "P-A-080": {
+      "imageBase": "https://assets.tcgdex.net/es/tcgp/P-A/080",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/tcgp/P-A/080/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "P-A-079": {
+      "imageBase": "https://assets.tcgdex.net/es/tcgp/P-A/079",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/tcgp/P-A/079/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "P-A-082": {
+      "imageBase": "https://assets.tcgdex.net/es/tcgp/P-A/082",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/tcgp/P-A/082/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "P-A-081": {
+      "imageBase": "https://assets.tcgdex.net/es/tcgp/P-A/081",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/tcgp/P-A/081/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "P-A-083": {
+      "imageBase": "https://assets.tcgdex.net/es/tcgp/P-A/083",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/tcgp/P-A/083/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "P-A-084": {
+      "imageBase": "https://assets.tcgdex.net/es/tcgp/P-A/084",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/tcgp/P-A/084/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "P-A-085": {
+      "imageBase": "https://assets.tcgdex.net/es/tcgp/P-A/085",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/tcgp/P-A/085/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "P-A-086": {
+      "imageBase": "https://assets.tcgdex.net/es/tcgp/P-A/086",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/tcgp/P-A/086/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "P-A-087": {
+      "imageBase": "https://assets.tcgdex.net/es/tcgp/P-A/087",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/tcgp/P-A/087/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "P-A-088": {
+      "imageBase": "https://assets.tcgdex.net/es/tcgp/P-A/088",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/tcgp/P-A/088/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "P-A-091": {
+      "imageBase": "https://assets.tcgdex.net/es/tcgp/P-A/091",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/tcgp/P-A/091/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "P-A-089": {
+      "imageBase": "https://assets.tcgdex.net/es/tcgp/P-A/089",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/tcgp/P-A/089/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "svp-174": {
+      "imageBase": "https://assets.tcgdex.net/es/sv/svp/174",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/sv/svp/174/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "P-A-090": {
+      "imageBase": "https://assets.tcgdex.net/es/tcgp/P-A/090",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/tcgp/P-A/090/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "P-A-092": {
+      "imageBase": "https://assets.tcgdex.net/es/tcgp/P-A/092",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/tcgp/P-A/092/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "svp-179": {
+      "imageBase": "https://assets.tcgdex.net/es/sv/svp/179",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/sv/svp/179/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "svp-180": {
+      "imageBase": "https://assets.tcgdex.net/es/sv/svp/180",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/sv/svp/180/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "svp-181": {
+      "imageBase": "https://assets.tcgdex.net/es/sv/svp/181",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/sv/svp/181/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "svp-187": {
+      "imageBase": "https://assets.tcgdex.net/es/sv/svp/187",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/sv/svp/187/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "svp-178": {
+      "imageBase": "https://assets.tcgdex.net/es/sv/svp/178",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/sv/svp/178/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "svp-182": {
+      "imageBase": "https://assets.tcgdex.net/es/sv/svp/182",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/sv/svp/182/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "svp-183": {
+      "imageBase": "https://assets.tcgdex.net/es/sv/svp/183",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/sv/svp/183/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "svp-184": {
+      "imageBase": "https://assets.tcgdex.net/es/sv/svp/184",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/sv/svp/184/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "svp-189": {
+      "imageBase": "https://assets.tcgdex.net/es/sv/svp/189",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/sv/svp/189/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "svp-188": {
+      "imageBase": "https://assets.tcgdex.net/es/sv/svp/188",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/sv/svp/188/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "svp-193": {
+      "imageBase": "https://assets.tcgdex.net/es/sv/svp/193",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/sv/svp/193/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "svp-194": {
+      "imageBase": "https://assets.tcgdex.net/es/sv/svp/194",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/sv/svp/194/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "svp-195": {
+      "imageBase": "https://assets.tcgdex.net/es/sv/svp/195",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/sv/svp/195/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "svp-197": {
+      "imageBase": "https://assets.tcgdex.net/es/sv/svp/197",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/sv/svp/197/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "svp-198": {
+      "imageBase": "https://assets.tcgdex.net/es/sv/svp/198",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/sv/svp/198/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "svp-206": {
+      "imageBase": "https://assets.tcgdex.net/es/sv/svp/206",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/sv/svp/206/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "svp-207": {
+      "imageBase": "https://assets.tcgdex.net/es/sv/svp/207",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/sv/svp/207/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH152": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH152",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH152/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH186": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH186",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH186/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH153": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH153",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH153/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH185": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH185",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH185/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH178": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH178",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH178/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH187": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH187",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH187/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH188": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH188",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH188/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH189": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH189",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH189/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH190": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH190",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH190/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH191": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH191",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH191/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH192": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH192",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH192/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH193": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH193",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH193/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH194": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH194",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH194/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH195": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH195",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH195/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH197": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH197",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH197/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH196": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH196",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH196/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH198": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH198",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH198/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH199": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH199",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH199/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH202": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH202",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH202/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH200": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH200",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH200/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH201": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH201",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH201/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH203": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH203",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH203/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH204": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH204",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH204/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH206": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH206",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH206/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH207": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH207",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH207/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH209": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH209",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH209/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH205": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH205",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH205/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH208": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH208",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH208/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH210": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH210",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH210/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH212": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH212",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH212/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH211": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH211",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH211/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH213": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH213",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH213/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH214": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH214",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH214/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH216": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH216",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH216/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH215": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH215",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH215/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH217": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH217",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH217/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH218": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH218",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH218/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH219": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH219",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH219/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH221": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH221",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH221/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH220": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH220",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH220/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH222": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH222",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH222/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH223": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH223",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH223/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH227": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH227",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH227/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH224": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH224",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH224/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH225": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH225",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH225/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH229": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH229",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH229/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH226": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH226",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH226/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH231": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH231",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH231/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH230": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH230",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH230/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH228": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH228",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH228/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH232": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH232",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH232/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH233": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH233",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH233/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH237": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH237",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH237/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH235": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH235",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH235/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH238": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH238",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH238/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH239": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH239",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH239/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH234": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH234",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH234/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH236": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH236",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH236/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH240": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH240",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH240/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH242": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH242",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH242/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH241": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH241",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH241/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH244": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH244",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH244/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH246": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH246",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH246/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH245": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH245",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH245/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH243": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH243",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH243/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH248": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH248",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH248/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH247": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH247",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH247/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH249": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH249",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH249/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH250": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH250",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH250/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH253": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH253",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH253/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH252": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH252",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH252/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH254": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH254",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH254/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH256": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH256",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH256/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH258": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH258",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH258/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH259": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH259",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH259/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH255": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH255",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH255/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH257": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH257",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH257/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH260": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH260",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH260/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH262": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH262",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH262/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH261": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH261",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH261/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH265": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH265",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH265/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH266": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH266",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH266/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH267": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH267",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH267/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH263": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH263",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH263/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH264": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH264",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH264/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH268": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH268",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH268/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH269": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH269",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH269/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH271": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH271",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH271/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH272": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH272",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH272/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH270": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH270",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH270/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH274": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH274",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH274/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH275": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH275",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH275/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH273": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH273",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH273/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH277": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH277",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH277/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH278": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH278",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH278/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH276": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH276",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH276/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH280": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH280",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH280/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH281": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH281",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH281/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH279": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH279",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH279/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH285": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH285",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH285/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH286": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH286",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH286/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH291": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH291",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH291/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH295": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH295",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH295/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH294": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH294",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH294/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH297": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH297",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH297/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH296": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH296",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH296/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    },
+    "swshp-SWSH298": {
+      "imageBase": "https://assets.tcgdex.net/es/swsh/swshp/SWSH298",
+      "source": "TCGdex asset server",
+      "sourceUrl": "https://assets.tcgdex.net/es/swsh/swshp/SWSH298/low.webp",
+      "verificationStatus": "verified-http-image",
+      "verifiedAt": "2026-12-23T12:45:00.000Z",
+      "language": "es"
+    }
+  }
+}

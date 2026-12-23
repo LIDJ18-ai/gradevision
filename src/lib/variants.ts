@@ -304,8 +304,12 @@ export interface BuildCardOptions {
 
 /** Convert a raw TCGdex detail into the app's card model. */
 export function buildIdentifiedCard(detail: TcgCardDetail, options: BuildCardOptions): IdentifiedCard {
-  const setOfficial = detail.set?.cardCount?.official ?? null;
-  const setTotal = detail.set?.cardCount?.total ?? null;
+  const rawSetOfficial = detail.set?.cardCount?.official ?? null;
+  const rawSetTotal = detail.set?.cardCount?.total ?? null;
+  // TCGdex stores official: 0 for P-A and MEP promos even though total is known.
+  // Keep the denominator usable (100 / 119) and do not present 0 as a count.
+  const setOfficial = rawSetOfficial != null && rawSetOfficial > 0 ? rawSetOfficial : null;
+  const setTotal = rawSetTotal != null && rawSetTotal > 0 ? rawSetTotal : null;
   const rarity = rarityInfo(detail.rarity);
   return applyPrintedNumberOverride({
     key: `${options.language}:${detail.id}`,

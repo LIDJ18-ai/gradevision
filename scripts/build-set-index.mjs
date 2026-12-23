@@ -8,7 +8,8 @@
  */
 import { writeFile } from 'node:fs/promises';
 
-const BASE = 'https://api.tcgdex.net/v2/en';
+const LANGUAGE = process.argv[2] ?? 'en';
+const BASE = `https://api.tcgdex.net/v2/${LANGUAGE}`;
 
 async function getJson(url) {
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -55,9 +56,9 @@ const payload = {
   version: 1,
   language: 'en',
   generatedAt: new Date().toISOString(),
-  source: 'https://api.tcgdex.net/v2/en/sets',
+  source: `https://api.tcgdex.net/v2/${LANGUAGE}/sets`,
   sets,
 };
-const target = new URL('../public/set-index-en.json', import.meta.url);
+const target = new URL(`../public/set-index-${LANGUAGE}.json`, import.meta.url);
 await writeFile(target, JSON.stringify(payload));
-console.log(`wrote ${sets.length} sets to public/set-index-en.json`);
+console.log(`wrote ${sets.length} sets to public/set-index-${LANGUAGE}.json`);

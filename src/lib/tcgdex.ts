@@ -1,5 +1,6 @@
 import type { TcgdexLanguage } from '@/types';
 import { loadCachedJson } from '@/lib/catalogueCache';
+import { importedArtworkBase } from '@/lib/catalogueImports';
 
 export const TCGDEX_BASE = 'https://api.tcgdex.net/v2';
 
@@ -134,7 +135,14 @@ export function getCardDetail(language: TcgdexLanguage, id: string): Promise<Tcg
   return cached(detailCache, url, () =>
     loadCachedJson<TcgCardDetail>(`tcgdex:detail:${language}:${id}`, {
       maxAgeMs: DETAIL_CACHE_MAX_AGE_MS,
-      loader: () => requestJson<TcgCardDetail>(url),
+      loader: async () => {
+        const detail = await requestJson<TcgCardDetail>(url);
+        if (detail && !detail.image) {
+          const imported = await importedArtworkBase(language, id);
+          if (imported) return { ...detail, image: imported.imageBase };
+        }
+        return detail;
+      },
     }).then((result) => result.value)
   );
 }
@@ -175,5 +183,10 @@ export const TCGDEX_CARD_LANGUAGES: TcgdexLanguage[] = [
 
 export function catalogueAssetUrl(imageBase: string | null, size: 'low' | 'high' = 'low'): string | null {
   if (!imageBase) return null;
+  // Imported exact artwork can use a different permitted image host. It keeps
+  // a direct, size-specific URL and never falls back to another printing.
+  if (/^https:\/\/images\.scrydex\.com\//i.test(imageBase)) {
+    return `${imageBase.replace(/\/$/, '')}/${size === 'high' ? 'large' : 'small'}`;
+  }
   return `${imageBase}/${size}.webp`;
 }
