@@ -1722,7 +1722,7 @@ export default function PhotoScanPage() {
           className="relative flex min-h-[300px] items-center justify-center overflow-hidden bg-black sm:min-h-[460px]"
           data-testid="photo-viewfinder"
         >
-          {(mode === 'camera' || mode === 'starting') && (
+          {mode === 'camera' && (
             <video
               ref={bindVideo}
               playsInline
