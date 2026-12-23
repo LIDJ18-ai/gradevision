@@ -5,9 +5,12 @@
  * /api/fx/eur-sek so the deployed Preview does not depend on a cross-origin
  * request. The response is validated before it is returned; failures are
  * explicit and never invent a rate.
+ *
+ * Frankfurter v1 is used because it is the stable official endpoint and it
+ * returns the latest ECB reference date in its `date` field.
  */
 
-const FRANKFURTER_URL = 'https://api.frankfurter.dev/v2/rate/eur/sek';
+const FRANKFURTER_URL = 'https://api.frankfurter.dev/v1/latest?base=EUR&symbols=SEK';
 const TIMEOUT_MS = 8000;
 
 function jsonResponse(body, status, cacheControl = 'no-store') {
@@ -44,20 +47,25 @@ export async function handleFxRequest(request, fetcher = fetch) {
     } catch {
       return jsonResponse({ status: 'error', reason: 'The exchange-rate service sent invalid JSON.' }, 502);
     }
+    const rate =
+      payload && typeof payload === 'object' && payload.rates && typeof payload.rates === 'object'
+        ? payload.rates.SEK
+        : payload && typeof payload === 'object'
+          ? payload.rate
+          : null;
     if (
       !payload ||
       typeof payload !== 'object' ||
       payload.base !== 'EUR' ||
-      payload.quote !== 'SEK' ||
-      typeof payload.rate !== 'number' ||
-      !Number.isFinite(payload.rate) ||
-      payload.rate <= 0 ||
+      typeof rate !== 'number' ||
+      !Number.isFinite(rate) ||
+      rate <= 0 ||
       typeof payload.date !== 'string'
     ) {
       return jsonResponse({ status: 'error', reason: 'The exchange-rate response was not usable.' }, 502);
     }
     return jsonResponse(
-      { base: payload.base, quote: payload.quote, rate: payload.rate, date: payload.date },
+      { base: 'EUR', quote: 'SEK', rate, date: payload.date },
       200,
       'public, max-age=1800'
     );

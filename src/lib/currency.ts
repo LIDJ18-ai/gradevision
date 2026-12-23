@@ -2,7 +2,9 @@ import type { ExchangeRate } from '@/types';
 
 const STORAGE_KEY = 'pokescan:fx:eur-sek:v1';
 const MAX_AGE_MS = 12 * 60 * 60 * 1000;
-const SOURCE_URL = 'https://api.frankfurter.dev/v2/rate/eur/sek';
+const SOURCE_URL = 'https://api.frankfurter.dev/v1/latest?base=EUR&symbols=SEK';
+/** Same-origin Preview worker proxy. Keeps the deployed app off a cross-origin request. */
+const PROXY_URL = '/api/fx/eur-sek';
 
 export interface ExchangeRateResult {
   rate: ExchangeRate | null;
@@ -56,25 +58,53 @@ export async function loadExchangeRate(): Promise<ExchangeRateResult> {
   }
 
   try {
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 12000);
-    let response: Response;
-    try {
-      response = await fetch(SOURCE_URL, { signal: controller.signal, headers: { Accept: 'application/json' } });
-    } finally {
-      window.clearTimeout(timer);
+    let lastError: unknown = new Error('The exchange-rate service could not be reached.');
+    let payload: { date?: unknown; base?: unknown; quote?: unknown; rate?: unknown } | null = null;
+    // Try the same-origin Preview proxy first. Local Vite dev has no proxy
+    // route, so the direct free Frankfurter endpoint is the fallback.
+    for (const url of [PROXY_URL, SOURCE_URL]) {
+      try {
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => controller.abort(), 8000);
+        let response: Response;
+        try {
+          response = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
+        } finally {
+          window.clearTimeout(timer);
+        }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const parsed = (await response.json()) as {
+          date?: unknown;
+          base?: unknown;
+          quote?: unknown;
+          rate?: unknown;
+          rates?: { SEK?: unknown };
+        };
+        const sekRate =
+          typeof parsed.rate === 'number'
+            ? parsed.rate
+            : typeof parsed.rates?.SEK === 'number'
+              ? parsed.rates.SEK
+              : null;
+        const quote = parsed.quote ?? (parsed.rates?.SEK != null ? 'SEK' : undefined);
+        if (
+          parsed.base !== 'EUR' ||
+          quote !== 'SEK' ||
+          typeof sekRate !== 'number' ||
+          !Number.isFinite(sekRate) ||
+          sekRate <= 0 ||
+          typeof parsed.date !== 'string'
+        ) {
+          throw new Error('Unexpected exchange-rate response.');
+        }
+        payload = { base: 'EUR', quote: 'SEK', rate: sekRate, date: parsed.date };
+        break;
+      } catch (attemptError) {
+        lastError = attemptError;
+      }
     }
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const payload = (await response.json()) as { date?: unknown; base?: unknown; quote?: unknown; rate?: unknown };
-    if (
-      payload.base !== 'EUR' ||
-      payload.quote !== 'SEK' ||
-      typeof payload.rate !== 'number' ||
-      !Number.isFinite(payload.rate) ||
-      payload.rate <= 0 ||
-      typeof payload.date !== 'string'
-    ) {
-      throw new Error('Unexpected exchange-rate response.');
+    if (!payload || typeof payload.rate !== 'number' || typeof payload.date !== 'string') {
+      throw lastError;
     }
     const fresh: ExchangeRate = {
       base: 'EUR',

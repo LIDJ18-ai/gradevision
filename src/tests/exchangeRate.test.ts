@@ -12,16 +12,16 @@ describe('EUR/SEK Preview worker proxy', () => {
   it('returns a validated Frankfurter rate without any secret', async () => {
     const response = await handleFxRequest(
       new Request('https://example.test/api/fx/eur-sek'),
-      jsonFetcher({ base: 'EUR', quote: 'SEK', rate: 11.2514, date: '2026-12-23' })
+      jsonFetcher({ amount: 1.0, base: 'EUR', date: '2026-12-22', rates: { SEK: 11.2555 } })
     );
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ base: 'EUR', quote: 'SEK', rate: 11.2514, date: '2026-12-23' });
+    expect(await response.json()).toEqual({ base: 'EUR', quote: 'SEK', rate: 11.2555, date: '2026-12-22' });
   });
 
   it('rejects a bad upstream response instead of inventing a rate', async () => {
     const bad = await handleFxRequest(
       new Request('https://example.test/api/fx/eur-sek'),
-      jsonFetcher({ base: 'EUR', quote: 'SEK', rate: 0, date: '2026-12-23' })
+      jsonFetcher({ base: 'EUR', date: '2026-12-22', rates: { SEK: 0 } })
     );
     expect(bad.status).toBe(502);
     expect((await bad.json()).status).toBe('error');
