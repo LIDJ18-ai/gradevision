@@ -11,6 +11,11 @@
       "name": "server/cardmarketListings.mjs",
       "type": "esm",
       "path": "server/cardmarketListings.mjs"
+    },
+    {
+      "name": "server/exchangeRate.mjs",
+      "type": "esm",
+      "path": "server/exchangeRate.mjs"
     }
   ],
   "assetsDirectory": "dist",
