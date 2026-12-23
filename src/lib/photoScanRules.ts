@@ -159,6 +159,9 @@ export function resolvePhotoJobCard(
     now?: string;
     createId?: () => string;
     existingFingerprints?: ReadonlySet<string>;
+    /** Update an existing uncertain entry at the same fingerprint instead of refusing it. */
+    replaceExisting?: boolean;
+    existingEntryId?: string | null;
   }
 ): { job: PhotoJob; entry: CollectionEntry | null; duplicate: boolean; error: string | null } {
   const result = job.result;
@@ -174,14 +177,14 @@ export function resolvePhotoJobCard(
   const candidate = choice.candidate ?? chosenCandidate(card);
   if (!candidate) return { job, entry: null, duplicate: false, error: 'Choose a catalogue card first.' };
   const fingerprint = collectionFingerprint(job.fingerprint, card.index, candidate.key);
-  if (choice.existingFingerprints?.has(fingerprint)) {
+  if (choice.existingFingerprints?.has(fingerprint) && !choice.replaceExisting) {
     return { job, entry: null, duplicate: true, error: 'This printing from this photograph is already in your collection.' };
   }
   const now = choice.now ?? new Date().toISOString();
   const createId = choice.createId ?? makeCollectionId;
   const variant = pickDefaultVariant(candidate, card.finishHint?.finish ?? null);
   const entry = buildCollectionEntry({
-    id: createId(),
+    id: choice.existingEntryId ?? createId(),
     photoJobId: job.id,
     cardIndex: card.index,
     fingerprint,

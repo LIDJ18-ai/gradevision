@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowRight,
   Check,
   CheckCircle2,
+  ChevronDown,
   Loader2,
   Minus,
-  Pencil,
   Plus,
   RefreshCw,
   Search,
@@ -14,28 +13,29 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { IdentifiedCard, LanguageCode } from '@/types';
+import type { ConditionCode, IdentifiedCard, LanguageCode } from '@/types';
 import type { ExchangeRateResult } from '@/lib/currency';
 import { loadExchangeRate } from '@/lib/currency';
 import {
   CART_CONDITIONS,
-  adjustmentDirection,
+  PURCHASE_PERCENTAGE_PRESETS,
   calculateCartLine,
-  cartConditionLabel,
   convertCartToSek,
   correctCartItemCard,
-  formatAdjustmentPercent,
+  formatPurchasePercentage,
   listCartItems,
   loadCartSettings,
   normalizeCartCondition,
-  parseOptionalSignedPercentage,
+  parseOptionalConditionValue,
+  parseOptionalPurchasePercentage,
   parsePurchaseCostInput,
-  parseSignedPercentage,
+  parsePurchasePercentage,
+  purchasePercentageDescription,
   removeCartItem,
   replaceCartItems,
   saveCartSettings,
   setCartItemCondition,
-  setCartItemConditionAdjustment,
+  setCartItemConditionValue,
   setCartItemPercentageOverride,
   setCartItemPurchaseCost,
   setCartItemQuantity,
@@ -48,9 +48,11 @@ import { LANGUAGES, languageLabel } from '@/data/languages';
 import { cardNumberLabel, formatDateTime, formatEur, formatPercent, formatSek } from '@/lib/format';
 import { enrichCardWithCardmarket } from '@/lib/cardmarketEnrich';
 import { searchCatalogueManual } from '@/lib/identify';
+import { collectionPriceFor, listCollection, putCollectionEntry } from '@/lib/collection';
+import { pickDefaultVariant } from '@/lib/bulkScan';
+import { variantLabel } from '@/lib/variants';
 import CardImage from '@/components/CardImage';
 
-const ADJUSTMENT_PRESETS = [-5, -10, -15, -20, -25];
 const SEARCH_LANGUAGES = LANGUAGES.filter((language) => language.tcgdex != null);
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
@@ -65,7 +67,7 @@ function confidenceChip(item: CartItem) {
   if (item.confidence === 'uncertain') {
     return (
       <span className="chip border-amber-400/45 bg-amber-400/10 text-amber-200" data-testid="cart-item-confidence">
-        <AlertTriangle size={12} /> Uncertain · not verified
+        <AlertTriangle size={12} /> Uncertain · not in totals
       </span>
     );
   }
@@ -78,7 +80,7 @@ function confidenceChip(item: CartItem) {
   }
   return (
     <span className="chip border-accent-500/40 bg-accent-500/10 text-accent-300" data-testid="cart-item-confidence">
-      <CheckCircle2 size={12} /> Verified exact printing
+      <CheckCircle2 size={12} /> Verified
     </span>
   );
 }
@@ -88,7 +90,7 @@ function priceSourceLine(item: CartItem): string {
   if (!item.price) return 'No price available';
   return item.price.kind === 'manual'
     ? 'Manual verified listing · entered by you, not checked live'
-    : 'Cardmarket Price Guide trend · not Lowest Listing';
+    : 'Cardmarket Price Guide · not Lowest Listing';
 }
 
 function CartCorrectPanel({
@@ -144,7 +146,7 @@ function CartCorrectPanel({
         <div>
           <p className="text-xs font-semibold text-white">Correct card</p>
           <p className="mt-0.5 text-[11px] leading-relaxed text-ink-400">
-            Choose the exact printing. Its image, name, set, number, language and price reference change together.
+            Choose the exact card. Its image, name, set, number, language, printing and price reference change together.
           </p>
         </div>
         <button type="button" className="btn-ghost min-h-[40px] px-2 text-ink-400" onClick={onClose} aria-label="Close correct card">
@@ -223,45 +225,46 @@ function CartCorrectPanel({
   );
 }
 
-function CartItemCard({
+function CartItemRow({
   item,
-  globalPct,
+  cartPct,
   correcting,
   onToggleCorrect,
   onCorrect,
   onQuantity,
   onCondition,
-  onConditionAdjustment,
+  onConditionValue,
   onOverride,
   onPurchaseCost,
   onRemove,
 }: {
   item: CartItem;
-  globalPct: number;
+  cartPct: number;
   correcting: boolean;
   onToggleCorrect: () => void;
   onCorrect: (candidate: IdentifiedCard) => Promise<void>;
   onQuantity: (quantity: number) => void;
   onCondition: (condition: CartConditionCode) => void;
-  onConditionAdjustment: (pct: number | null) => void;
+  onConditionValue: (pct: number | null) => void;
   onOverride: (pct: number | null) => void;
   onPurchaseCost: (cost: number | null) => void;
   onRemove: () => void;
 }) {
-  const line = calculateCartLine(item, globalPct);
+  const line = calculateCartLine(item, cartPct);
   const [costInput, setCostInput] = useState(item.purchaseCostEur != null ? String(item.purchaseCostEur) : '');
-  const [conditionAdjInput, setConditionAdjInput] = useState(
-    item.conditionAdjustmentPct != null ? String(item.conditionAdjustmentPct) : ''
+  const [conditionValueInput, setConditionValueInput] = useState(
+    item.conditionValuePct != null ? String(item.conditionValuePct) : ''
   );
   const [overrideInput, setOverrideInput] = useState(item.percentageOverride != null ? String(item.percentageOverride) : '');
   const [fieldError, setFieldError] = useState<string | null>(null);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
 
   useEffect(() => {
     setCostInput(item.purchaseCostEur != null ? String(item.purchaseCostEur) : '');
-    setConditionAdjInput(item.conditionAdjustmentPct != null ? String(item.conditionAdjustmentPct) : '');
+    setConditionValueInput(item.conditionValuePct != null ? String(item.conditionValuePct) : '');
     setOverrideInput(item.percentageOverride != null ? String(item.percentageOverride) : '');
     setFieldError(null);
-  }, [item.id, item.updatedAt, item.purchaseCostEur, item.conditionAdjustmentPct, item.percentageOverride]);
+  }, [item.id, item.updatedAt, item.purchaseCostEur, item.conditionValuePct, item.percentageOverride]);
 
   const commitCost = () => {
     const parsed = parsePurchaseCostInput(costInput);
@@ -273,20 +276,20 @@ function CartItemCard({
     if (parsed !== item.purchaseCostEur) onPurchaseCost(parsed);
   };
 
-  const commitConditionAdjustment = () => {
-    const parsed = parseOptionalSignedPercentage(conditionAdjInput);
+  const commitConditionValue = () => {
+    const parsed = parseOptionalConditionValue(conditionValueInput);
     if (parsed === 'invalid') {
-      setFieldError('Condition adjustment must be from -90 to 100, for example -15.');
+      setFieldError('Condition value must be a positive percentage from 1 to 100. Leave it empty for 100%.');
       return;
     }
     setFieldError(null);
-    if (parsed !== (item.conditionAdjustmentPct ?? null)) onConditionAdjustment(parsed);
+    if (parsed !== (item.conditionValuePct ?? null)) onConditionValue(parsed);
   };
 
   const commitOverride = () => {
-    const parsed = parseOptionalSignedPercentage(overrideInput);
+    const parsed = parseOptionalPurchasePercentage(overrideInput);
     if (parsed === 'invalid') {
-      setFieldError('Card percentage must be from -90 to 100, for example -10.');
+      setFieldError(`Card percentage must be from 1 to 100, for example ${formatPurchasePercentage(cartPct)}.`);
       return;
     }
     setFieldError(null);
@@ -296,277 +299,246 @@ function CartItemCard({
   const condition = normalizeCartCondition(item.condition);
 
   return (
-    <article className="panel p-4 sm:p-5" data-testid="cart-item" data-item-id={item.id} data-card-id={item.card.id}>
-      <div className="flex gap-4">
-        <div className="w-20 shrink-0 self-start sm:w-24">
+    <article className="panel p-3.5 sm:p-4" data-testid="cart-item" data-item-id={item.id} data-card-id={item.card.id}>
+      <div className="flex gap-3 sm:gap-4">
+        <div className="w-[72px] shrink-0 self-start sm:w-20">
           <CardImage imageBase={exactCardImageBase(item.card)} alt={item.card.name} size="high" eager />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-            <div className="min-w-0">
-              <h3 className="truncate text-base font-bold tracking-tight text-white sm:text-lg" data-testid="cart-item-name">
+          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+            <div className="min-w-0 flex-1">
+              <h3 className="truncate text-base font-bold leading-tight tracking-tight text-white" data-testid="cart-item-name">
                 {item.card.name}
               </h3>
-              <p className="mt-0.5 text-xs text-ink-300 sm:text-sm" data-testid="cart-item-identity">
+              <p className="mt-0.5 text-xs text-ink-300" data-testid="cart-item-identity">
                 {item.card.setName} · {cardNumberLabel(item.card.localId, item.card.setOfficial, item.card.setTotal)} ·{' '}
                 {languageLabel(item.card.language)}
               </p>
-              <p className="mt-0.5 text-[11px] text-ink-400">{item.variantLabel}</p>
             </div>
-            <div className="flex flex-col items-start gap-1.5 sm:items-end">
-              {confidenceChip(item)}
-              <span className="chip" data-testid="cart-item-condition-chip">{cartConditionLabel(condition)}</span>
-            </div>
-          </div>
-
-          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-ink-800/70 pt-3">
-            <label className="sr-only" htmlFor={`cart-condition-${item.id}`}>Condition</label>
-            <select
-              id={`cart-condition-${item.id}`}
-              className="field h-11 w-auto min-w-[9.5rem] text-xs"
-              value={condition}
-              onChange={(event) => onCondition(event.target.value as CartConditionCode)}
-              data-testid="cart-condition-select"
-            >
-              {CART_CONDITIONS.map((option) => (
-                <option key={option.code} value={option.code}>
-                  {option.label} ({option.code})
-                </option>
-              ))}
-            </select>
-
-            <div className="flex h-11 items-center rounded-xl border border-ink-600 bg-ink-950/60" role="group" aria-label={`Quantity for ${item.card.name}`}>
-              <button
-                type="button"
-                className="flex h-11 w-11 items-center justify-center rounded-l-xl text-ink-200 hover:bg-ink-700 disabled:text-ink-600"
-                onClick={() => onQuantity(item.quantity - 1)}
-                disabled={item.quantity <= 1}
-                aria-label={`Decrease quantity of ${item.card.name}`}
-                data-testid="cart-quantity-minus"
-              >
-                <Minus size={15} />
-              </button>
-              <span className="num min-w-[2rem] text-center text-base font-bold text-white" data-testid="cart-item-quantity">
-                {item.quantity}
-              </span>
-              <button
-                type="button"
-                className="flex h-11 w-11 items-center justify-center rounded-r-xl text-ink-200 hover:bg-ink-700"
-                onClick={() => onQuantity(item.quantity + 1)}
-                disabled={item.quantity >= 99}
-                aria-label={`Increase quantity of ${item.card.name}`}
-                data-testid="cart-quantity-plus"
-              >
-                <Plus size={15} />
-              </button>
-            </div>
-
             <button
               type="button"
-              className="btn-secondary min-h-[44px] px-3 text-xs"
-              onClick={onToggleCorrect}
-              data-testid="cart-correct"
-            >
-              {correcting ? <X size={14} /> : <Pencil size={14} />}
-              {correcting ? 'Close' : 'Correct card'}
-            </button>
-            <button
-              type="button"
-              className="btn-ghost min-h-[44px] px-3 text-xs text-ink-400 hover:text-rose-200"
+              className="btn-ghost min-h-[40px] min-w-[40px] px-2 text-ink-400 hover:text-rose-200"
               onClick={onRemove}
-              aria-label={`Remove ${item.card.name} from cart`}
-              data-testid="cart-remove"
+              data-testid="cart-item-remove"
+              aria-label={`Remove ${item.card.name} from Cart`}
             >
-              <Trash2 size={14} /> Remove
+              <Trash2 size={16} />
             </button>
           </div>
 
-          {correcting && (
-            <CartCorrectPanel item={item} onClose={onToggleCorrect} onCorrect={onCorrect} />
-          )}
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            {confidenceChip(item)}
+            <span className="text-[10px] text-ink-400">{item.variantLabel}</span>
+          </div>
 
-          <div className="mt-3 rounded-xl border border-ink-700/80 bg-ink-950/50 p-3" data-testid="cart-item-pricing">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-400">Reference price per card</p>
-                <p className="num mt-0.5 text-lg font-extrabold text-white" data-testid="cart-item-reference">
-                  {item.price ? formatEur(item.price.amountEur) : 'No price available'}
-                </p>
-                <p
-                  className={`mt-0.5 text-[10px] leading-relaxed ${
-                    item.confidence === 'uncertain' ? 'text-amber-200' : 'text-ink-400'
-                  }`}
-                  data-testid="cart-item-price-source"
+          <div className="mt-3 grid grid-cols-2 gap-3 border-t border-ink-800/70 pt-3">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-400">Market price / card</p>
+              <p className="num mt-0.5 text-sm font-bold text-ink-100" data-testid="cart-item-market-price">
+                {line.marketUnitEur != null ? formatEur(line.marketUnitEur) : 'No price available'}
+              </p>
+              <p className="mt-0.5 text-[10px] leading-snug text-ink-500">{priceSourceLine(item)}</p>
+            </div>
+            <div className="text-right">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-accent-300">Purchase price / card</p>
+              <p className="num mt-0.5 text-lg font-extrabold text-white" data-testid="cart-item-purchase-price">
+                {line.finalUnitEur != null ? formatEur(line.finalUnitEur) : 'No price available'}
+              </p>
+              <p className="mt-0.5 text-[10px] text-ink-400">
+                at {formatPurchasePercentage(line.purchasePercentage)}
+                {line.usesOverride ? ' (card override)' : ''}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-end gap-x-3 gap-y-2">
+            <div>
+              <label htmlFor={`cart-condition-${item.id}`} className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-400">
+                Condition
+              </label>
+              <select
+                id={`cart-condition-${item.id}`}
+                className="field h-11 w-auto min-w-[8.5rem] text-xs"
+                value={condition}
+                onChange={(event) => onCondition(event.target.value as CartConditionCode)}
+                data-testid="cart-condition-select"
+              >
+                {CART_CONDITIONS.map((entry) => (
+                  <option key={entry.code} value={entry.code}>
+                    {entry.code} · {entry.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-400">Quantity</span>
+              <div className="flex items-center gap-1" data-testid="cart-item-qty">
+                <button
+                  type="button"
+                  className="btn-secondary h-11 min-w-[44px] px-2"
+                  onClick={() => onQuantity(item.quantity - 1)}
+                  disabled={item.quantity <= 1}
+                  aria-label="Decrease quantity"
+                  data-testid="cart-qty-decrease"
                 >
-                  {priceSourceLine(item)}
-                  {item.price?.updatedAt ? ` · updated ${formatDateTime(item.price.updatedAt)}` : ''}
-                </p>
-                {item.price && (
-                  <p className="mt-0.5 text-[10px] leading-relaxed text-ink-500">
-                    {item.price.source}. The free guide does not separate language or condition.
-                  </p>
-                )}
-              </div>
-              <div className="text-right">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent-200/80">Adjusted price / card</p>
-                <p className="num mt-0.5 text-2xl font-extrabold tracking-tight text-white" data-testid="cart-item-final">
-                  {line.finalUnitEur != null ? formatEur(line.finalUnitEur) : 'No price available'}
-                </p>
-                <p className="num mt-0.5 text-[11px] text-ink-300" data-testid="cart-item-difference">
-                  {line.lineDifferenceEur != null
-                    ? `Difference: ${signedEur(line.lineDifferenceEur)} for ${line.lineQuantity}`
-                    : 'No price difference'}
-                </p>
+                  <Minus size={15} />
+                </button>
+                <span className="num w-9 text-center text-base font-extrabold text-white" data-testid="cart-item-quantity">
+                  {item.quantity}
+                </span>
+                <button
+                  type="button"
+                  className="btn-secondary h-11 min-w-[44px] px-2"
+                  onClick={() => onQuantity(item.quantity + 1)}
+                  disabled={item.quantity >= 99}
+                  aria-label="Increase quantity"
+                  data-testid="cart-qty-increase"
+                >
+                  <Plus size={15} />
+                </button>
               </div>
             </div>
+            <div className="ml-auto">
+              <button
+                type="button"
+                className="btn-ghost min-h-[44px] px-2.5 text-xs text-accent-200"
+                onClick={onToggleCorrect}
+                data-testid="cart-correct-open"
+              >
+                <Search size={14} /> Correct card
+              </button>
+            </div>
+          </div>
 
-            {item.confidence === 'uncertain' && (
-              <p className="mt-2 rounded-lg border border-amber-400/25 bg-amber-400/[0.07] px-2.5 py-2 text-[11px] leading-relaxed text-amber-100/90">
-                This card is not verified. It has no price and is not counted in the totals. Use Correct card to choose the
-                exact printing.
-              </p>
-            )}
+          {correcting && <CartCorrectPanel item={item} onClose={onToggleCorrect} onCorrect={onCorrect} />}
 
-            {item.confidence !== 'uncertain' && item.price && (
-              <dl className="mt-3 grid gap-x-4 gap-y-1.5 border-t border-ink-800/80 pt-3 text-xs sm:grid-cols-2">
-                <div className="flex justify-between gap-2">
-                  <dt className="text-ink-400">Reference total ({line.lineQuantity} × {formatEur(line.referenceEur ?? 0)})</dt>
-                  <dd className="num font-semibold text-ink-100" data-testid="cart-item-reference-total">{formatEur(line.lineReferenceEur ?? 0)}</dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt className="text-ink-400">
-                    Your condition adjustment{line.conditionAdjustmentPct !== 0 ? ` (${formatAdjustmentPercent(line.conditionAdjustmentPct)})` : ''}
-                  </dt>
-                  <dd className="num font-semibold text-ink-100" data-testid="cart-item-condition-difference">
-                    {line.conditionDifferenceEur != null
-                      ? signedEur(line.conditionDifferenceEur * line.lineQuantity)
-                      : '—'}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt className="text-ink-400">
-                    Percentage adjustment ({formatAdjustmentPercent(line.effectivePct)} · {line.usesOverride ? 'card override' : 'cart'})
-                  </dt>
-                  <dd className="num font-semibold text-ink-100" data-testid="cart-item-percentage-difference">
-                    {line.percentageAdjustmentEur != null ? signedEur(line.percentageAdjustmentEur * line.lineQuantity) : '—'}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt className="text-ink-400">Adjusted line total</dt>
-                  <dd className="num font-bold text-white" data-testid="cart-item-line-total">{formatEur(line.lineFinalEur ?? 0)}</dd>
-                </div>
-              </dl>
-            )}
-
-            {!item.price && item.confidence !== 'uncertain' && (
-              <p className="mt-2 text-[11px] leading-relaxed text-ink-500">
-                No reliable Cardmarket Price Guide value is available for this exact printing. PokeScan does not guess a
-                price. This card is not counted in the totals.
-              </p>
-            )}
-
-            {item.price && line.conditionAdjustmentPct === 0 && (
-              <p className="mt-2 text-[10px] leading-relaxed text-ink-500">
-                No condition-specific guide price exists, so the reference price is unchanged by condition. Enter your
-                own condition adjustment below if you want one.
-              </p>
-            )}
-
-            <div className="mt-3 grid gap-2 border-t border-ink-800/80 pt-3 sm:grid-cols-3">
+          <details
+            className="mt-3 border-t border-ink-800/70 pt-2"
+            open={advancedOpen}
+            onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}
+            data-testid="cart-item-advanced"
+          >
+            <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-1.5 text-xs font-semibold text-ink-300">
+              <ChevronDown size={14} className={`transition-transform ${advancedOpen ? 'rotate-180' : ''}`} />
+              Advanced · purchase cost, card percentage, condition value
+            </summary>
+            <div className="mt-2 grid gap-3 sm:grid-cols-3">
               <div>
-                <label htmlFor={`cart-cond-adj-${item.id}`} className="label text-[10px]">
-                  Your condition adjustment (%)
+                <label htmlFor={`cart-cost-${item.id}`} className="label text-[10px]">
+                  Purchase cost per card (€)
                 </label>
-                <input
-                  id={`cart-cond-adj-${item.id}`}
-                  className="field num h-11 text-sm"
-                  inputMode="decimal"
-                  placeholder="None"
-                  value={conditionAdjInput}
-                  onChange={(event) => setConditionAdjInput(event.target.value)}
-                  onBlur={commitConditionAdjustment}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') event.currentTarget.blur();
-                  }}
-                  data-testid="cart-item-condition-adjustment"
-                />
+                <div className="flex gap-1.5">
+                  <input
+                    id={`cart-cost-${item.id}`}
+                    className="field num h-11 min-w-0 flex-1 text-sm"
+                    inputMode="decimal"
+                    placeholder="Not entered"
+                    value={costInput}
+                    onChange={(event) => setCostInput(event.target.value)}
+                    onBlur={commitCost}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        commitCost();
+                        event.currentTarget.blur();
+                      }
+                    }}
+                    data-testid="cart-item-cost"
+                  />
+                  <button type="button" className="btn-secondary h-11 px-2.5 text-xs" onClick={commitCost}>
+                    Set
+                  </button>
+                </div>
               </div>
               <div>
                 <label htmlFor={`cart-override-${item.id}`} className="label text-[10px]">
-                  Card percentage override (%)
+                  Card purchase % (optional)
                 </label>
                 <div className="flex gap-1.5">
                   <input
                     id={`cart-override-${item.id}`}
                     className="field num h-11 min-w-0 flex-1 text-sm"
                     inputMode="decimal"
-                    placeholder={`Use cart ${formatAdjustmentPercent(globalPct)}`}
+                    placeholder={`Use ${formatPurchasePercentage(cartPct)}`}
                     value={overrideInput}
                     onChange={(event) => setOverrideInput(event.target.value)}
                     onBlur={commitOverride}
                     onKeyDown={(event) => {
-                      if (event.key === 'Enter') event.currentTarget.blur();
+                      if (event.key === 'Enter') {
+                        commitOverride();
+                        event.currentTarget.blur();
+                      }
                     }}
                     data-testid="cart-item-override"
                   />
-                  {item.percentageOverride != null && (
-                    <button
-                      type="button"
-                      className="btn-secondary h-11 px-2 text-[10px]"
-                      onClick={() => {
-                        setOverrideInput('');
-                        onOverride(null);
-                      }}
-                      data-testid="cart-item-override-clear"
-                    >
-                      Use cart
-                    </button>
-                  )}
+                  <button type="button" className="btn-secondary h-11 px-2.5 text-xs" onClick={commitOverride}>
+                    Set
+                  </button>
                 </div>
+                {item.percentageOverride != null && (
+                  <button
+                    type="button"
+                    className="mt-1 text-[11px] text-accent-200 underline-offset-2 hover:underline"
+                    onClick={() => {
+                      setOverrideInput('');
+                      onOverride(null);
+                    }}
+                    data-testid="cart-item-override-clear"
+                  >
+                    Use cart {formatPurchasePercentage(cartPct)}
+                  </button>
+                )}
               </div>
               <div>
-                <label htmlFor={`cart-cost-${item.id}`} className="label text-[10px]">
-                  Purchase cost per card (€)
+                <label htmlFor={`cart-condval-${item.id}`} className="label text-[10px]">
+                  Condition value % (optional)
                 </label>
-                <input
-                  id={`cart-cost-${item.id}`}
-                  className="field num h-11 text-sm"
-                  inputMode="decimal"
-                  placeholder="What you paid"
-                  value={costInput}
-                  onChange={(event) => setCostInput(event.target.value)}
-                  onBlur={commitCost}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') event.currentTarget.blur();
-                  }}
-                  data-testid="cart-item-cost"
-                />
+                <div className="flex gap-1.5">
+                  <input
+                    id={`cart-condval-${item.id}`}
+                    className="field num h-11 min-w-0 flex-1 text-sm"
+                    inputMode="decimal"
+                    placeholder="100"
+                    value={conditionValueInput}
+                    onChange={(event) => setConditionValueInput(event.target.value)}
+                    onBlur={commitConditionValue}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        commitConditionValue();
+                        event.currentTarget.blur();
+                      }
+                    }}
+                    data-testid="cart-item-condition-value"
+                  />
+                  <button type="button" className="btn-secondary h-11 px-2.5 text-xs" onClick={commitConditionValue}>
+                    Set
+                  </button>
+                </div>
               </div>
             </div>
-
+            <p className="mt-2 text-[11px] leading-relaxed text-ink-500">
+              Condition has no reliable market price split. Changing condition does not change the price by itself. Enter
+              a condition value from 1 to 100 to set your own positive share of the reference price (default 100%).
+            </p>
             {fieldError && <p className="mt-1.5 text-xs text-rose-300" role="alert">{fieldError}</p>}
-
-            {line.linePurchaseCostEur != null && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ink-700 bg-ink-900/60 px-2.5 py-2 text-[11px]">
+            {item.purchaseCostEur != null && (
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ink-700 bg-ink-900/60 px-2.5 py-2 text-[11px]">
                 <span className="text-ink-300">
-                  Purchase cost: <span className="num font-semibold text-white">{formatEur(line.linePurchaseCostEur)}</span>
+                  Purchase cost: <span className="num font-semibold text-white">{formatEur(item.purchaseCostEur)}</span> / card
                 </span>
                 {line.lineProfitLossEur != null ? (
-                  <span
-                    className={line.lineProfitLossEur >= 0 ? 'text-accent-200' : 'text-rose-200'}
-                    data-testid="cart-item-profit"
-                  >
-                    Value − cost: <span className="num font-bold">{signedEur(line.lineProfitLossEur)}</span>
-                    {line.profitLossPct != null
-                      ? ` · ${line.lineProfitLossEur >= 0 ? 'profit' : 'loss'} ${formatPercent(Math.abs(line.profitLossPct))} on cost`
-                      : ''}
+                  <span className={line.lineProfitLossEur >= 0 ? 'text-accent-200' : 'text-rose-200'} data-testid="cart-item-profit">
+                    Value − cost:{' '}
+                    <span className="num font-bold">
+                      {signedEur(line.lineProfitLossEur)} ({line.profitLossPct != null ? formatPercent(Math.abs(line.profitLossPct)) : '—'}{' '}
+                      {line.lineProfitLossEur >= 0 ? 'profit' : 'loss'} on cost)
+                    </span>
                   </span>
                 ) : (
                   <span className="text-ink-500">No price available for value comparison</span>
                 )}
               </div>
             )}
-          </div>
+          </details>
         </div>
       </div>
     </article>
@@ -576,8 +548,8 @@ function CartItemCard({
 export default function CartPage() {
   const [items, setItems] = useState<CartItem[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [percentInput, setPercentInput] = useState('0');
-  const [appliedPct, setAppliedPct] = useState(0);
+  const [percentInput, setPercentInput] = useState('100');
+  const [purchasePct, setPurchasePct] = useState(100);
   const [percentError, setPercentError] = useState<string | null>(null);
   const [fx, setFx] = useState<ExchangeRateResult | null>(null);
   const [fxLoading, setFxLoading] = useState(true);
@@ -595,8 +567,8 @@ export default function CartPage() {
       if (cancelled) return;
       const settings = loadCartSettings();
       setItems(stored);
-      setPercentInput(String(settings.percentage));
-      setAppliedPct(settings.percentage);
+      setPercentInput(formatPurchasePercentage(settings.purchasePercentage).replace('%', ''));
+      setPurchasePct(settings.purchasePercentage);
       setLoaded(true);
       void loadExchangeRate()
         .catch(
@@ -647,26 +619,39 @@ export default function CartPage() {
     }
   };
 
-  const applyPreset = (value: number) => {
-    setPercentInput(String(value));
-    setAppliedPct(value);
+  const applyPercentage = (value: number) => {
+    setPercentInput(formatPurchasePercentage(value).replace('%', ''));
+    setPurchasePct(value);
     setPercentError(null);
-    saveCartSettings({ percentage: value, updatedAt: new Date().toISOString() });
+    saveCartSettings({ version: 2, purchasePercentage: value, updatedAt: new Date().toISOString() });
   };
 
   const applyCustomPercentage = () => {
-    const parsed = parseSignedPercentage(percentInput);
+    const parsed = parsePurchasePercentage(percentInput);
     if (parsed == null) {
-      setPercentError('Enter a percentage from -90 to 100, for example -15 or 5.');
+      setPercentError('Enter a purchase percentage from 1 to 100, for example 75.');
       return;
     }
-    setAppliedPct(parsed);
-    setPercentError(null);
-    saveCartSettings({ percentage: parsed, updatedAt: new Date().toISOString() });
+    applyPercentage(parsed);
   };
 
-  const summary = useMemo(() => summarizeCart(items, appliedPct), [items, appliedPct]);
-  const sek = useMemo(() => convertCartToSek(summary.adjustedTotalEur, fx), [summary.adjustedTotalEur, fx]);
+  const summary = useMemo(() => summarizeCart(items, purchasePct), [items, purchasePct]);
+  const sek = useMemo(() => convertCartToSek(summary.totalToPayEur, fx), [summary.totalToPayEur, fx]);
+  const emptyCart = loaded && items.length === 0;
+  const totalDisplay =
+    emptyCart ? formatEur(0) : summary.totalToPayEur != null ? formatEur(summary.totalToPayEur) : 'No price available';
+  const marketDisplay =
+    emptyCart ? formatEur(0) : summary.marketValueEur != null ? formatEur(summary.marketValueEur) : 'No price available';
+  const hasOverride = items.some((item) => item.percentageOverride != null);
+  const hasConditionValue = items.some((item) => item.conditionValuePct != null);
+  const sekDisplay = (() => {
+    if (emptyCart) return 'SEK 0.00 kr';
+    if (fxLoading) return 'Loading rate…';
+    if (!fx || !fx.rate || sek.rate == null) return 'Unavailable · see note';
+    if (sek.stale) return 'Rate is stale · see note';
+    if (summary.totalToPayEur == null) return 'No price available';
+    return sek.amountSek != null ? `${formatSek(sek.amountSek)}` : 'Unavailable · see note';
+  })();
 
   const handleCorrect = async (item: CartItem, candidate: IdentifiedCard) => {
     setError(null);
@@ -679,8 +664,34 @@ export default function CartPage() {
         // Correction works without a price. It will show "No price available".
       }
     }
+    const oldKey = item.card.key;
     const updated = correctCartItemCard(item, enriched);
     await persistItems(items.map((current) => (current.id === item.id ? updated : current)));
+    // Keep History consistent with a correction made in the Cart.
+    try {
+      const entries = await listCollection();
+      const matches = entries.filter(
+        (entry) =>
+          entry.id === item.sourceId ||
+          (item.sourceId != null && entry.photoJobId === item.sourceId && entry.card.key === oldKey)
+      );
+      for (const entry of matches) {
+        const variant = pickDefaultVariant(enriched, null) ?? enriched.variants[0] ?? null;
+        const condition = normalizeCartCondition(entry.condition) as ConditionCode;
+        await putCollectionEntry({
+          ...entry,
+          card: enriched,
+          confidence: 'confirmed',
+          variantId: variant?.id ?? entry.variantId,
+          variantLabel: variant ? variantLabel(variant) : 'Printing not confirmed',
+          language: enriched.language,
+          price: collectionPriceFor(enriched, variant, condition),
+          note: 'Corrected by you in Cart.',
+        });
+      }
+    } catch {
+      // The Cart correction is saved. History sync can fail without hiding it.
+    }
     setCorrectingId(null);
     setNotice(
       `Corrected to ${updated.card.name} · ${updated.card.setName} · ${cardNumberLabel(
@@ -693,150 +704,173 @@ export default function CartPage() {
 
   const rateLine = () => {
     if (fxLoading) return 'Loading the EUR/SEK exchange rate…';
-    if (!fx || !fx.rate || sek.rate == null) return sek.error ?? 'The SEK exchange rate is unavailable right now. EUR totals are still correct.';
+    if (!fx || !fx.rate || sek.rate == null) {
+      return sek.error ?? 'The SEK exchange rate is unavailable right now. EUR totals are still correct.';
+    }
     return `1 EUR = ${sek.rate.toFixed(4)} SEK · ${sek.source} · rate date ${sek.rateDate} · updated ${formatDateTime(sek.fetchedAt)}`;
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:py-8" data-testid="cart-page">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+    <div className="mx-auto max-w-4xl px-4 py-5 sm:px-6 lg:py-8" data-testid="cart-page">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="eyebrow text-accent-300">Cart</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">Your card cart</h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-ink-300">
-            A separate buying plan. Adding, changing or removing cards here never changes your collection.
-          </p>
+          <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight text-white">Cart</h1>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
           <a href="#/history" className="btn-secondary min-h-[44px] px-3 text-xs" data-testid="cart-open-collection">
-            Open collection
+            History
           </a>
           <a href="#/scan" className="btn-primary min-h-[44px] px-3 text-xs" data-testid="cart-scan-more">
-            Scan a card
+            Scan cards
           </a>
         </div>
       </div>
 
       {notice && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent-500/30 bg-accent-500/[0.08] px-3 py-2.5 text-xs text-accent-100" role="status" data-testid="cart-notice">
-          <span className="flex items-center gap-2"><Check size={14} /> {notice}</span>
-          <button type="button" className="btn-ghost px-2 py-1 text-accent-200" onClick={() => setNotice(null)}>Dismiss</button>
+        <div
+          className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent-500/30 bg-accent-500/[0.08] px-3 py-2.5 text-xs text-accent-100"
+          role="status"
+          data-testid="cart-notice"
+        >
+          <span className="flex items-center gap-2">
+            <Check size={14} /> {notice}
+          </span>
+          <button type="button" className="btn-ghost px-2 py-1 text-accent-200" onClick={() => setNotice(null)}>
+            Dismiss
+          </button>
         </div>
       )}
       {error && (
-        <div className="mb-4 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2.5 text-xs text-amber-100" role="alert" data-testid="cart-error">
+        <div className="mb-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2.5 text-xs text-amber-100" role="alert" data-testid="cart-error">
           {error}
         </div>
       )}
 
-      <section className="panel p-4 sm:p-5" aria-label="Cart price summary" data-testid="cart-summary">
-        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+      <section className="panel p-4 sm:p-5" aria-label="Cart total" data-testid="cart-summary">
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-400">Cart total after adjustments</p>
-            <p className="num mt-1 text-4xl font-extrabold tracking-tight text-white sm:text-5xl" data-testid="cart-total-eur">
-              {summary.adjustedTotalEur != null ? formatEur(summary.adjustedTotalEur) : 'No price available'}
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-accent-300">Total to pay</p>
+            <p className="num mt-0.5 text-[2.7rem] font-black leading-none tracking-tight text-white sm:text-6xl" data-testid="cart-total-eur">
+              {totalDisplay}
             </p>
-            <p className="num mt-1.5 text-lg font-bold text-ink-100" data-testid="cart-total-sek">
-              {sek.amountSek != null
-                ? `In SEK: ${formatSek(sek.amountSek)}`
-                : fxLoading
-                  ? 'SEK: loading rate…'
-                  : sek.rate == null
-                    ? 'SEK: unavailable'
-                    : 'SEK: —'}
-            </p>
-            <p className="mt-1 max-w-xl text-[11px] leading-relaxed text-ink-400" data-testid="cart-rate-note">
-              {rateLine()}
-            </p>
+            <div className="mt-2.5">
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-ink-400">Total to pay in SEK</p>
+              <p className="num mt-0.5 text-xl font-extrabold text-ink-50" data-testid="cart-total-sek">
+                {sekDisplay}
+              </p>
+              <p className="mt-1 max-w-xl text-[11px] leading-relaxed text-ink-400" data-testid="cart-rate-note">
+                {rateLine()}
+              </p>
+              <button
+                type="button"
+                className="btn-ghost mt-0.5 min-h-[36px] px-1 text-[11px] text-accent-200"
+                onClick={() => void refreshRate()}
+                disabled={fxLoading}
+                data-testid="cart-rate-refresh"
+              >
+                {fxLoading ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
+                Refresh exchange rate
+              </button>
+            </div>
             {fx?.stale && (
-              <p className="mt-1.5 rounded-lg border border-amber-400/30 bg-amber-400/10 px-2.5 py-1.5 text-[11px] leading-relaxed text-amber-100" data-testid="cart-rate-warning">
+              <p
+                className="mt-1 rounded-lg border border-amber-400/30 bg-amber-400/10 px-2.5 py-1.5 text-[11px] leading-relaxed text-amber-100"
+                data-testid="cart-rate-warning"
+              >
                 <AlertTriangle size={12} className="mr-1 inline" />
-                The exchange-rate service could not be reached. The saved rate above is older than 12 hours. Treat the SEK
-                total as an estimate until the rate refreshes.
+                The exchange-rate service could not be reached. The saved rate is older than 12 hours, so PokeScan does
+                not show a SEK total. Treat it as unavailable until the rate refreshes.
               </p>
             )}
             {!fxLoading && (!fx || !fx.rate) && (
-              <p className="mt-1.5 rounded-lg border border-amber-400/30 bg-amber-400/10 px-2.5 py-1.5 text-[11px] leading-relaxed text-amber-100" data-testid="cart-rate-unavailable">
+              <p
+                className="mt-1 rounded-lg border border-amber-400/30 bg-amber-400/10 px-2.5 py-1.5 text-[11px] leading-relaxed text-amber-100"
+                data-testid="cart-rate-unavailable"
+              >
                 No exchange rate is available, so PokeScan does not show a SEK total. EUR totals remain correct.
               </p>
             )}
-            <button
-              type="button"
-              className="btn-ghost mt-1 min-h-[36px] px-1 text-[11px] text-accent-200"
-              onClick={() => void refreshRate()}
-              disabled={fxLoading}
-              data-testid="cart-rate-refresh"
-            >
-              {fxLoading ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
-              Refresh exchange rate
-            </button>
           </div>
 
-          <div className="grid min-w-[190px] flex-1 grid-cols-2 gap-2 sm:max-w-xs" data-testid="cart-counts">
+          <div className="grid grid-cols-2 gap-2 self-start" data-testid="cart-counts">
             <div className="rounded-xl border border-ink-700 bg-ink-950/50 px-3 py-2.5">
-              <p className="num text-2xl font-extrabold text-white" data-testid="cart-card-count">{summary.cardCount}</p>
-              <p className="text-[10px] text-ink-400">Cards (lines)</p>
-            </div>
-            <div className="rounded-xl border border-ink-700 bg-ink-950/50 px-3 py-2.5">
-              <p className="num text-2xl font-extrabold text-white" data-testid="cart-total-quantity">{summary.totalQuantity}</p>
-              <p className="text-[10px] text-ink-400">Total quantity</p>
-            </div>
-            <div className="rounded-xl border border-ink-700 bg-ink-950/50 px-3 py-2.5">
-              <p className="num text-base font-bold text-white" data-testid="cart-original-total">
-                {summary.originalTotalEur != null ? formatEur(summary.originalTotalEur) : '—'}
+              <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-400">Market value</p>
+              <p className="num mt-0.5 text-lg font-extrabold text-white" data-testid="cart-original-total">
+                {marketDisplay}
               </p>
-              <p className="text-[10px] text-ink-400">Original total</p>
             </div>
             <div className="rounded-xl border border-ink-700 bg-ink-950/50 px-3 py-2.5">
-              <p
-                className={`num text-base font-bold ${
-                  summary.differenceEur == null
-                    ? 'text-ink-300'
-                    : summary.differenceEur > 0
-                      ? 'text-accent-200'
-                      : summary.differenceEur < 0
-                        ? 'text-rose-200'
-                        : 'text-white'
-                }`}
-                data-testid="cart-difference"
-              >
-                {differenceText(summary.differenceEur, summary.differenceDirection)}
+              <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-400">Number of cards</p>
+              <p className="num mt-0.5 text-lg font-extrabold text-white" data-testid="cart-card-count">
+                {summary.cardCount}
               </p>
-              <p className="text-[10px] text-ink-400">Difference vs original</p>
+              <p className="text-[10px] text-ink-500">Total quantity {summary.totalQuantity}</p>
+            </div>
+            <div className="col-span-2 rounded-xl border border-accent-500/30 bg-accent-500/[0.07] px-3 py-2.5">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-accent-200">
+                Percentage you're buying at
+              </p>
+              <p className="num mt-0.5 text-3xl font-black text-white" data-testid="cart-applied-percentage">
+                {formatPurchasePercentage(purchasePct)}
+              </p>
+              <p className="mt-0.5 text-[11px] text-ink-300" data-testid="cart-math-line">
+                {emptyCart
+                  ? 'No cards in Cart.'
+                  : hasOverride || hasConditionValue
+                    ? summary.totalToPayEur != null
+                      ? `Adjusted total ${formatEur(summary.totalToPayEur)} to pay after your card overrides${hasConditionValue ? ' and condition values' : ''}.`
+                      : 'No priced cards yet.'
+                    : summary.marketValueEur != null && summary.totalToPayEur != null
+                      ? `${formatEur(summary.marketValueEur)} market value × ${formatPurchasePercentage(purchasePct)} = ${formatEur(summary.totalToPayEur)} to pay`
+                      : 'No priced cards yet.'}
+              </p>
+              {!emptyCart && summary.differenceEur != null && summary.differenceEur < 0 && (
+                <p className="mt-0.5 text-[11px] font-semibold text-accent-200" data-testid="cart-difference">
+                  You save {formatEur(Math.abs(summary.differenceEur))} vs market value
+                </p>
+              )}
             </div>
           </div>
         </div>
 
-        <div className="mt-4 rounded-2xl border border-ink-700 bg-ink-950/45 p-3.5 sm:p-4" data-testid="cart-percentage-panel">
+        <div className="mt-4 rounded-2xl border border-ink-700 bg-ink-950/45 p-3 sm:p-3.5" data-testid="cart-percentage-panel">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-400">Percentage adjustment for whole cart</p>
-            <p className="num text-lg font-extrabold text-white" data-testid="cart-applied-percentage">{formatAdjustmentPercent(appliedPct)}</p>
+            <p className="text-xs font-bold uppercase tracking-[0.12em] text-ink-200">Percentage you're buying at</p>
+            <p className="text-[11px] text-ink-400">{purchasePercentageDescription(purchasePct)}</p>
           </div>
-          <div className="mt-2.5 flex flex-wrap gap-2" role="group" aria-label="Common cart percentage adjustments">
-            {ADJUSTMENT_PRESETS.map((preset) => {
-              const active = appliedPct === preset;
+          <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Purchase percentage presets">
+            {PURCHASE_PERCENTAGE_PRESETS.map((preset) => {
+              const active = purchasePct === preset;
               return (
                 <button
                   key={preset}
                   type="button"
                   aria-pressed={active}
-                  className={`num min-h-[44px] min-w-[54px] rounded-xl border px-3 text-sm font-bold transition-colors ${
-                    active ? 'border-accent-400 bg-accent-400 text-ink-950' : 'border-ink-600 bg-ink-900/60 text-ink-100 hover:border-ink-400'
+                  className={`num min-h-[46px] min-w-[52px] flex-1 rounded-xl border px-2 text-sm font-bold transition-colors sm:flex-none ${
+                    active
+                      ? 'border-accent-400 bg-accent-400 text-ink-950'
+                      : 'border-ink-600 bg-ink-900/60 text-ink-100 hover:border-ink-400'
                   }`}
-                  onClick={() => applyPreset(preset)}
-                  data-testid={`cart-adjust-${preset}`}
+                  onClick={() => applyPercentage(preset)}
+                  data-testid={`cart-buy-pct-${preset}`}
                 >
                   {preset}%
                 </button>
               );
             })}
-            <div className="flex min-w-[170px] flex-1 items-end gap-2">
-              <div className="min-w-0 flex-1">
-                <label htmlFor="cart-custom-percent" className="label text-[10px]">Custom %</label>
+          </div>
+          <div className="mt-2 flex flex-wrap items-end gap-2">
+            <div className="min-w-[140px] flex-1 sm:max-w-[210px]">
+              <label htmlFor="cart-custom-percent" className="label text-[10px]">
+                Custom purchase % (1–100)
+              </label>
+              <div className="flex items-center gap-1.5">
                 <input
                   id="cart-custom-percent"
-                  className="field num h-11 text-sm"
+                  className="field num h-11 min-w-0 flex-1 text-sm"
                   inputMode="decimal"
+                  placeholder="75"
                   value={percentInput}
                   onChange={(event) => setPercentInput(event.target.value)}
                   onKeyDown={(event) => {
@@ -844,24 +878,29 @@ export default function CartPage() {
                   }}
                   data-testid="cart-custom-percent"
                 />
+                <span className="num text-sm font-bold text-ink-300">%</span>
+                <button
+                  type="button"
+                  className="btn-secondary h-11 px-3 text-xs"
+                  onClick={applyCustomPercentage}
+                  data-testid="cart-apply-percent"
+                >
+                  Apply
+                </button>
               </div>
-              <button type="button" className="btn-secondary h-11 px-3 text-xs" onClick={applyCustomPercentage} data-testid="cart-apply-percent">
-                Apply
-              </button>
             </div>
           </div>
-          <p className="mt-2 text-xs font-semibold text-ink-100" data-testid="cart-adjust-direction">
-            {adjustmentDirection(appliedPct)}
+          {percentError && <p className="mt-1.5 text-xs text-rose-300" role="alert" data-testid="cart-percent-error">{percentError}</p>}
+          <p className="mt-2 text-[11px] leading-relaxed text-ink-400">
+            Market value × purchase percentage = total to pay. Example: €4.00 at 75% = €3.00. The cart percentage applies
+            to every card unless a card has its own override in Advanced.
           </p>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-ink-400">
-            Negative lowers the price; positive raises it. Applies to every priced card unless that card has its own
-            percentage override.
-          </p>
-          {percentError && <p className="mt-1.5 text-xs text-rose-300" role="alert">{percentError}</p>}
         </div>
 
-        <div className="mt-4 rounded-2xl border border-ink-700 bg-ink-950/45 p-3.5 sm:p-4" data-testid="cart-cost-panel">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-400">Purchase cost and profit</p>
+        <details className="mt-3 rounded-2xl border border-ink-700 bg-ink-950/45 p-3 sm:p-3.5" data-testid="cart-cost-panel">
+          <summary className="flex min-h-[44px] cursor-pointer items-center text-xs font-semibold text-ink-300">
+            Purchase cost and profit (optional)
+          </summary>
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
             <div>
               <p className="num text-lg font-extrabold text-white" data-testid="cart-purchase-cost">
@@ -873,7 +912,7 @@ export default function CartPage() {
               <p className="num text-lg font-extrabold text-white" data-testid="cart-estimated-value">
                 {summary.estimatedValueEur != null ? formatEur(summary.estimatedValueEur) : '—'}
               </p>
-              <p className="text-[10px] text-ink-400">Estimated value (adjusted)</p>
+              <p className="text-[10px] text-ink-400">Estimated value (total to pay)</p>
             </div>
             <div>
               <p
@@ -901,11 +940,8 @@ export default function CartPage() {
             </div>
           </div>
           <p className="mt-2 text-[11px] leading-relaxed text-ink-400">
-            {summary.purchaseCostTotalEur == null
-              ? 'Enter what you paid on each card to see total cost, profit or loss. Percentage adjustment is not profit margin.'
-              : summary.profitLossPct == null && summary.purchaseCostTotalEur === 0
-                ? 'Purchase cost is €0.00, so a profit or loss percentage cannot be calculated.'
-                : 'Profit / loss compares adjusted value with your entered purchase cost. It is separate from the percentage adjustment.'}
+            Enter purchase cost per card in the card's Advanced section. Profit / loss compares total to pay with your
+            entered cost. It is separate from the purchase percentage.
           </p>
           {summary.purchaseCostTotalEur != null && (summary.missingCostItems > 0 || summary.unpricedCards > 0) && (
             <p className="mt-1 text-[11px] leading-relaxed text-amber-200/85" data-testid="cart-cost-coverage">
@@ -913,31 +949,41 @@ export default function CartPage() {
                 ? `${summary.missingCostItems} card${summary.missingCostItems === 1 ? ' has' : 's have'} no purchase cost entered. `
                 : ''}
               {summary.unpricedCards > 0
-                ? `${summary.unpricedCards} card${summary.unpricedCards === 1 ? ' has' : 's have'} no price and is not in the estimated value.`
+                ? `${summary.unpricedCards} card${summary.unpricedCards === 1 ? ' has' : 's have'} no price and is not in the total.`
                 : ''}
             </p>
           )}
-        </div>
+        </details>
 
         <p className="mt-3 text-[11px] leading-relaxed text-ink-500" data-testid="cart-price-transparency">
-          Prices are Cardmarket Price Guide values, not Lowest Listing. Live Cardmarket listings are not connected.
-          Uncertain cards have no price and are not counted. Total excludes {summary.unpricedCards} unpriced{' '}
-          {summary.unpricedCards === 1 ? 'card' : 'cards'}.
+          Market prices are Cardmarket Price Guide values, not Lowest Listing. Live Cardmarket listings are not
+          connected. Uncertain cards and cards without a verified price show "No price available" and are not counted.
+          {summary.unpricedCards > 0 ? ` ${summary.unpricedCards} unpriced card${summary.unpricedCards === 1 ? '' : 's'} excluded.` : ''}
         </p>
       </section>
 
-      <div className="mt-6 mb-3 flex flex-wrap items-end justify-between gap-2">
+      <div className="mt-5 mb-2 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <p className="eyebrow">Cart items</p>
+          <p className="eyebrow">Cards in Cart</p>
           <h2 className="mt-0.5 text-lg font-bold tracking-tight text-white">
-            {summary.cardCount === 0 ? 'No cards yet' : `${summary.cardCount} card${summary.cardCount === 1 ? '' : 's'} · ${summary.totalQuantity} in total`}
+            {summary.cardCount === 0
+              ? 'No cards yet'
+              : `${summary.cardCount} card${summary.cardCount === 1 ? '' : 's'} · ${summary.totalQuantity} in total`}
           </h2>
         </div>
         <p className="text-[11px] text-ink-500" aria-live="polite" data-testid="cart-save-state">
-          {saveState === 'saving' && <><Loader2 size={11} className="mr-1 inline animate-spin" /> Saving to this browser…</>}
-          {saveState === 'saved' && <><Check size={11} className="mr-1 inline text-accent-400" /> Saved in this browser</>}
+          {saveState === 'saving' && (
+            <>
+              <Loader2 size={11} className="mr-1 inline animate-spin" /> Saving…
+            </>
+          )}
+          {saveState === 'saved' && (
+            <>
+              <Check size={11} className="mr-1 inline text-accent-400" /> Saved in this browser
+            </>
+          )}
           {saveState === 'error' && 'Could not save. Your latest change may be lost on refresh.'}
-          {saveState === 'idle' && loaded && 'Cart saved locally in this browser'}
+          {saveState === 'idle' && loaded && 'Saved in this browser'}
         </p>
       </div>
 
@@ -946,38 +992,42 @@ export default function CartPage() {
           <Loader2 size={17} className="animate-spin text-accent-400" /> Loading your Cart…
         </div>
       ) : items.length === 0 ? (
-        <div className="panel flex flex-col items-center px-6 py-10 text-center" data-testid="cart-empty">
+        <div className="panel flex flex-col items-center px-6 py-9 text-center" data-testid="cart-empty">
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-ink-600 bg-ink-800 text-accent-300">
             <ShoppingCart size={24} />
           </span>
-          <h3 className="mt-4 text-base font-semibold text-white">Your cart is empty</h3>
-          <p className="mt-2 max-w-md text-sm leading-relaxed text-ink-400">
-            Scan a card in Photo Scan, or open your collection and press Add to cart on any card. Nothing is added to the
-            Cart until you confirm it.
+          <h3 className="mt-3 text-base font-semibold text-white">Your Cart is empty</h3>
+          <p className="mt-1.5 max-w-md text-sm leading-relaxed text-ink-400">
+            Scan cards in Photo Scan. Verified cards enter the Cart automatically. Uncertain cards wait in Needs Review
+            until you confirm them.
           </p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
-            <a href="#/scan" className="btn-primary min-h-[44px] px-4 text-sm">Scan a card <ArrowRight size={15} /></a>
-            <a href="#/history" className="btn-secondary min-h-[44px] px-4 text-sm">Open collection</a>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <a href="#/scan" className="btn-primary min-h-[48px] px-5 text-sm">
+              Scan cards
+            </a>
+            <a href="#/history" className="btn-secondary min-h-[48px] px-5 text-sm">
+              Open History
+            </a>
           </div>
         </div>
       ) : (
         <div className="space-y-3">
           {items.map((item) => (
-            <CartItemCard
+            <CartItemRow
               key={item.id}
               item={item}
-              globalPct={appliedPct}
+              cartPct={purchasePct}
               correcting={correctingId === item.id}
               onToggleCorrect={() => setCorrectingId((current) => (current === item.id ? null : item.id))}
               onCorrect={(candidate) => handleCorrect(item, candidate)}
               onQuantity={(quantity) => void persistItems(setCartItemQuantity(items, item.id, quantity))}
               onCondition={(condition) => void persistItems(setCartItemCondition(items, item.id, condition))}
-              onConditionAdjustment={(pct) => void persistItems(setCartItemConditionAdjustment(items, item.id, pct))}
+              onConditionValue={(pct) => void persistItems(setCartItemConditionValue(items, item.id, pct))}
               onOverride={(pct) => void persistItems(setCartItemPercentageOverride(items, item.id, pct))}
               onPurchaseCost={(cost) => void persistItems(setCartItemPurchaseCost(items, item.id, cost))}
               onRemove={() => {
                 setCorrectingId(null);
-                setNotice(`${item.card.name} removed from the Cart. Your collection is unchanged.`);
+                setNotice(`${item.card.name} removed from the Cart. Your History is unchanged.`);
                 void persistItems(removeCartItem(items, item.id));
               }}
             />
@@ -986,11 +1036,4 @@ export default function CartPage() {
       )}
     </div>
   );
-}
-
-function differenceText(value: number | null, direction: 'increase' | 'decrease' | 'none' | 'unavailable'): string {
-  if (value == null) return '—';
-  if (direction === 'increase') return `+${formatEur(value)} (increase)`;
-  if (direction === 'decrease') return `${formatEur(value)} (decrease)`;
-  return formatEur(0);
 }

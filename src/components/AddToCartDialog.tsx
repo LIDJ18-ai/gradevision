@@ -3,11 +3,12 @@ import { ArrowRight, Check, Loader2, Minus, Plus, ShoppingCart, X } from 'lucide
 import type { IdentifiedCard, VariantOption } from '@/types';
 import {
   CART_CONDITIONS,
-  addCartItem,
+  addOrIncrementCartItem,
   listCartItems,
   makeCartItem,
   normalizeCartCondition,
-  parseOptionalSignedPercentage,
+  parseOptionalConditionValue,
+  parseOptionalPurchasePercentage,
   parsePurchaseCostInput,
   replaceCartItems,
   type CartConditionCode,
@@ -46,12 +47,12 @@ export default function AddToCartDialog({
   const [condition, setCondition] = useState<CartConditionCode>(normalizeCartCondition(draft.condition));
   const [quantity, setQuantity] = useState(1);
   const [costInput, setCostInput] = useState('');
-  const [conditionAdjInput, setConditionAdjInput] = useState('');
+  const [conditionValueInput, setConditionValueInput] = useState('');
   const [overrideInput, setOverrideInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
-  const [duplicate, setDuplicate] = useState(false);
+  const [addedText, setAddedText] = useState('Added to your Cart.');
 
   useEffect(() => {
     if (!open) return;
@@ -66,11 +67,11 @@ export default function AddToCartDialog({
     setCondition(normalizeCartCondition(draft.condition));
     setQuantity(1);
     setCostInput('');
-    setConditionAdjInput('');
+    setConditionValueInput('');
     setOverrideInput('');
     setError(null);
     setAdded(false);
-    setDuplicate(false);
+    setAddedText('Added to your Cart.');
     setOpen(true);
   };
 
@@ -81,14 +82,14 @@ export default function AddToCartDialog({
       setError('Enter a purchase cost of €0 or more, for example 12.50.');
       return;
     }
-    const condAdj = parseOptionalSignedPercentage(conditionAdjInput);
-    if (condAdj === 'invalid') {
-      setError('Condition adjustment must be between -90% and 100%, for example -15.');
+    const conditionValue = parseOptionalConditionValue(conditionValueInput);
+    if (conditionValue === 'invalid') {
+      setError('Condition value must be a positive percentage from 1 to 100. Leave it empty for 100%.');
       return;
     }
-    const override = parseOptionalSignedPercentage(overrideInput);
+    const override = parseOptionalPurchasePercentage(overrideInput);
     if (override === 'invalid') {
-      setError('Card percentage must be between -90% and 100%, for example -10.');
+      setError('Card purchase percentage must be from 1 to 100, for example 80.');
       return;
     }
     setBusy(true);
@@ -116,18 +117,22 @@ export default function AddToCartDialog({
           condition,
           quantity,
           purchaseCostEur: cost,
-          conditionAdjustmentPct: condAdj,
+          conditionValuePct: conditionValue,
           percentageOverride: override,
         }
       );
       const existing = await listCartItems();
-      const next = addCartItem(existing, item);
-      if (!next.added) {
-        setDuplicate(true);
-        setError('This exact card is already in your Cart. Change its quantity in the Cart instead.');
+      const result = addOrIncrementCartItem(existing, item);
+      if (result.status === 'duplicate-source') {
+        setError('This photo is already in your Cart. Not added again.');
         return;
       }
-      await replaceCartItems(next.items);
+      await replaceCartItems(result.items);
+      setAddedText(
+        result.status === 'incremented'
+          ? `Added another copy. Quantity is now ${result.quantity}.`
+          : 'Added to your Cart.'
+      );
       setAdded(true);
     } catch (addError) {
       setError(addError instanceof Error ? addError.message : 'The card could not be saved to the Cart.');
@@ -176,8 +181,8 @@ export default function AddToCartDialog({
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="eyebrow text-accent-300">Add to cart</p>
-                <h2 className="mt-1 text-lg font-bold tracking-tight text-white">Edit this card first</h2>
+                <p className="eyebrow text-accent-300">Add to Cart</p>
+                <h2 className="mt-1 text-lg font-bold tracking-tight text-white">Add {draft.card.name}</h2>
               </div>
               <button
                 type="button"
@@ -216,7 +221,7 @@ export default function AddToCartDialog({
             {added ? (
               <div className="mt-4">
                 <p className="flex items-center gap-2 rounded-xl border border-accent-500/30 bg-accent-500/10 px-3 py-2.5 text-sm text-accent-100" data-testid="cart-dialog-added">
-                  <Check size={16} /> Added to your Cart. Your collection is unchanged.
+                  <Check size={16} /> {addedText} Your collection is unchanged.
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <a className="btn-primary min-h-[44px] px-4 text-sm" href="#/cart" onClick={() => setOpen(false)} data-testid="cart-dialog-view">
@@ -290,22 +295,22 @@ export default function AddToCartDialog({
                     />
                   </div>
                   <div>
-                    <label htmlFor="cart-dialog-condition-adjust" className="label">
-                      Your condition adjustment (%)
+                    <label htmlFor="cart-dialog-condition-value" className="label">
+                      Condition value (%, optional)
                     </label>
                     <input
-                      id="cart-dialog-condition-adjust"
+                      id="cart-dialog-condition-value"
                       className="field num h-11 text-sm"
                       inputMode="decimal"
-                      placeholder="0"
-                      value={conditionAdjInput}
-                      onChange={(event) => setConditionAdjInput(event.target.value)}
+                      placeholder="100"
+                      value={conditionValueInput}
+                      onChange={(event) => setConditionValueInput(event.target.value)}
                       data-testid="cart-dialog-condition-adjust"
                     />
                   </div>
                   <div className="sm:col-span-2">
                     <label htmlFor="cart-dialog-override" className="label">
-                      Card percentage override (%)
+                      Card purchase percentage (%, optional)
                     </label>
                     <input
                       id="cart-dialog-override"
@@ -317,24 +322,19 @@ export default function AddToCartDialog({
                       data-testid="cart-dialog-override"
                     />
                     <p className="mt-1 text-[10px] leading-relaxed text-ink-500">
-                      Negative lowers the price; positive raises it. The Cart percentage applies when this is empty.
+                      Enter the positive percentage you will pay, from 1 to 100. The Cart percentage applies when this is empty.
                     </p>
                   </div>
                 </div>
 
                 <p className="mt-3 text-[11px] leading-relaxed text-ink-400">
                   Reference prices come from Cardmarket Price Guide when available and are never called Lowest
-                  Listing. PokeScan does not invent a condition price: any condition adjustment is your own estimate.
+                  Listing. PokeScan does not invent a condition price: any condition value is your own estimate.
                 </p>
 
                 {error && (
                   <div role="alert" className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs leading-relaxed text-amber-100" data-testid="cart-dialog-error">
                     {error}
-                    {duplicate && (
-                      <a className="ml-1 font-semibold text-accent-300 underline" href="#/cart" data-testid="cart-dialog-duplicate-link">
-                        Open cart
-                      </a>
-                    )}
                   </div>
                 )}
 

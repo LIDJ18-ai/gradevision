@@ -1,34 +1,38 @@
 import { describe, expect, it } from 'vitest';
-import type { ConditionCode, IdentifiedCard, VariantOption } from '@/types';
+import type { IdentifiedCard, VariantOption } from '@/types';
 import type { ExchangeRateResult } from '@/lib/currency';
 import type { CartDraft, CartItem } from '@/lib/cart';
 import {
   CART_CONDITIONS,
-  addCartItem,
-  adjustmentDirection,
+  addOrIncrementCartItem,
+  buildAutoCartItemFromCollectionEntry,
   buildCartItemFromCollectionEntry,
   calculateCartLine,
   cartConditionLabel,
   cartDraftFromCollectionEntry,
   convertCartToSek,
   correctCartItemCard,
-  formatAdjustmentPercent,
+  formatPurchasePercentage,
   loadCartSettings,
   makeCartItem,
   normalizeCartCondition,
-  parseOptionalSignedPercentage,
+  parseOptionalConditionValue,
+  parseOptionalPurchasePercentage,
   parsePurchaseCostInput,
-  parseSignedPercentage,
+  parsePurchasePercentage,
+  purchasePercentageDescription,
   removeCartItem,
   sanitizeCartItem,
   sanitizeCartItems,
+  sanitizeCartSettings,
   saveCartSettings,
   setCartItemCondition,
-  setCartItemConditionAdjustment,
+  setCartItemConditionValue,
   setCartItemPercentageOverride,
   setCartItemPurchaseCost,
   setCartItemQuantity,
   summarizeCart,
+  undoCartAdditions,
   type CartSettings,
 } from '@/lib/cart';
 import { exactCardImageBase } from '@/lib/cardImage';
@@ -118,220 +122,182 @@ const fx = (rate: number | null, stale = false): ExchangeRateResult => ({
   error: stale ? 'Showing the last saved rate.' : null,
 });
 
-describe('Phase 19 Cart percentage input and condition codes', () => {
-  it('parses signed percentages and purchase costs without guessing', () => {
-    expect(parseSignedPercentage('-10')).toBe(-10);
-    expect(parseSignedPercentage('+5')).toBe(5);
-    expect(parseSignedPercentage('5,5')).toBe(5.5);
-    expect(parseSignedPercentage('0')).toBe(0);
-    expect(parseSignedPercentage('')).toBeNull();
-    expect(parseSignedPercentage('abc')).toBeNull();
-    expect(parseSignedPercentage('-91')).toBeNull();
-    expect(parseSignedPercentage('101')).toBeNull();
-    expect(parseOptionalSignedPercentage('')).toBeNull();
-    expect(parseOptionalSignedPercentage('bad')).toBe('invalid');
+describe('Phase 19/20 Cart pricing, conditions and currency', () => {
+  it('uses six conditions with PL for Played and defaults to NM', () => {
+    expect(CART_CONDITIONS.map((condition) => condition.code)).toEqual(['NM', 'EX', 'GD', 'LP', 'PL', 'PO']);
+    expect(normalizeCartCondition(undefined)).toBe('NM');
+    expect(normalizeCartCondition('MP')).toBe('PL');
+    expect(cartConditionLabel('PL')).toMatch(/Played/);
+    expect(itemFor().condition).toBe('NM');
+  });
+
+  it('does not invent condition prices when the condition changes', () => {
+    const item = itemFor(makeCard({ variants: [variantFor(100)] }));
+    const changed = setCartItemCondition([item], item.id, 'PO')[0];
+    expect(changed.condition).toBe('PO');
+    expect(changed.price?.amountEur).toBe(100);
+    expect(calculateCartLine(changed, 100).finalUnitEur).toBe(100);
+  });
+
+  it('applies a positive purchase percentage to the market value', () => {
+    const item = itemFor(makeCard({ variants: [variantFor(100)] }));
+    expect(calculateCartLine(item, 80).finalUnitEur).toBe(80);
+    expect(calculateCartLine(item, 100).finalUnitEur).toBe(100);
+    const cheaper = itemFor(makeCard({ variants: [variantFor(4)] }));
+    expect(calculateCartLine(cheaper, 75).finalUnitEur).toBe(3);
+    expect(calculateCartLine(itemFor(makeCard({ variants: [variantFor(20)] })), 90).finalUnitEur).toBe(18);
+    expect(calculateCartLine(itemFor(makeCard({ variants: [variantFor(10)] })), 100).finalUnitEur).toBe(10);
+  });
+
+  it('summarizes market value, total to pay, card count and quantity', () => {
+    const first = itemFor(makeCard({ variants: [variantFor(100)] }), { quantity: 2 });
+    const second = makeCartItem(
+      draftFor(makeCard({ key: 'en:base1-4', id: 'base1-4', variants: [variantFor(50, 'other')] })),
+      { quantity: 1 }
+    );
+    const summary = summarizeCart([first, second], 80);
+    expect(summary.cardCount).toBe(2);
+    expect(summary.totalQuantity).toBe(3);
+    expect(summary.marketValueEur).toBe(250);
+    expect(summary.totalToPayEur).toBe(200);
+    expect(summary.differenceEur).toBe(-50);
+    expect(summary.differenceDirection).toBe('decrease');
+  });
+
+  it('rounds per unit in cents and multiplies by quantity', () => {
+    const item = itemFor(makeCard({ variants: [variantFor(4)] }), { quantity: 3 });
+    const line = calculateCartLine(item, 75);
+    expect(line.finalUnitEur).toBe(3);
+    expect(line.lineFinalEur).toBe(9);
+
+    const odd = itemFor(makeCard({ variants: [variantFor(10.05)] }), { quantity: 2 });
+    const oddLine = calculateCartLine(odd, 75);
+    expect(oddLine.finalUnitEur).toBe(7.54);
+    expect(oddLine.lineFinalEur).toBe(15.08);
+  });
+
+  it('applies a per-card purchase percentage override', () => {
+    const item = itemFor(makeCard({ variants: [variantFor(100)] }));
+    const overridden = setCartItemPercentageOverride([item], item.id, 60)[0];
+    const line = calculateCartLine(overridden, 80);
+    expect(line.usesOverride).toBe(true);
+    expect(line.purchasePercentage).toBe(60);
+    expect(line.finalUnitEur).toBe(60);
+    const cleared = setCartItemPercentageOverride([overridden], item.id, null)[0];
+    expect(calculateCartLine(cleared, 80).finalUnitEur).toBe(80);
+    expect(setCartItemPercentageOverride([item], item.id, 0)[0].percentageOverride).toBe(1);
+    expect(setCartItemPercentageOverride([item], item.id, 150)[0].percentageOverride).toBe(100);
+  });
+
+  it('supports an optional positive condition value without calling it a market price', () => {
+    const item = itemFor(makeCard({ variants: [variantFor(100)] }));
+    const withCondition = setCartItemConditionValue([item], item.id, 85)[0];
+    expect(withCondition.conditionValuePct).toBe(85);
+    expect(calculateCartLine(withCondition, 80).finalUnitEur).toBe(68);
+    expect(calculateCartLine(setCartItemConditionValue([item], item.id, null)[0], 80).finalUnitEur).toBe(80);
+    expect(setCartItemConditionValue([item], item.id, 500)[0].conditionValuePct).toBeNull();
+  });
+
+  it('parses positive purchase percentages and rejects negative discounts', () => {
+    expect(parsePurchasePercentage('75')).toBe(75);
+    expect(parsePurchasePercentage('80,5')).toBe(80.5);
+    expect(parsePurchasePercentage('100')).toBe(100);
+    expect(parsePurchasePercentage('-20')).toBeNull();
+    expect(parsePurchasePercentage('0')).toBeNull();
+    expect(parsePurchasePercentage('101')).toBeNull();
+    expect(parsePurchasePercentage('abc')).toBeNull();
+    expect(parseOptionalPurchasePercentage('')).toBeNull();
+    expect(parseOptionalPurchasePercentage('bad')).toBe('invalid');
+    expect(parseOptionalConditionValue('')).toBeNull();
+    expect(parseOptionalConditionValue('-10')).toBe('invalid');
+    expect(formatPurchasePercentage(80)).toBe('80%');
+    expect(formatPurchasePercentage(72.5)).toBe('72.5%');
+    expect(purchasePercentageDescription(80)).toMatch(/Buying at 80% of market value/);
+    expect(purchasePercentageDescription(80)).not.toContain('-');
+  });
+
+  it('parses purchase cost and handles zero cost profit percentage safely', () => {
     expect(parsePurchaseCostInput('')).toBeNull();
     expect(parsePurchaseCostInput('12,50')).toBe(12.5);
     expect(parsePurchaseCostInput('0')).toBe(0);
     expect(parsePurchaseCostInput('-1')).toBe('invalid');
     expect(parsePurchaseCostInput('abc')).toBe('invalid');
-  });
 
-  it('labels increases, decreases and no adjustment clearly', () => {
-    expect(formatAdjustmentPercent(-10)).toBe('-10%');
-    expect(formatAdjustmentPercent(5.5)).toBe('+5.5%');
-    expect(formatAdjustmentPercent(0)).toBe('0%');
-    expect(adjustmentDirection(-10)).toMatch(/decrease by 10%/);
-    expect(adjustmentDirection(5)).toMatch(/increase by 5%/);
-    expect(adjustmentDirection(0)).toMatch(/No percentage adjustment/);
-  });
-
-  it('offers NM, EX, GD, LP, PL and PO and maps old MP to PL', () => {
-    expect(CART_CONDITIONS.map((item) => item.code)).toEqual(['NM', 'EX', 'GD', 'LP', 'PL', 'PO']);
-    expect(CART_CONDITIONS.find((item) => item.code === 'PL')?.label).toBe('Played');
-    expect(normalizeCartCondition('MP')).toBe('PL');
-    expect(normalizeCartCondition('LP')).toBe('LP');
-    expect(normalizeCartCondition('unknown')).toBe('NM');
-    expect(cartConditionLabel('MP')).toBe('Played (PL)');
-  });
-});
-
-describe('Phase 19 Cart price calculations', () => {
-  it('calculates original price, condition adjustment, cart percentage and difference', () => {
-    const item = itemFor(makeCard({ variants: [variantFor(100)] }), { conditionAdjustmentPct: -10 });
-    const line = calculateCartLine(item, -10);
-    expect(line.referenceEur).toBe(100);
-    expect(line.conditionAdjustedEur).toBe(90);
-    expect(line.conditionDifferenceEur).toBe(-10);
-    expect(line.finalUnitEur).toBe(81);
-    expect(line.percentageAdjustmentEur).toBe(-9);
-    expect(line.unitDifferenceEur).toBe(-19);
-    expect(line.usesOverride).toBe(false);
-  });
-
-  it('uses a per-card percentage override and can increase the price', () => {
-    const item = itemFor(makeCard({ variants: [variantFor(100)] }), { percentageOverride: 5 });
-    const line = calculateCartLine(item, -10);
-    expect(line.usesOverride).toBe(true);
-    expect(line.effectivePct).toBe(5);
-    expect(line.finalUnitEur).toBe(105);
-    expect(line.unitDifferenceEur).toBe(5);
-  });
-
-  it('keeps quantity, line totals and purchase-cost profit separate from percentage adjustment', () => {
-    const item = itemFor(makeCard({ variants: [variantFor(100)] }), {
-      quantity: 2,
-      purchaseCostEur: 50,
-      conditionAdjustmentPct: -10,
-    });
-    const line = calculateCartLine(item, -10);
-    expect(line.lineQuantity).toBe(2);
-    expect(line.lineReferenceEur).toBe(200);
-    expect(line.lineFinalEur).toBe(162);
-    expect(line.lineDifferenceEur).toBe(-38);
-    expect(line.linePurchaseCostEur).toBe(100);
-    expect(line.lineProfitLossEur).toBe(62);
-    expect(line.profitLossPct).toBe(62);
-  });
-
-  it('rounds money in whole cents', () => {
-    const item = itemFor(makeCard({ variants: [variantFor(19.99)] }));
-    const line = calculateCartLine(item, -15);
-    expect(line.finalUnitEur).toBe(16.99);
-    expect(line.percentageAdjustmentEur).toBe(-3);
-    expect(line.unitDifferenceEur).toBe(-3);
-  });
-
-  it('summarizes cards, quantity, original total, adjusted total and difference', () => {
-    const first = itemFor(makeCard({ variants: [variantFor(100)] }), { quantity: 2, purchaseCostEur: 50 });
-    const second = makeCartItem(
-      draftFor(
-        makeCard({
-          key: 'en:base4-2',
-          id: 'base4-2',
-          name: 'Blastoise',
-          localId: '2',
-          imageBase: 'https://assets.tcgdex.net/en/base/base4/2',
-          variants: [variantFor(50, 'holo-2')],
-        })
-      ),
-      {},
-      '2026-12-23T10:01:00.000Z'
-    );
-    const summary = summarizeCart([first, second], -10);
-    expect(summary.cardCount).toBe(2);
-    expect(summary.totalQuantity).toBe(3);
-    expect(summary.originalTotalEur).toBe(250);
-    expect(summary.adjustedTotalEur).toBe(225);
-    expect(summary.differenceEur).toBe(-25);
-    expect(summary.differenceDirection).toBe('decrease');
-    expect(summary.purchaseCostTotalEur).toBe(100);
-    expect(summary.costedItems).toBe(1);
-    expect(summary.missingCostItems).toBe(1);
-    expect(summary.estimatedValueEur).toBe(225);
-    expect(summary.valueMinusCostEur).toBe(125);
-    expect(summary.profitLossPct).toBe(125);
-  });
-
-  it('excludes uncertain cards and cards without a price from totals and profit', () => {
-    const priced = itemFor(makeCard({ variants: [variantFor(100)] }), { purchaseCostEur: 40 });
-    const uncertain = makeCartItem(draftFor(makeCard({ variants: [variantFor(100)] }), 'uncertain'));
-    expect(uncertain.price).toBeNull();
-    const summary = summarizeCart([priced, uncertain], -10);
-    expect(summary.cardCount).toBe(2);
-    expect(summary.totalQuantity).toBe(2);
-    expect(summary.pricedCards).toBe(1);
-    expect(summary.unpricedCards).toBe(1);
-    expect(summary.pricedQuantity).toBe(1);
-    expect(summary.unpricedQuantity).toBe(1);
-    expect(summary.originalTotalEur).toBe(100);
-    expect(summary.adjustedTotalEur).toBe(90);
-    expect(summary.purchaseCostTotalEur).toBe(40);
-    expect(summary.valueMinusCostEur).toBe(50);
-    expect(summary.profitLossPct).toBe(125);
-
-    const allUncertain = summarizeCart([uncertain], -10);
-    expect(allUncertain.originalTotalEur).toBeNull();
-    expect(allUncertain.adjustedTotalEur).toBeNull();
-    expect(allUncertain.differenceDirection).toBe('unavailable');
-    expect(allUncertain.estimatedValueEur).toBeNull();
-    expect(allUncertain.valueMinusCostEur).toBeNull();
-  });
-
-  it('handles zero purchase cost without inventing a profit percentage', () => {
-    const item = itemFor(makeCard({ variants: [variantFor(100)] }), { purchaseCostEur: 0 });
-    const summary = summarizeCart([item], 0);
+    const free = itemFor(makeCard({ variants: [variantFor(100)] }), { purchaseCostEur: 0, quantity: 2 });
+    const summary = summarizeCart([free], 80);
     expect(summary.purchaseCostTotalEur).toBe(0);
-    expect(summary.valueMinusCostEur).toBe(100);
+    expect(summary.valueMinusCostEur).toBe(160);
     expect(summary.profitLossPct).toBeNull();
   });
 
-  it('changes condition without inventing a condition price, and uses only a user-defined adjustment', () => {
-    const original = itemFor(makeCard());
-    const changed = setCartItemCondition([original], original.id, 'LP', '2026-12-23T11:00:00.000Z')[0];
-    expect(changed.condition).toBe('LP');
-    expect(changed.price?.amountEur).toBe(original.price?.amountEur);
-    expect(calculateCartLine(changed, -10).finalUnitEur).toBe(calculateCartLine(original, -10).finalUnitEur);
-
-    const adjusted = setCartItemConditionAdjustment([changed], changed.id, -15)[0];
-    expect(adjusted.condition).toBe('LP');
-    expect(adjusted.conditionAdjustmentPct).toBe(-15);
-    const line = calculateCartLine(adjusted, -10);
-    expect(line.conditionAdjustedEur).toBe(161.69);
-    expect(line.finalUnitEur).toBe(145.52);
+  it('calculates profit and loss from purchase cost, separate from the purchase percentage', () => {
+    const item = itemFor(makeCard({ variants: [variantFor(100)] }), { purchaseCostEur: 50, quantity: 2 });
+    const summary = summarizeCart([item], 80);
+    expect(summary.totalToPayEur).toBe(160);
+    expect(summary.purchaseCostTotalEur).toBe(100);
+    expect(summary.valueMinusCostEur).toBe(60);
+    expect(summary.profitLossPct).toBe(60);
+    const changed = setCartItemPurchaseCost([item], item.id, 90)[0];
+    expect(summarizeCart([changed], 80).valueMinusCostEur).toBe(-20);
+    expect(summarizeCart([changed], 80).profitLossPct).toBe(-11.11);
   });
 
-  it('clamps quantity and clear/set optional per-card fields', () => {
-    const item = itemFor(makeCard());
-    expect(setCartItemQuantity([item], item.id, 0)[0].quantity).toBe(1);
-    expect(setCartItemQuantity([item], item.id, 500)[0].quantity).toBe(99);
-    expect(setCartItemQuantity([item], item.id, 4)[0].quantity).toBe(4);
-    expect(setCartItemPurchaseCost([item], item.id, -5)[0].purchaseCostEur).toBeNull();
-    expect(setCartItemPurchaseCost([item], item.id, 12.5)[0].purchaseCostEur).toBe(12.5);
-    expect(setCartItemPercentageOverride([item], item.id, -20)[0].percentageOverride).toBe(-20);
-    expect(setCartItemPercentageOverride([item], item.id, null)[0].percentageOverride).toBeNull();
-    expect(setCartItemConditionAdjustment([item], item.id, 0)[0].conditionAdjustmentPct).toBeNull();
+  it('excludes uncertain cards and cards without a price from totals and profit', () => {
+    const priced = itemFor(makeCard({ variants: [variantFor(100)] }), { purchaseCostEur: 20 });
+    const uncertain = makeCartItem(draftFor(makeCard({ variants: [variantFor(500)] }), 'uncertain'), { quantity: 2 });
+    const unpriced = itemFor(makeCard({ key: 'en:none-1', id: 'none-1', variants: [variantFor(null, 'none')] }));
+    const summary = summarizeCart([priced, uncertain, unpriced], 80);
+    expect(summary.cardCount).toBe(3);
+    expect(summary.totalQuantity).toBe(4);
+    expect(summary.pricedCards).toBe(1);
+    expect(summary.unpricedCards).toBe(2);
+    expect(summary.totalToPayEur).toBe(80);
+    expect(uncertain.price).toBeNull();
+    expect(unpriced.price).toBeNull();
+    expect(calculateCartLine(uncertain, 80).finalUnitEur).toBeNull();
   });
 
-  it('converts the adjusted total to SEK with a fresh or stale saved rate and never without a rate', () => {
-    const fresh = convertCartToSek(225, fx(11.5));
-    expect(fresh.amountSek).toBe(2587.5);
-    expect(fresh.rate).toBe(11.5);
+  it('converts the total to SEK with fresh, stale and missing rates', () => {
+    const fresh = convertCartToSek(200, fx(11.5));
+    expect(fresh.amountSek).toBe(2300);
     expect(fresh.rateDate).toBe('2026-12-22');
     expect(fresh.stale).toBe(false);
 
-    const stale = convertCartToSek(225, fx(11.5, true));
-    expect(stale.amountSek).toBe(2587.5);
+    const stale = convertCartToSek(200, fx(11.5, true));
     expect(stale.stale).toBe(true);
     expect(stale.error).toMatch(/last saved rate/i);
 
-    const missing = convertCartToSek(225, fx(null));
-    expect(missing.amountSek).toBeNull();
-    expect(missing.rate).toBeNull();
-    expect(missing.error).toBeTruthy();
-
-    const notLoaded = convertCartToSek(225, null);
-    expect(notLoaded.amountSek).toBeNull();
+    expect(convertCartToSek(200, fx(null)).amountSek).toBeNull();
+    expect(convertCartToSek(200, fx(null)).rate).toBeNull();
+    expect(convertCartToSek(200, null).amountSek).toBeNull();
     expect(convertCartToSek(null, fx(11.5)).amountSek).toBeNull();
   });
 });
 
-describe('Phase 19 Cart persistence, duplicates and exact card identity', () => {
-  it('prevents duplicate additions until the user changes quantity', () => {
-    const first = itemFor(makeCard());
-    const duplicate = makeCartItem(draftFor(makeCard()), { condition: 'LP' }, '2026-12-23T10:02:00.000Z');
-    const added = addCartItem([first], duplicate);
-    expect(added.added).toBe(false);
-    expect(added.duplicateOf).toBe(first.id);
-    expect(added.items).toHaveLength(1);
-    expect(added.items[0].condition).toBe('NM');
-
-    const changed = setCartItemQuantity(added.items, first.id, 3);
-    expect(changed[0].quantity).toBe(3);
-    expect(changed).toHaveLength(1);
+describe('Phase 19/20 Cart identity, persistence, copies and correction', () => {
+  it('increases quantity for an intentional second photo of the same exact card', () => {
+    const first = itemFor(makeCard(), { sourceFingerprint: 'photo-a:0:en:base4-4' });
+    const second = itemFor(makeCard(), { sourceFingerprint: 'photo-b:0:en:base4-4' });
+    const result = addOrIncrementCartItem([first], second);
+    expect(result.status).toBe('incremented');
+    expect(result.previousQuantity).toBe(1);
+    expect(result.quantity).toBe(2);
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].quantity).toBe(2);
+    expect(result.items[0].sourceFingerprints).toEqual(['photo-a:0:en:base4-4', 'photo-b:0:en:base4-4']);
   });
 
-  it('allows a different exact printing or variant as its own line', () => {
+  it('blocks the same photograph fingerprint from being processed twice', () => {
+    const first = itemFor(makeCard(), { sourceFingerprint: 'photo-a:0:en:base4-4' });
+    const retry = itemFor(makeCard(), { sourceFingerprint: 'photo-a:0:en:base4-4' });
+    const result = addOrIncrementCartItem([first], retry);
+    expect(result.status).toBe('duplicate-source');
+    expect(result.items).toBe(result.items);
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].quantity).toBe(1);
+  });
+
+  it('keeps a different card or exact printing as its own line', () => {
     const first = itemFor(makeCard());
     const otherCard = makeCard({
       key: 'en:base1-4',
@@ -342,54 +308,75 @@ describe('Phase 19 Cart persistence, duplicates and exact card identity', () => 
       variants: [variantFor(500, 'holo-base1')],
     });
     const other = makeCartItem(draftFor(otherCard), {}, '2026-12-23T10:03:00.000Z');
-    const result = addCartItem([first], other);
-    expect(result.added).toBe(true);
+    const result = addOrIncrementCartItem([first], other);
+    expect(result.status).toBe('added');
     expect(result.items).toHaveLength(2);
   });
 
-  it('keeps a separate item list and removes items without touching another card', () => {
-    const first = itemFor(makeCard());
-    const second = itemFor(makeCard({ key: 'en:base4-2', id: 'base4-2', name: 'Blastoise', variants: [variantFor(50, 'holo-2')] }));
-    const both = [first, second];
-    expect(removeCartItem(both, first.id).map((item) => item.id)).toEqual([second.id]);
+  it('undoes an accidental addition or a quantity increment', () => {
+    const first = itemFor(makeCard(), { sourceFingerprint: 'photo-a:0:en:base4-4' });
+    const second = itemFor(makeCard(), { sourceFingerprint: 'photo-b:0:en:base4-4' });
+    const added = addOrIncrementCartItem([first], second);
+    const undone = undoCartAdditions(added.items, [
+      { cartItemId: added.cartItemId, action: 'incremented', previousQuantity: 1, sourceFingerprint: 'photo-b:0:en:base4-4' },
+    ]);
+    expect(undone[0].quantity).toBe(1);
+    expect(undone[0].sourceFingerprints).toEqual(['photo-a:0:en:base4-4']);
+    expect(undoCartAdditions(undone, [{ cartItemId: first.id, action: 'added', previousQuantity: 0, sourceFingerprint: null }])).toEqual([]);
   });
 
-  it('sanitizes stored Cart records and keeps the old collection format untouched', () => {
-    const uncertain = makeCartItem(draftFor(makeCard(), 'uncertain'));
-    const stored = {
-      ...uncertain,
+  it('limits quantity and removes one line without touching other cards', () => {
+    const first = itemFor(makeCard());
+    const second = itemFor(makeCard({ key: 'en:base4-2', id: 'base4-2', name: 'Blastoise', variants: [variantFor(50, 'holo-2')] }));
+    expect(setCartItemQuantity([first], first.id, 500)[0].quantity).toBe(99);
+    expect(setCartItemQuantity([first], first.id, 0)[0].quantity).toBe(1);
+    expect(removeCartItem([first, second], first.id).map((item) => item.id)).toEqual([second.id]);
+  });
+
+  it('sanitizes stored Cart records and migrates old negative discounts', () => {
+    const legacy = {
+      ...itemFor(makeCard()),
+      pricingVersion: undefined,
       quantity: 500,
       condition: 'MP',
       purchaseCostEur: 12.5,
-      price: { kind: 'guide', amountEur: 999, label: 'Fake', source: 'x' },
+      conditionAdjustmentPct: -15,
+      percentageOverride: -20,
     };
-    const cleaned = sanitizeCartItem(stored);
+    const cleaned = sanitizeCartItem(legacy);
     expect(cleaned?.quantity).toBe(99);
     expect(cleaned?.condition).toBe('PL');
-    expect(cleaned?.price).toBeNull();
     expect(cleaned?.purchaseCostEur).toBe(12.5);
+    expect(cleaned?.pricingVersion).toBe(2);
+    expect(cleaned?.conditionValuePct).toBe(85);
+    expect(cleaned?.percentageOverride).toBe(80);
 
+    const uncertain = { ...makeCartItem(draftFor(makeCard(), 'uncertain')), price: { kind: 'guide', amountEur: 999, label: 'Fake', source: 'x' } };
+    expect(sanitizeCartItem(uncertain)?.price).toBeNull();
     expect(sanitizeCartItem(null)).toBeNull();
     expect(sanitizeCartItem({ id: 'bad', card: { id: 'x' } })).toBeNull();
-    const list = sanitizeCartItems([stored, { broken: true }, itemFor(makeCard())]);
-    expect(list).toHaveLength(2);
+    expect(sanitizeCartItems([legacy, { broken: true }, itemFor(makeCard())])).toHaveLength(2);
   });
 
-  it('saves and loads Cart percentage settings from local storage, with a safe default', () => {
+  it('saves positive purchase percentage settings and migrates old discount settings', () => {
     const map = new Map<string, string>();
     const storage = {
       getItem: (key: string) => map.get(key) ?? null,
       setItem: (key: string, value: string) => void map.set(key, value),
       removeItem: (key: string) => void map.delete(key),
     };
-    expect(loadCartSettings(storage).percentage).toBe(0);
-    const saved: CartSettings = { percentage: -10, updatedAt: '2026-12-23T10:00:00.000Z' };
+    expect(loadCartSettings(storage).purchasePercentage).toBe(100);
+    const saved: CartSettings = { version: 2, purchasePercentage: 75, updatedAt: '2026-12-23T10:00:00.000Z' };
     expect(saveCartSettings(saved, storage)).toBe(true);
-    expect(loadCartSettings(storage).percentage).toBe(-10);
+    expect(loadCartSettings(storage).purchasePercentage).toBe(75);
+    map.set('pokescan:cart:settings:v1', JSON.stringify({ percentage: -20, updatedAt: '2026-01-01T00:00:00.000Z' }));
+    expect(loadCartSettings(storage).purchasePercentage).toBe(80);
+    map.set('pokescan:cart:settings:v1', JSON.stringify({ percentage: 0, updatedAt: '2026-01-01T00:00:00.000Z' }));
+    expect(loadCartSettings(storage).purchasePercentage).toBe(100);
     map.set('pokescan:cart:settings:v1', '{broken');
-    expect(loadCartSettings(storage).percentage).toBe(0);
-    map.set('pokescan:cart:settings:v1', JSON.stringify({ percentage: 999 }));
-    expect(loadCartSettings(storage).percentage).toBe(100);
+    expect(loadCartSettings(storage).purchasePercentage).toBe(100);
+    map.set('pokescan:cart:settings:v1', JSON.stringify({ version: 2, purchasePercentage: 999 }));
+    expect(sanitizeCartSettings(JSON.parse(map.get('pokescan:cart:settings:v1')!)).purchasePercentage).toBe(100);
   });
 
   it('accepts an image only when it belongs to the exact card record', () => {
@@ -402,13 +389,13 @@ describe('Phase 19 Cart persistence, duplicates and exact card identity', () => 
     expect(exactCardImageBase(null)).toBeNull();
   });
 
-  it('updates image, name, set, number, language and price reference together on correction', () => {
+  it('updates image, name, set, number, language, printing and price together on correction', () => {
     const wrong = makeCartItem(draftFor(makeCard({ variants: [variantFor(190.22)] }), 'uncertain'), {
       condition: 'LP',
       quantity: 2,
       purchaseCostEur: 40,
-      conditionAdjustmentPct: -10,
-      percentageOverride: -5,
+      conditionValuePct: 85,
+      percentageOverride: 60,
     });
     expect(wrong.price).toBeNull();
     expect(exactCardImageBase(wrong.card)).toContain('/base4/4');
@@ -438,11 +425,11 @@ describe('Phase 19 Cart persistence, duplicates and exact card identity', () => 
     expect(fixed.price?.amountEur).toBe(500);
     expect(fixed.price?.label).toBe('Cardmarket Price Guide trend');
     expect(fixed.price?.caveat).toMatch(/not a Lowest Listing/i);
-    expect(fixed.conditionAdjustmentPct).toBeNull();
+    expect(fixed.conditionValuePct).toBeNull();
     expect(fixed.condition).toBe('LP');
     expect(fixed.quantity).toBe(2);
     expect(fixed.purchaseCostEur).toBe(40);
-    expect(fixed.percentageOverride).toBe(-5);
+    expect(fixed.percentageOverride).toBe(60);
     expect(exactCardImageBase(fixed.card)).toContain('/ja/base/base1/4');
   });
 
@@ -454,75 +441,43 @@ describe('Phase 19 Cart persistence, duplicates and exact card identity', () => 
       setName: 'Team Rocket',
       setId: 'base5',
       imageBase: null,
-      variants: [variantFor(null, 'no-price')],
+      variants: [{ ...variantFor(null, 'no-price'), cardmarketGuide: undefined, guideTrend: null }],
     });
-    // Force a variant with no price guide; buildCartItem must not keep the old reference.
-    const corrected = correctCartItemCard(item, { ...candidate, variants: [{ ...candidate.variants[0], cardmarketGuide: undefined, guideTrend: null }] });
+    const corrected = correctCartItemCard(item, candidate);
     expect(corrected.card.imageBase).toBeNull();
     expect(exactCardImageBase(corrected.card)).toBeNull();
     expect(corrected.price).toBeNull();
     expect(corrected.confidence).toBe('confirmed');
   });
 
-  it('builds Cart items from collection entries without giving an uncertain card a price', () => {
-    const verifiedCard = makeCard();
-    const verified = buildCollectionEntry({
-      photoJobId: 'job-1',
-      cardIndex: 0,
-      fingerprint: 'fp',
-      capturedAt: '2026-12-23T09:00:00.000Z',
-      createdAt: '2026-12-23T09:00:00.000Z',
-      source: 'photo',
-      confidence: 'verified',
-      card: verifiedCard,
-      variant: verifiedCard.variants[0],
-      condition: 'NM',
-      imageDataUrl: 'data:image/jpeg;base64,PHOTO',
-    });
-    const verifiedDraft = cartDraftFromCollectionEntry(verified);
-    expect(verifiedDraft?.card.key).toBe('en:base4-4');
-    const verifiedItem = buildCartItemFromCollectionEntry(verified, { quantity: 2 });
-    expect(verifiedItem?.price?.amountEur).toBe(190.22);
-    expect(verifiedItem?.quantity).toBe(2);
-    expect(verifiedItem?.source).toBe('collection');
-    expect(exactCardImageBase(verifiedItem?.card)).toBe(verifiedCard.imageBase);
+  it('builds Cart items from collection entries and only auto-adds verified cards', () => {
+    const build = (confidence: 'verified' | 'uncertain') =>
+      buildCollectionEntry({
+        photoJobId: 'job-1',
+        cardIndex: 0,
+        fingerprint: `fp:0:en:base4-4`,
+        capturedAt: '2026-12-23T10:00:00.000Z',
+        source: 'photo',
+        confidence,
+        card: makeCard(),
+        variant: makeCard().variants[0],
+        condition: 'NM',
+        imageDataUrl: 'data:image/jpeg;base64,abc',
+      });
+    const verified = build('verified');
+    const draft = cartDraftFromCollectionEntry(verified);
+    expect(draft?.price?.kind).toBe('guide');
+    const item = buildCartItemFromCollectionEntry(verified);
+    expect(item?.confidence).toBe('verified');
+    const auto = buildAutoCartItemFromCollectionEntry(verified, 'job-1', 'fp-auto');
+    expect(auto?.source).toBe('photo');
+    expect(auto?.sourceId).toBe('job-1');
+    expect(auto?.sourceFingerprints).toEqual(['fp-auto']);
+    expect(auto?.price?.label).toBe('Cardmarket Price Guide trend');
 
-    const uncertainEntry = buildCollectionEntry({
-      photoJobId: 'job-2',
-      cardIndex: 0,
-      fingerprint: 'fp2',
-      capturedAt: '2026-12-23T09:01:00.000Z',
-      source: 'photo',
-      confidence: 'uncertain',
-      card: verifiedCard,
-      variant: verifiedCard.variants[0],
-      condition: 'NM',
-      imageDataUrl: 'data:image/jpeg;base64,PHOTO',
-    });
-    const uncertainItem = buildCartItemFromCollectionEntry(uncertainEntry);
-    expect(uncertainItem?.confidence).toBe('uncertain');
-    expect(uncertainItem?.price).toBeNull();
-    expect(summarizeCart(uncertainItem ? [uncertainItem] : [], -10).adjustedTotalEur).toBeNull();
-  });
-
-  it('keeps a manual collection price distinct from the guide and never labels it Lowest Listing', () => {
-    const card = makeCard({ variants: [variantFor(190.22)] });
-    const entry = buildCollectionEntry({
-      photoJobId: 'job-1',
-      cardIndex: 0,
-      fingerprint: 'fp',
-      capturedAt: '2026-12-23T09:00:00.000Z',
-      source: 'photo',
-      confidence: 'confirmed',
-      card,
-      variant: card.variants[0],
-      condition: 'NM' as ConditionCode,
-      imageDataUrl: 'data:image/jpeg;base64,PHOTO',
-    });
-    entry.price = { kind: 'manual', amountEur: 150, label: 'Manually verified Cardmarket listing', source: 'Manual — checked by you on Cardmarket', updatedAt: '2026-12-23T09:00:00.000Z', caveat: 'Checked by you.' };
-    const item = buildCartItemFromCollectionEntry(entry);
-    expect(item?.price?.kind).toBe('manual');
-    expect(item?.price?.amountEur).toBe(150);
-    expect(item?.price?.label).not.toMatch(/lowest listing/i);
+    const uncertain = build('uncertain');
+    expect(uncertain.price).toBeNull();
+    expect(buildAutoCartItemFromCollectionEntry(uncertain, 'job-1', 'fp-u')).toBeNull();
+    expect(buildCartItemFromCollectionEntry(uncertain)?.price).toBeNull();
   });
 });

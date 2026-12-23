@@ -20,7 +20,7 @@ export default function Header({ view, onNavigate }: HeaderProps) {
           <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-accent-500/30 bg-accent-500/10 text-accent-400">
             <ScanLine size={19} strokeWidth={2.2} />
           </span>
-          <span className="text-[15px] font-extrabold tracking-[0.16em] text-white">POKÉSCAN</span>
+          <span className="hidden text-[15px] font-extrabold tracking-[0.16em] text-white sm:inline">POKÉSCAN</span>
         </button>
 
         <nav className="flex min-w-0 items-center gap-0.5 overflow-x-auto sm:gap-1" aria-label="Main navigation">
@@ -32,7 +32,7 @@ export default function Header({ view, onNavigate }: HeaderProps) {
             data-testid="nav-scan"
           >
             <ScanLine size={16} />
-            <span className="hidden sm:inline">Photo scan</span>
+            <span>Scan</span>
           </button>
           <button
             type="button"
@@ -50,13 +50,23 @@ export default function Header({ view, onNavigate }: HeaderProps) {
           </button>
           <button
             type="button"
+            className={navClass(view === 'history')}
+            onClick={() => onNavigate('history')}
+            aria-label="History"
+            data-testid="nav-history"
+          >
+            <History size={16} />
+            <span>History</span>
+          </button>
+          <button
+            type="button"
             className={navClass(view === 'bulk-scan')}
             onClick={() => onNavigate('bulk-scan')}
             aria-label="Bulk scan"
             data-testid="nav-bulk-scan"
           >
             <Layers size={16} />
-            <span className="hidden sm:inline">Bulk scan</span>
+            <span className="hidden lg:inline">Bulk scan</span>
           </button>
           <button
             type="button"
@@ -66,16 +76,7 @@ export default function Header({ view, onNavigate }: HeaderProps) {
             data-testid="nav-buying-list"
           >
             <ClipboardList size={16} />
-            <span className="hidden sm:inline">Buying list</span>
-          </button>
-          <button
-            type="button"
-            className={navClass(view === 'history')}
-            onClick={() => onNavigate('history')}
-            aria-label="History"
-          >
-            <History size={16} />
-            <span className="hidden sm:inline">History</span>
+            <span className="hidden lg:inline">Buying list</span>
           </button>
           <button
             type="button"

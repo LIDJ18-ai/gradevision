@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, Check, ImagePlus, Loader2, RefreshCw, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
+import { Camera, Check, ImagePlus, Loader2, RefreshCw, ShieldCheck, ShoppingCart, Trash2, Undo2, Upload, X } from 'lucide-react';
 import type { ConditionCode, IdentifiedCard, MultiScanPoint, MultiScanResult, PhotoInput } from '@/types';
 import { captureVideoCanvas, dataUrlToCanvas, fileToPhoto } from '@/lib/image';
 import { warmOcr } from '@/lib/ocr';
@@ -28,11 +28,22 @@ import {
   notConnectedCardmarketStatus,
   type CardmarketConnectionStatus,
 } from '@/lib/cardmarketConnection';
-import { listCollection, putCollectionEntry } from '@/lib/collection';
+import { deleteCollectionEntry, listCollection, putCollectionEntry, type CollectionEntry } from '@/lib/collection';
+import {
+  addOrIncrementCartItem,
+  buildAutoCartItemFromCollectionEntry,
+  buildCartItemFromCollectionEntry,
+  listCartItems,
+  makeCartItem,
+  normalizeCartCondition,
+  replaceCartItems,
+  undoCartAdditions,
+  type CartItem,
+} from '@/lib/cart';
+import { allVerifiedCards, jobFullyVerified } from '@/lib/photoCart';
 import {
   clearFinishedJobs,
   commitPendingPhoto,
-  discardPendingPhoto,
   jobStatusFromDecisions,
   makePendingPhoto,
   listPhotoJobs,
@@ -46,9 +57,10 @@ import {
   retryJob,
   summarizeQueue,
   updateJobProgress,
-  type PendingPhoto,
   type PhotoJob,
 } from '@/lib/photoQueue';
+import { collectionFingerprint } from '@/lib/collection';
+import { pickDefaultVariant } from '@/lib/bulkScan';
 import { evaluatePhotoResult, resolvePhotoJobCard } from '@/lib/photoScanRules';
 import PhotoQueueList from '@/components/PhotoQueueList';
 import PhotoDiagnostics from '@/components/PhotoDiagnostics';
@@ -67,8 +79,23 @@ interface TrackInfo {
 
 const IDLE_TRACK: TrackInfo = { state: 'none', muted: false, facingMode: 'unknown', label: '', frontFacing: false };
 
+interface AutoUndoInfo {
+  cartItemId: string;
+  action: 'added' | 'incremented';
+  previousQuantity: number;
+  sourceFingerprint: string | null;
+  name: string;
+  collectionEntryId: string | null;
+  collectionFingerprint: string | null;
+}
+
+interface AutoNotice {
+  message: string;
+  detail: string | null;
+  undo: AutoUndoInfo[];
+}
+
 export default function PhotoScanPage() {
-  const [pendingPhoto, setPendingPhoto] = useState<PendingPhoto | null>(null);
   const [jobs, setJobs] = useState<PhotoJob[]>([]);
   const [queueLoaded, setQueueLoaded] = useState(false);
   const [defaultCondition] = useState<ConditionCode>(() => loadPreferences().condition ?? 'NM');
@@ -84,6 +111,7 @@ export default function PhotoScanPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [storageMessage, setStorageMessage] = useState<string | null>(null);
+  const [autoNotice, setAutoNotice] = useState<AutoNotice | null>(null);
   const [busyUpload, setBusyUpload] = useState(false);
   const [lastCaptureAt, setLastCaptureAt] = useState<string | null>(null);
   const [lastCaptureSource, setLastCaptureSource] = useState<string | null>(null);
@@ -114,7 +142,28 @@ export default function PhotoScanPage() {
   const controllersRef = useRef<Map<string, AbortController>>(new Map());
   const collectionFingerprintsRef = useRef<Set<string>>(new Set());
   const saveTimerRef = useRef<number | null>(null);
+  const autoNoticeTimerRef = useRef<number | null>(null);
+  const lastCaptureMsRef = useRef(0);
+  const cartSyncRef = useRef<Promise<void>>(Promise.resolve());
   modeRef.current = mode;
+
+  const queueCartTask = useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
+    const next = cartSyncRef.current.then(task, task);
+    cartSyncRef.current = next.then(
+      () => undefined,
+      () => undefined
+    );
+    return next;
+  }, []);
+
+  const showAutoNotice = useCallback((notice: AutoNotice) => {
+    setAutoNotice(notice);
+    if (autoNoticeTimerRef.current != null) window.clearTimeout(autoNoticeTimerRef.current);
+    autoNoticeTimerRef.current = window.setTimeout(() => {
+      autoNoticeTimerRef.current = null;
+      setAutoNotice(null);
+    }, 15000);
+  }, []);
 
   const commitJobs = useCallback((updater: (current: PhotoJob[]) => PhotoJob[]) => {
     const next = updater(jobsRef.current);
@@ -197,6 +246,43 @@ export default function PhotoScanPage() {
     };
   }, []);
 
+  const autoAddVerifiedEntries = useCallback(
+    async (entries: CollectionEntry[], jobId: string, jobFingerprint: string) => {
+      return queueCartTask(async () => {
+        const current = await listCartItems();
+        let next = current;
+        const outcomes: Array<{
+          status: 'added' | 'incremented' | 'duplicate-source';
+          cartItemId: string;
+          quantity: number;
+          previousQuantity: number;
+          name: string;
+          collectionEntryId: string;
+          fingerprint: string;
+        }> = [];
+        for (const entry of entries) {
+          const fingerprint = entry.fingerprint || collectionFingerprint(jobFingerprint, entry.cardIndex, entry.card.key);
+          const item = buildAutoCartItemFromCollectionEntry(entry, jobId, fingerprint);
+          if (!item) continue;
+          const result = addOrIncrementCartItem(next, item);
+          if (result.status !== 'duplicate-source') next = result.items;
+          outcomes.push({
+            status: result.status,
+            cartItemId: result.cartItemId,
+            quantity: result.quantity,
+            previousQuantity: result.previousQuantity,
+            name: entry.card.name,
+            collectionEntryId: entry.id,
+            fingerprint,
+          });
+        }
+        if (next !== current) await replaceCartItems(next);
+        return outcomes;
+      });
+    },
+    [queueCartTask]
+  );
+
   const commitAnalyzedResult = useCallback(
     async (jobId: string, result: MultiScanResult, mode: 'auto' | 'manual'): Promise<boolean> => {
       const job = jobsRef.current.find((item) => item.id === jobId);
@@ -228,13 +314,80 @@ export default function PhotoScanPage() {
           setStorageMessage('A card could not be saved in this browser. Check local storage space.');
         }
       }
-      const finalStatus = finalDecisions === evaluated.decisions ? evaluated.status : jobStatusFromDecisions(finalDecisions);
+
+      // Verified cards enter the Cart immediately, with no edit form and no
+      // extra button. The returned fingerprints block repeated processing of
+      // this same photograph.
+      let cartOk = true;
+      let cartOutcomes: Awaited<ReturnType<typeof autoAddVerifiedEntries>> = [];
+      const verifiedEntries = evaluated.entries;
+      if (verifiedEntries.length > 0) {
+        try {
+          cartOutcomes = await autoAddVerifiedEntries(verifiedEntries, jobId, job.fingerprint);
+        } catch (error) {
+          cartOk = false;
+          setStorageMessage(
+            error instanceof Error
+              ? `The card was saved in History, but the Cart could not be updated: ${error.message}`
+              : 'The card was saved in History, but the Cart could not be updated.'
+          );
+          finalDecisions = finalDecisions.map((decision) =>
+            decision.status === 'added' && !decision.uncertain
+              ? {
+                  ...decision,
+                  status: 'needs-review' as const,
+                  reason: 'Saved in History, but the Cart update failed. Confirm it to add it to the Cart.',
+                }
+              : decision
+          );
+        }
+      }
+
+      const finalStatus =
+        finalDecisions === evaluated.decisions ? evaluated.status : jobStatusFromDecisions(finalDecisions);
+      const autoRemoveJob =
+        cartOk && finalStatus === 'added' && finalDecisions.length > 0 && finalDecisions.every((decision) => !decision.uncertain);
+
+      if (cartOutcomes.length > 0) {
+        const undo: AutoUndoInfo[] = cartOutcomes
+          .filter((outcome) => outcome.status !== 'duplicate-source')
+          .map((outcome) => ({
+            cartItemId: outcome.cartItemId,
+            action: outcome.status === 'incremented' ? 'incremented' : 'added',
+            previousQuantity: outcome.previousQuantity,
+            sourceFingerprint: outcome.fingerprint,
+            name: outcome.name,
+            collectionEntryId: outcome.collectionEntryId,
+            collectionFingerprint: outcome.fingerprint,
+          }));
+        const messages = cartOutcomes.map((outcome) =>
+          outcome.status === 'added'
+            ? `Added ${outcome.name} to Cart.`
+            : outcome.status === 'incremented'
+              ? `Added another copy of ${outcome.name} to Cart. Quantity is now ${outcome.quantity}.`
+              : `${outcome.name} from this photo is already in Cart. Not added again.`
+        );
+        showAutoNotice({
+          message: messages.join(' '),
+          detail: 'Saved in History. Ready for the next photo.',
+          undo,
+        });
+      } else if (verifiedEntries.length === 0 && finalStatus === 'added') {
+        showAutoNotice({
+          message: 'This photo was already processed. It was not added to the Cart again.',
+          detail: 'Saved in History.',
+          undo: [],
+        });
+      }
+
       let committed = false;
       commitJobs((current) => {
         const present = current.find((item) => item.id === jobId);
         if (!present) return current;
         if (mode === 'auto' && present.status !== 'processing') return current;
         committed = true;
+        // A fully verified card is no longer pending. It is in Cart and History.
+        if (autoRemoveJob) return removeJob(current, jobId);
         return current.map((item) =>
           item.id === jobId
             ? {
@@ -252,7 +405,7 @@ export default function PhotoScanPage() {
       });
       return committed;
     },
-    [commitJobs, defaultCondition]
+    [autoAddVerifiedEntries, commitJobs, defaultCondition, showAutoNotice]
   );
 
   const runJob = useCallback(
@@ -545,7 +698,20 @@ export default function PhotoScanPage() {
     };
   }, []);
 
+  const enqueuePhoto = useCallback(
+    (photo: PhotoInput, source: 'camera' | 'upload') => {
+      const pending = makePendingPhoto(photo, source);
+      commitJobs((current) => commitPendingPhoto(current, pending).jobs);
+      setActionError(null);
+      return pending.id;
+    },
+    [commitJobs]
+  );
+
   const capture = () => {
+    const nowMs = Date.now();
+    // A quick double tap or repeated frame must not enqueue the same shot twice.
+    if (nowMs - lastCaptureMsRef.current < 450) return;
     const video = videoRef.current;
     const stream = streamRef.current ?? getLiveCameraStream();
     if (!video || !cameraReady || !video.videoWidth || !video.videoHeight) {
@@ -577,8 +743,9 @@ export default function PhotoScanPage() {
       };
       setCameraError(null);
       setActionError(null);
-      setNotice(null);
-      setPendingPhoto(makePendingPhoto(photo, 'camera'));
+      lastCaptureMsRef.current = nowMs;
+      enqueuePhoto(photo, 'camera');
+      setNotice('Photo queued. The camera is ready for the next card.');
       setLastCaptureAt(new Date().toISOString());
       setLastCaptureSource('camera');
       setLastCaptureSize(`${canvas.width} x ${canvas.height}`);
@@ -586,36 +753,6 @@ export default function PhotoScanPage() {
       window.setTimeout(() => setFlash(false), 220);
     } catch {
       setCameraError('The photo could not be captured. Press the shutter again.');
-    }
-  };
-
-  const usePendingPhoto = () => {
-    const pending = pendingPhoto;
-    if (!pending) return;
-    let jobId: string | null = null;
-    commitJobs((current) => {
-      const added = commitPendingPhoto(current, pending);
-      jobId = added.job.id;
-      return added.jobs;
-    });
-    setPendingPhoto(null);
-    setActionError(null);
-    setNotice(jobId ? 'Photo added to the queue. You can take the next photo now.' : null);
-  };
-
-  const retakePhoto = () => {
-    discardPendingPhoto();
-    setPendingPhoto(null);
-    setActionError(null);
-    setNotice(null);
-    if (!isUsableCameraTrack(streamRef.current ?? getLiveCameraStream())) {
-      void startCamera();
-      return;
-    }
-    const video = videoRef.current;
-    if (video) {
-      const playResult = video.play();
-      if (playResult) playResult.catch(() => setNeedsTap(true));
     }
   };
 
@@ -668,17 +805,21 @@ export default function PhotoScanPage() {
     setMode('idle');
   };
 
-  const handleFile = async (file: File | null | undefined) => {
-    if (!file) return;
+  const handleFiles = async (files: File[]) => {
+    if (files.length === 0) return;
     setBusyUpload(true);
     setActionError(null);
     try {
-      const uploaded = await fileToPhoto(file);
-      setPendingPhoto(makePendingPhoto(uploaded, 'upload'));
-      setNotice(null);
+      let queued = 0;
+      for (const file of files) {
+        const uploaded = await fileToPhoto(file);
+        enqueuePhoto(uploaded, 'upload');
+        queued += 1;
+      }
+      setNotice(`${queued} photo${queued === 1 ? '' : 's'} queued. You can add the next photo now.`);
       setLastCaptureAt(new Date().toISOString());
       setLastCaptureSource('upload');
-      setLastCaptureSize(`${uploaded.width} x ${uploaded.height}`);
+      setLastCaptureSize(`${files.length} file${files.length === 1 ? '' : 's'}`);
     } catch (uploadError) {
       setActionError(uploadError instanceof Error ? uploadError.message : 'The image could not be opened.');
     } finally {
@@ -706,39 +847,235 @@ export default function PhotoScanPage() {
       }
       const currentJob = jobsRef.current.find((item) => item.id === jobId);
       if (!currentJob) return;
+      const fingerprint =
+        chosen != null ? collectionFingerprint(currentJob.fingerprint, cardIndex, chosen.key) : null;
+      let replaceExisting = false;
+      let existingEntryId: string | null = null;
+      if (confidence === 'confirmed' && fingerprint && collectionFingerprintsRef.current.has(fingerprint)) {
+        // An uncertain result can already have a History entry. Confirming it
+        // updates that entry in place rather than refusing it as a duplicate.
+        const entries = await listCollection();
+        const existing = entries.find((entry) => entry.fingerprint === fingerprint);
+        if (existing) {
+          replaceExisting = true;
+          existingEntryId = existing.id;
+        }
+      }
       const resolved = resolvePhotoJobCard(currentJob, cardIndex, {
         candidate: chosen,
         confidence,
         condition: defaultCondition,
         existingFingerprints: collectionFingerprintsRef.current,
+        replaceExisting,
+        existingEntryId,
       });
       if (resolved.error) {
         if (resolved.duplicate) setNotice(resolved.error);
         else setActionError(resolved.error);
         return;
       }
-      if (resolved.entry) {
-        collectionFingerprintsRef.current.add(resolved.entry.fingerprint);
+      const savedEntry = resolved.entry;
+      if (savedEntry) {
+        collectionFingerprintsRef.current.add(savedEntry.fingerprint);
         try {
-          await putCollectionEntry(resolved.entry);
+          await putCollectionEntry(savedEntry);
         } catch (error) {
-          collectionFingerprintsRef.current.delete(resolved.entry.fingerprint);
+          collectionFingerprintsRef.current.delete(savedEntry.fingerprint);
           setActionError(
             error instanceof Error ? error.message : 'The card could not be saved in this browser.'
           );
           return;
         }
       }
-      commitJobs((current) => current.map((item) => (item.id === jobId ? resolved.job : item)));
-      const name = resolved.job.decisions?.find((decision) => decision.cardIndex === cardIndex)?.candidateName;
-      setNotice(
-        confidence === 'confirmed'
-          ? `Confirmed ${name ?? 'the printing'} and added it to your collection.`
-          : 'Added as uncertain. No price is attached until you confirm the printing.'
-      );
+      const name = savedEntry?.card.name ?? chosen?.name ?? 'the printing';
+      if (confidence === 'confirmed' && savedEntry) {
+        try {
+          const added = await queueCartTask(async () => {
+            const current = await listCartItems();
+            const item = buildAutoCartItemFromCollectionEntry(savedEntry, jobId, savedEntry.fingerprint);
+            if (!item) throw new Error('The confirmed card could not be prepared for the Cart.');
+            const result = addOrIncrementCartItem(current, item);
+            if (result.status !== 'duplicate-source') await replaceCartItems(result.items);
+            return result;
+          });
+          const undo: AutoUndoInfo[] =
+            added.status === 'duplicate-source'
+              ? []
+              : [
+                  {
+                    cartItemId: added.cartItemId,
+                    action: added.status === 'incremented' ? 'incremented' : 'added',
+                    previousQuantity: added.previousQuantity,
+                    sourceFingerprint: savedEntry.fingerprint,
+                    name,
+                    collectionEntryId: replaceExisting ? null : savedEntry.id,
+                    collectionFingerprint: replaceExisting ? null : savedEntry.fingerprint,
+                  },
+                ];
+          showAutoNotice({
+            message:
+              added.status === 'added'
+                ? `Added ${name} to Cart.`
+                : added.status === 'incremented'
+                  ? `Added another copy of ${name} to Cart. Quantity is now ${added.quantity}.`
+                  : `${name} from this photo is already in Cart. Not added again.`,
+            detail: 'Printing confirmed. Saved in History.',
+            undo,
+          });
+          const allHandled =
+            resolved.job.decisions != null &&
+            resolved.job.decisions.length > 0 &&
+            resolved.job.decisions.every((decision) => decision.status === 'added' && !decision.uncertain);
+          commitJobs((current) => {
+            if (!current.some((item) => item.id === jobId)) return current;
+            if (allHandled) return removeJob(current, jobId);
+            return current.map((item) => (item.id === jobId ? resolved.job : item));
+          });
+        } catch (error) {
+          commitJobs((current) => current.map((item) => (item.id === jobId ? resolved.job : item)));
+          setActionError(
+            error instanceof Error
+              ? `The card was confirmed in History, but the Cart could not be updated: ${error.message}`
+              : 'The card was confirmed in History, but the Cart could not be updated.'
+          );
+        }
+      } else {
+        commitJobs((current) => current.map((item) => (item.id === jobId ? resolved.job : item)));
+        setNotice('Added as uncertain. No price is attached until you confirm the printing.');
+      }
     },
-    [commitJobs, defaultCondition]
+    [commitJobs, defaultCondition, queueCartTask, showAutoNotice]
   );
+
+  const undoAutoCart = useCallback(async () => {
+    const currentNotice = autoNotice;
+    if (!currentNotice || currentNotice.undo.length === 0) return;
+    if (autoNoticeTimerRef.current != null) {
+      window.clearTimeout(autoNoticeTimerRef.current);
+      autoNoticeTimerRef.current = null;
+    }
+    setAutoNotice(null);
+    try {
+      await queueCartTask(async () => {
+        const current = await listCartItems();
+        const next = undoCartAdditions(
+          current,
+          currentNotice.undo.map((entry) => ({
+            cartItemId: entry.cartItemId,
+            action: entry.action,
+            previousQuantity: entry.previousQuantity,
+            sourceFingerprint: entry.sourceFingerprint,
+          }))
+        );
+        await replaceCartItems(next);
+      });
+      for (const entry of currentNotice.undo) {
+        if (entry.collectionEntryId && entry.collectionFingerprint) {
+          try {
+            await deleteCollectionEntry(entry.collectionEntryId);
+            collectionFingerprintsRef.current.delete(entry.collectionFingerprint);
+          } catch {
+            // The Cart item is already removed. History stays intact if deletion fails.
+          }
+        }
+      }
+      const names = Array.from(new Set(currentNotice.undo.map((entry) => entry.name))).join(', ');
+      setNotice(`Undone. Removed ${names || 'the card'} from the Cart.`);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'The last Cart addition could not be undone.');
+    }
+  }, [autoNotice, queueCartTask]);
+
+  const addAllVerifiedToCart = useCallback(async () => {
+    const eligible = allVerifiedCards(jobsRef.current);
+    if (eligible.length === 0) return;
+    setActionError(null);
+    try {
+      const outcomes = await queueCartTask(async () => {
+        const [current, entries] = await Promise.all([listCartItems(), listCollection()]);
+        const byId = new Map(entries.map((entry) => [entry.id, entry]));
+        const byFingerprint = new Map(entries.map((entry) => [entry.fingerprint, entry]));
+        let next = current;
+        const results: Array<{
+          status: 'added' | 'incremented' | 'duplicate-source';
+          cartItemId: string;
+          quantity: number;
+          previousQuantity: number;
+          name: string;
+          fingerprint: string;
+        }> = [];
+        for (const verified of eligible) {
+          const entry =
+            (verified.decision.collectionEntryId ? byId.get(verified.decision.collectionEntryId) : undefined) ??
+            byFingerprint.get(verified.fingerprint);
+          let item: CartItem | null = null;
+          if (entry) {
+            item = buildCartItemFromCollectionEntry(entry, {
+              source: 'photo',
+              sourceId: verified.job.id,
+              sourceFingerprint: verified.fingerprint,
+            });
+          } else {
+            const variant =
+              pickDefaultVariant(verified.candidate, verified.card.finishHint?.finish ?? null) ??
+              verified.candidate.variants[0] ??
+              null;
+            if (variant) {
+              item = makeCartItem({
+                card: verified.candidate,
+                variant,
+                confidence: verified.confirmedByUser ? 'confirmed' : 'verified',
+                condition: normalizeCartCondition(verified.decision.condition),
+                source: 'photo',
+                sourceId: verified.job.id,
+                sourceFingerprint: verified.fingerprint,
+              });
+            }
+          }
+          if (!item) continue;
+          const result = addOrIncrementCartItem(next, item);
+          if (result.status !== 'duplicate-source') next = result.items;
+          results.push({
+            status: result.status,
+            cartItemId: result.cartItemId,
+            quantity: result.quantity,
+            previousQuantity: result.previousQuantity,
+            name: verified.candidate.name,
+            fingerprint: verified.fingerprint,
+          });
+        }
+        await replaceCartItems(next);
+        return results;
+      });
+      const addedCount = outcomes.filter((outcome) => outcome.status !== 'duplicate-source').length;
+      const processedJobs = new Set(eligible.map((verified) => verified.job.id));
+      const removable = new Set(
+        jobsRef.current.filter((job) => processedJobs.has(job.id) && jobFullyVerified(job)).map((job) => job.id)
+      );
+      commitJobs((current) => current.filter((job) => !removable.has(job.id)));
+      const undo: AutoUndoInfo[] = outcomes
+        .filter((outcome) => outcome.status !== 'duplicate-source')
+        .map((outcome) => ({
+          cartItemId: outcome.cartItemId,
+          action: outcome.status === 'incremented' ? 'incremented' : 'added',
+          previousQuantity: outcome.previousQuantity,
+          sourceFingerprint: outcome.fingerprint,
+          name: outcome.name,
+          collectionEntryId: null,
+          collectionFingerprint: null,
+        }));
+      showAutoNotice({
+        message:
+          addedCount > 0
+            ? `Added ${addedCount} verified card${addedCount === 1 ? '' : 's'} to Cart.`
+            : 'All verified cards are already in Cart.',
+        detail: 'Uncertain cards stay in Needs Review.',
+        undo,
+      });
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'The verified cards could not be added to the Cart.');
+    }
+  }, [commitJobs, queueCartTask, showAutoNotice]);
 
   const closeCropEditor = useCallback(() => {
     cropControllerRef.current?.abort();
@@ -849,6 +1186,7 @@ export default function PhotoScanPage() {
 
   const summary = useMemo(() => summarizeQueue(jobs), [jobs]);
   const orderedJobs = useMemo(() => queueOrder(jobs), [jobs]);
+  const verifiedCount = useMemo(() => allVerifiedCards(jobs).length, [jobs]);
   const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
   const concurrency = photoQueueConcurrency(isMobileDevice(), cores);
   const cameraLive = mode === 'camera' && cameraReady;
@@ -866,9 +1204,8 @@ export default function PhotoScanPage() {
           Photograph one card at a time
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-300">
-          Press the shutter once for each card. PokeScan reads that exact photograph in the background, adds reliable
-          exact matches to your collection and keeps uncertain cards for review. You can take the next photo while the
-          previous one is still processing.
+          Press the shutter for each card. Verified cards enter the Cart and History automatically. Uncertain cards go
+          to Needs Review and never enter the Cart. The camera stays ready while earlier photos process.
         </p>
       </div>
 
@@ -905,6 +1242,46 @@ export default function PhotoScanPage() {
         </div>
       )}
 
+      {autoNotice && (
+        <div
+          role="status"
+          className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent-500/35 bg-accent-500/10 px-3.5 py-3 text-sm text-accent-50"
+          data-testid="auto-cart-notice"
+        >
+          <div className="flex min-w-0 items-start gap-2">
+            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-500/20 text-accent-300">
+              <Check size={15} />
+            </span>
+            <div className="min-w-0">
+              <p className="font-semibold leading-snug" data-testid="auto-cart-message">{autoNotice.message}</p>
+              {autoNotice.detail && <p className="mt-0.5 text-xs text-accent-100/80">{autoNotice.detail}</p>}
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {autoNotice.undo.length > 0 && (
+              <button
+                type="button"
+                className="btn-secondary min-h-[44px] px-3 text-xs"
+                onClick={() => void undoAutoCart()}
+                data-testid="auto-cart-undo"
+              >
+                <Undo2 size={15} /> Undo
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn-primary min-h-[44px] px-3 text-xs"
+              onClick={() => {
+                window.location.hash = '#/cart';
+              }}
+              data-testid="auto-cart-view"
+            >
+              <ShoppingCart size={15} /> Cart
+            </button>
+          </div>
+        </div>
+      )}
+
       <section className="panel mt-4 overflow-hidden" data-testid="photo-camera-panel" aria-label="Photo camera">
         <div
           className="relative flex min-h-[300px] items-center justify-center overflow-hidden bg-black sm:min-h-[460px]"
@@ -916,12 +1293,12 @@ export default function PhotoScanPage() {
               playsInline
               muted
               autoPlay
-              className={`max-h-[62vh] w-full object-contain sm:max-h-[560px] ${pendingPhoto ? 'opacity-0' : ''}`}
+              className="max-h-[62vh] w-full object-contain sm:max-h-[560px]"
               data-testid="photo-camera-video"
             />
           )}
 
-          {mode === 'idle' && !pendingPhoto && (
+          {mode === 'idle' && (
             <div className="flex min-h-[300px] flex-col items-center justify-center gap-3 px-5 py-10 text-center sm:min-h-[460px]">
               <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-ink-700 bg-ink-900 text-ink-300">
                 <Camera size={24} />
@@ -944,16 +1321,7 @@ export default function PhotoScanPage() {
             </div>
           )}
 
-          {pendingPhoto && (
-            <img
-              src={pendingPhoto.photo.dataUrl}
-              alt="Captured card photo preview"
-              className="absolute inset-0 h-full w-full object-contain"
-              data-testid="photo-preview-image"
-            />
-          )}
-
-          {mode === 'camera' && !pendingPhoto && (
+          {mode === 'camera' && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
               <div className="relative aspect-[63/88] h-[86%] max-w-[82%] rounded-xl border-2 border-dashed border-white/55 shadow-[0_0_0_9999px_rgba(0,0,0,0.22)]">
                 <span className="absolute -left-0.5 -top-0.5 h-7 w-7 rounded-tl-xl border-l-4 border-t-4 border-accent-400" />
@@ -969,7 +1337,7 @@ export default function PhotoScanPage() {
 
           {flash && <div className="pointer-events-none absolute inset-0 bg-white/80" data-testid="photo-flash" aria-hidden="true" />}
 
-          {needsTap && mode === 'camera' && !pendingPhoto && (
+          {needsTap && mode === 'camera' && (
             <button
               type="button"
               onClick={resumePreview}
@@ -1032,40 +1400,7 @@ export default function PhotoScanPage() {
             </div>
           )}
 
-          {pendingPhoto ? (
-            <div data-testid="photo-preview">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="eyebrow text-accent-300">Photo captured</p>
-                <span className="chip">Not in the queue yet</span>
-              </div>
-              <p className="mt-1 text-xs leading-relaxed text-ink-300">
-                Check that the card is sharp and fully in frame. Retake this photo, or use it to add it to the
-                processing queue.
-              </p>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  className="btn-secondary min-h-[56px] text-sm"
-                  onClick={retakePhoto}
-                  data-testid="photo-retake"
-                >
-                  <RefreshCw size={17} />
-                  Retake
-                </button>
-                <button
-                  type="button"
-                  className="btn-primary min-h-[56px] text-sm"
-                  onClick={usePendingPhoto}
-                  data-testid="photo-use"
-                >
-                  <Check size={18} />
-                  Use photo
-                </button>
-              </div>
-            </div>
-          ) : (
-            <>
-              <div className="grid grid-cols-3 items-center gap-2">
+          <div className="grid grid-cols-3 items-center gap-2">
                 <div className="flex justify-start">
                   <button
                     type="button"
@@ -1083,7 +1418,7 @@ export default function PhotoScanPage() {
                     type="button"
                     className="flex h-[88px] w-[88px] items-center justify-center rounded-full border-2 border-white/80 bg-ink-900/40 transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                     onClick={capture}
-                    disabled={!cameraLive || trackMuted || Boolean(pendingPhoto)}
+                    disabled={!cameraLive || trackMuted}
                     data-testid="photo-shutter"
                     aria-label="Capture photo"
                   >
@@ -1130,8 +1465,9 @@ export default function PhotoScanPage() {
                   </p>
                 )}
               </div>
-            </>
-          )}
+              <p className="mt-2 text-center text-[11px] text-ink-500" data-testid="photo-auto-note">
+                Each photo is queued automatically. No edit form or extra button is needed.
+              </p>
         </div>
       </section>
 
@@ -1141,17 +1477,37 @@ export default function PhotoScanPage() {
         accept="image/*"
         className="hidden"
         data-testid="photo-upload"
+        multiple
         onChange={(event) => {
-          const file = event.target.files?.[0];
-          void handleFile(file);
+          const files = Array.from(event.target.files ?? []);
           event.target.value = '';
+          void handleFiles(files);
         }}
       />
+
+      {verifiedCount > 0 && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent-500/25 bg-accent-500/[0.06] px-3.5 py-3">
+          <div>
+            <p className="text-sm font-semibold text-white">
+              {verifiedCount} verified card{verifiedCount === 1 ? '' : 's'} not in Cart yet
+            </p>
+            <p className="text-[11px] text-ink-400">Uncertain cards stay in Needs Review.</p>
+          </div>
+          <button
+            type="button"
+            className="btn-primary min-h-[44px] px-4 text-xs"
+            onClick={() => void addAllVerifiedToCart()}
+            data-testid="photo-add-all-verified"
+          >
+            <ShoppingCart size={15} /> Add all verified cards
+          </button>
+        </div>
+      )}
 
       {summary.added + summary.failed > 0 && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
           <p className="text-[11px] text-ink-500">
-            Queue keeps photos in capture order. Added cards are saved in your collection.
+            Queue keeps photos in capture order. Verified cards leave the pending list and stay in Cart and History.
           </p>
           <button
             type="button"
@@ -1221,7 +1577,7 @@ export default function PhotoScanPage() {
             facingMode: trackInfo.facingMode,
             trackLabel: trackInfo.label,
             frontFacing: trackInfo.frontFacing,
-            pendingCaptured: Boolean(pendingPhoto),
+            pendingCaptured: false,
             lastCaptureAt,
             lastCaptureSource,
             lastCaptureSize,

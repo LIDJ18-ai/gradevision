@@ -30,7 +30,12 @@ import { variantLabel } from '@/lib/variants';
 import { enrichCardWithCardmarket } from '@/lib/cardmarketEnrich';
 import { searchCatalogueManual } from '@/lib/identify';
 import { listPhotoJobs, summarizeQueue } from '@/lib/photoQueue';
-import { cartDraftFromCollectionEntry } from '@/lib/cart';
+import {
+  cartDraftFromCollectionEntry,
+  correctCartItemCard,
+  listCartItems,
+  replaceCartItems,
+} from '@/lib/cart';
 import { exactCardImageBase } from '@/lib/cardImage';
 import CardImage from '@/components/CardImage';
 import AddToCartDialog from '@/components/AddToCartDialog';
@@ -394,6 +399,22 @@ export default function HistoryPage({ onScan }: HistoryPageProps) {
       };
       await putCollectionEntry(updated);
       setCollection((previous) => previous.map((item) => (item.id === entry.id ? updated : item)));
+      // Keep matching Cart lines consistent with this correction.
+      try {
+        const cartItems = await listCartItems();
+        let changed = false;
+        const nextCart = cartItems.map((item) => {
+          const matches =
+            item.sourceId === entry.id ||
+            (entry.photoJobId != null && item.sourceId === entry.photoJobId && item.card.key === entry.card.key);
+          if (!matches) return item;
+          changed = true;
+          return correctCartItemCard(item, enriched);
+        });
+        if (changed) await replaceCartItems(nextCart);
+      } catch {
+        // The History correction is saved. A Cart sync failure must not hide it.
+      }
       setCorrectingId(null);
     } catch (correctError) {
       setError(correctError instanceof Error ? correctError.message : 'The card could not be corrected.');
